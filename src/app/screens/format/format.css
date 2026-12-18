@@ -1,0 +1,290 @@
+/* ─── Check formatting, the notes format check (screens/format/; SPEC §7) ──
+   `fc-*` BEM on the v2 tokens only (tokens.css declares every custom property
+   read here — tests/f4-design.test.ts), laid out like Find duplicates: each
+   card is a card on the sheet; only a card to tidy carries a hue (the kit's
+   --info tint). Text stays --text-1 on every tint; nothing is dimmed. */
+
+/* ── The body ── */
+
+.fc-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.fc-progress {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-4) 0;
+}
+
+.fc-progress__text {
+  margin: 0;
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  color: var(--text-1);
+}
+
+.fc-summary {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  margin: 0;
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.fc-summary__icon {
+  flex: none;
+  color: var(--text-2);
+}
+
+/* Why the check only reads (no finished sync): words, an icon, a way on. */
+.fc-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  padding: var(--sp-3) 14px;
+  border-radius: var(--r-sm);
+}
+
+.fc-note__icon {
+  flex: none;
+  color: var(--text-2);
+}
+
+.fc-note__text {
+  flex: 1 1 14rem;
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-1);
+}
+
+/* What a tidy may change, said once above the list. */
+.fc-layout {
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-1);
+}
+
+.fc-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+/* ── The cards ── */
+
+.fc-items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fc-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  padding: var(--sp-4);
+  border-radius: var(--r-md);
+}
+
+.fc-item--todo {
+  --box: color-mix(in oklab, var(--info) 12%, var(--surface));
+}
+
+.fc-item__title {
+  margin: 0;
+  font-size: var(--fs-title);
+  line-height: var(--lh-ui);
+  font-weight: 600;
+  color: var(--text-1);
+  overflow-wrap: anywhere;
+}
+
+.fc-item__meta {
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-1);
+}
+
+.fc-item__what {
+  margin: 0;
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  color: var(--text-1);
+}
+
+.fc-item__advice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin: 0;
+  padding-left: var(--sp-5);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-1);
+  overflow-wrap: anywhere;
+}
+
+/* The steps it is about: enough of each to find it, on one line. */
+.fc-item__quotes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-2);
+}
+
+.fc-item__quotes > li {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fc-item__error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.fc-item__error-icon {
+  flex: none;
+  color: var(--danger);
+}
+
+.fc-item__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  width: 100%;
+  margin-top: var(--sp-1);
+}
+
+/* While the check only reads, a card to tidy has no button. */
+.fc-item__actions:empty {
+  display: none;
+}
+
+/* ── The change, on demand (a kit Disclosure) ── */
+
+.fc-diff {
+  width: 100%;
+  margin-block: calc(var(--sp-2) * -1);
+}
+
+.fc-diff .k-disc__body {
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-1);
+}
+
+.fc-diff__none {
+  margin: 0;
+}
+
+/* One changed line per list item: a definition list of "Now" and "Tidied",
+   each term with its value in its own div (valid dl grouping). */
+.fc-diff__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fc-diff__pair {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin: 0;
+  padding: var(--sp-2);
+  border-radius: var(--r-xs);
+  background: var(--surface);
+}
+
+.fc-diff__row {
+  display: grid;
+  grid-template-columns: 4.5em 1fr;
+  gap: var(--sp-2);
+}
+
+.fc-diff__label {
+  font-weight: 600;
+}
+
+.fc-diff__line {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.fc-diff__line code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  white-space: pre-wrap;
+}
+
+.fc-diff__line--none {
+  font-style: italic;
+}
+
+/* ── Fix with AI: the run under way, a card being fixed, why a card waits ── */
+
+.fc-run {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.fc-run__text {
+  flex: 1 1 12rem;
+  margin: 0;
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.fc-item__fixing {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-1);
+}
+
+/* On the "To tidy" tint too: the icon keeps the text's colour, never a hue. */
+.fc-item__note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  margin: 0;
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  color: var(--text-1);
+}
+
+.fc-item__note-icon {
+  flex: none;
+  color: var(--text-1);
+}

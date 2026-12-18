@@ -1,0 +1,300 @@
+{
+  "decided": "2026-09-28",
+  "decision": "Owner decision 2026-09-28, trigger-less cards (docs/SPEC.md §7 Review): the 36 trigger-less migration orphans: 16 reference pages leave the deck (type = 'reference', §3), 20 cards get a drafted trigger and type. Applied by migrations/0006_content_fill.sql, generated from this file by scripts/content/gen-fill.ts (§12). The situations and why lines here are generic text, written for the demo deck (scripts/demo/demo-deck.json), whose notes they quote.",
+  "entries": [
+    {
+      "id": "close_hip_control",
+      "name": "Close Hip Control",
+      "position_id": "butterfly_guard",
+      "kind": "card",
+      "trigger": "Opponent stays tight on their knees — hips up with a straight leg",
+      "type": "sweep",
+      "why": "The notes start from \"Pull on the belt to close the gap\": the moment is an opponent kneeling tight, before the hook lifts."
+    },
+    {
+      "id": "over_the_shoulder_grip",
+      "name": "Over-the-Shoulder Grip",
+      "position_id": "butterfly_guard",
+      "kind": "card",
+      "trigger": "A scramble ends with you flat on the mat",
+      "type": "sweep",
+      "why": "The grip, \"Reach over the shoulder and grab the belt behind\", is what you take when a scramble puts you down: the situation is that moment."
+    },
+    {
+      "id": "when_opponent_stands_up",
+      "name": "When Opponent Stands Up",
+      "position_id": "closed_guard",
+      "kind": "card",
+      "trigger": "Opponent rises to their feet with one leg forward, opening the lock",
+      "type": "sweep",
+      "allowTokens": ["Opponent"],
+      "why": "The name is the moment itself, so the situation keeps \"opponent\" (a house word) and says how they stand. The notes start with \"Open the legs to stay safe\"."
+    },
+    {
+      "id": "belt_progression_reference",
+      "name": "Belt Progression Reference",
+      "position_id": "competition_&_progression",
+      "kind": "reference",
+      "why": "A summary, not a move: \"Summary of common belt guidelines\" reads as a page."
+    },
+    {
+      "id": "example_sequences_to_drill",
+      "name": "Example Sequences to Drill",
+      "position_id": "competition_&_progression",
+      "kind": "reference",
+      "why": "A numbered list of chains (\"Arm drag\"): a page to read, not a card to recall."
+    },
+    {
+      "id": "general_principles",
+      "name": "General Principles",
+      "position_id": "competition_&_progression",
+      "kind": "reference",
+      "why": "Principles, not a move: \"Play your game\" is advice for every round."
+    },
+    {
+      "id": "tournament_gameplan",
+      "name": "Tournament Gameplan",
+      "position_id": "competition_&_progression",
+      "kind": "reference",
+      "why": "A plan for a day of matches (\"Plan A: Grips\"), read before the event: a page."
+    },
+    {
+      "id": "dlr_passing",
+      "name": "DLR Passing",
+      "position_id": "de_la_riva",
+      "kind": "card",
+      "trigger": "Standing, their hook wrapped around your front leg",
+      "type": "pass",
+      "why": "The notes begin with \"Free the hooked leg at the ankle\": the situation is the hook on your front leg."
+    },
+    {
+      "id": "headquarters_defense_from_dlr",
+      "name": "Headquarters Defense from DLR",
+      "position_id": "de_la_riva",
+      "kind": "card",
+      "trigger": "They flatten your leg and lower the hips to pass",
+      "type": "submission",
+      "why": "Its answer, \"Grab their sleeve and push the knee with a foot\", meets a pass that flattens the leg: the situation names that moment."
+    },
+    {
+      "id": "back_escape_system",
+      "name": "Back Escape System",
+      "position_id": "escapes",
+      "kind": "card",
+      "trigger": "Opponent has hooks in, hands hunting for your neck",
+      "type": "escape",
+      "why": "The notes open on the hands (\"Two hands on one\"): the situation is the back taken, the choke coming."
+    },
+    {
+      "id": "fundamental_concepts",
+      "name": "Fundamental Concepts",
+      "position_id": "escapes",
+      "kind": "reference",
+      "why": "Ideas that hold everywhere (\"Square your hips\"): a page."
+    },
+    {
+      "id": "fundamental_movements",
+      "name": "Fundamental Movements",
+      "position_id": "escapes",
+      "kind": "reference",
+      "why": "Solo movements (\"Hip escape\"), drilled rather than recalled: a page."
+    },
+    {
+      "id": "omoplata_escape",
+      "name": "Omoplata Escape",
+      "position_id": "escapes",
+      "kind": "card",
+      "trigger": "Their leg wraps over your shoulder from the side, pulling you down",
+      "type": "escape",
+      "why": "\"Tuck and roll over\" answers a leg over the shoulder: the situation says where the leg is, not what it is called."
+    },
+    {
+      "id": "removing_opponent_controls",
+      "name": "Removing Opponent Controls",
+      "position_id": "escapes",
+      "kind": "reference",
+      "why": "Grip breaks in general (\"Breaking their grips\"): a page."
+    },
+    {
+      "id": "staircase_triangle_escape",
+      "name": "Staircase Triangle Escape",
+      "position_id": "escapes",
+      "kind": "card",
+      "trigger": "Locked and stacked in their legs, still able to come up",
+      "type": "escape",
+      "why": "The notes step up from a locked position (\"Step up with weight on their trapped side\"): the situation says how far the lock got."
+    },
+    {
+      "id": "triangle_escape",
+      "name": "Triangle Escape",
+      "position_id": "escapes",
+      "kind": "card",
+      "trigger": "A leg comes across your neck with one arm caught inside",
+      "type": "escape",
+      "why": "Its first branch, \"hand on hip\", comes before the lock: the situation is a leg across the neck with an arm caught inside."
+    },
+    {
+      "id": "flanked_position",
+      "name": "Flanked Position",
+      "position_id": "guard_passing",
+      "kind": "card",
+      "trigger": "Opponent turns on a hip or knee blocks your path",
+      "type": "pass",
+      "why": "The notes hold the flank (\"Keep a hand on the far hip\"): the moment is an opponent turning in or blocking with a knee."
+    },
+    {
+      "id": "foot_position",
+      "name": "Foot Position",
+      "position_id": "guard_passing",
+      "kind": "reference",
+      "why": "One rule (\"Point your foot/knee at their hip line\"), true in every pass: a page."
+    },
+    {
+      "id": "general_principles__guard_passing",
+      "name": "General Principles",
+      "position_id": "guard_passing",
+      "kind": "reference",
+      "why": "Passing principles (\"Let your weight do the pinning\"): a page."
+    },
+    {
+      "id": "maintaining_advantage",
+      "name": "Maintaining Advantage",
+      "position_id": "guard_passing",
+      "kind": "reference",
+      "why": "Lists of tools (\"Pressure tools\"): a page."
+    },
+    {
+      "id": "passing_from_flanked_position",
+      "name": "Passing from Flanked Position",
+      "position_id": "guard_passing",
+      "kind": "reference",
+      "why": "General advice for the flank (\"Keep your weight on them\"): a page."
+    },
+    {
+      "id": "specific_grips",
+      "name": "Specific Grips",
+      "position_id": "guard_passing",
+      "kind": "reference",
+      "why": "A grip note (\"Use a pant grip at the knee\"): a page."
+    },
+    {
+      "id": "specific_reactions_&_counters",
+      "name": "Specific Reactions & Counters",
+      "position_id": "guard_passing",
+      "kind": "reference",
+      "why": "Reactions listed by guard (\"Collar Sleeve\"): a page."
+    },
+    {
+      "id": "upper_body_connection",
+      "name": "Upper Body Connection",
+      "position_id": "guard_passing",
+      "kind": "reference",
+      "why": "Connection details (\"Chest on chest\"): a page."
+    },
+    {
+      "id": "additional_hq_tips",
+      "name": "Additional HQ Tips",
+      "position_id": "headquarters",
+      "kind": "reference",
+      "why": "Tips for headquarters (\"strong top base\"): a page."
+    },
+    {
+      "id": "entry_from_half_guard",
+      "name": "Entry from Half Guard",
+      "position_id": "octopus_guard",
+      "kind": "card",
+      "trigger": "Stuck underneath with their weight on the leg — reach behind the back",
+      "type": "transition",
+      "why": "The notes, \"Sit up tall, hug the leg\", answer a heavy top leg: the situation names it."
+    },
+    {
+      "id": "sweep_from_octopus",
+      "name": "Sweep from Octopus",
+      "position_id": "octopus_guard",
+      "kind": "card",
+      "trigger": "Arm reaches around their back, weight sits on top of you",
+      "type": "sweep",
+      "why": "\"Rise and drive into the hip\" is the answer to the weight on top once the arm is around the back."
+    },
+    {
+      "id": "entry_from_half_guard_/_failed_butterfly",
+      "name": "Entry from Half Guard / Failed Butterfly",
+      "position_id": "single_leg_x",
+      "kind": "card",
+      "trigger": "Underneath with a leg caught inside your legs, hips pushing forward",
+      "type": "transition",
+      "why": "The notes start where you land (\"half butterfly\"): the situation is the leg between yours and the hips coming forward."
+    },
+    {
+      "id": "go_to_shin_to_shin",
+      "name": "Go to Shin-to-Shin",
+      "position_id": "single_leg_x",
+      "kind": "card",
+      "trigger": "Opponent keeps a standing base, posts or backs out of range",
+      "type": "transition",
+      "why": "\"Hook the shin or ankle\" works on a standing opponent at range: the situation names that base."
+    },
+    {
+      "id": "sleeve_sweep",
+      "name": "Sleeve Sweep",
+      "position_id": "single_leg_x",
+      "kind": "card",
+      "trigger": "Back on base after a stall, your grip still on the arm",
+      "type": "sweep",
+      "why": "Its first step, \"Pull the sleeve to your hip\", needs a sleeve in hand: the situation says the arm is still gripped."
+    },
+    {
+      "id": "sweep_when_opponent_pressures_back",
+      "name": "Sweep When Opponent Pressures Back",
+      "position_id": "single_leg_x",
+      "kind": "card",
+      "trigger": "Drops to their knee, they lean in and crush your hook",
+      "type": "sweep",
+      "why": "The notes, \"Hook behind the knee with your foot\", answer the pressure: the situation is a knee dropping and a lean."
+    },
+    {
+      "id": "tap_sweep",
+      "name": "Tap Sweep",
+      "position_id": "single_leg_x",
+      "kind": "card",
+      "trigger": "Opponent grabs your foot to stop the sweep, lifting your hook away",
+      "type": "sweep",
+      "allowTokens": ["sweep"],
+      "why": "It follows a stopped sweep, so the situation says \"sweep\", the word for what failed, not for this one. The notes: \"Tap the ankle\"."
+    },
+    {
+      "id": "waiter_/_back_take",
+      "name": "Waiter / Back Take",
+      "position_id": "single_leg_x",
+      "kind": "card",
+      "trigger": "Opponent lifts their free leg high to step over your hook",
+      "type": "transition",
+      "why": "The notes go under (\"Under X with both arms\"): the moment is the free leg lifting to step over."
+    },
+    {
+      "id": "morote_seoi_nage",
+      "name": "Morote Seoi Nage",
+      "position_id": "standing",
+      "kind": "card",
+      "trigger": "Opponent pushes in hard on an arm — bent and leaning forward",
+      "type": "takedown",
+      "why": "The throw turns in on a push (\"Turn in\"): the situation is the opponent leaning in on the arm."
+    },
+    {
+      "id": "stance_&_grip_fighting",
+      "name": "Stance & Grip Fighting",
+      "position_id": "standing",
+      "kind": "reference",
+      "why": "Stance and grip basics (\"Break grips early\"): a page."
+    },
+    {
+      "id": "the_underhook_system",
+      "name": "The Underhook System",
+      "position_id": "standing",
+      "kind": "card",
+      "trigger": "Opponent reaches and pushes, you win the inside arm deep",
+      "type": "takedown",
+      "why": "The setup starts from the pummel (\"pummel in\"): the situation is winning the inside arm, not the name of the system."
+    }
+  ]
+}

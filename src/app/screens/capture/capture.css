@@ -1,0 +1,204 @@
+/* ─── Capture (screens/capture; SPEC §7 Capture) ─────────────────────────────
+   `cp-*` BEM, design tokens only (tests/f4-design.test.ts). The page, the
+   dock, the buttons and the input's surface are the kit's; this sheet gives
+   the note the room between the head and the dock, and lays out what stands
+   in the dock above Save. */
+
+/* ── The note ── */
+
+/* It fills the page down to the dock (the page is a column when it has one),
+   then grows with its text and the page scrolls under the dock. The two
+   classes out-specify `.k-input` whatever the load order of the chunks. */
+.k-input.cp-draft {
+  flex: 1 0 auto;
+  display: block;
+  field-sizing: content;
+  min-height: 8lh;
+  margin-bottom: var(--sp-4);
+  padding: var(--sp-4);
+  border-radius: var(--r-md);
+  resize: none;
+  line-height: var(--lh-body);
+}
+
+/* While it has the focus, "scroll the caret into view" keeps it above the dock
+   (and the tab bar under it) instead of behind them. */
+html:has(.cp-draft:focus) {
+  scroll-padding-bottom: calc(var(--bar-h) + 9rem);
+}
+
+/* ── The dock ── */
+
+/* A line that is always there, so that it is announced when it fills: no room
+   while it says nothing. */
+.cp-quiet:empty {
+  position: absolute;
+}
+
+/* Clear keeps to its word; Save takes the rest of the line. */
+.cp-save {
+  display: flex;
+  gap: var(--sp-2);
+}
+
+.cp-save > .k-btn--secondary {
+  flex: none;
+}
+
+/* With a mouse a keyboard is likely: the key that saves. */
+.cp-save__hint {
+  text-align: center;
+}
+
+/* ── What stands above Save: what was saved, a video to attach ── */
+
+.cp-note {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border-radius: var(--r-md);
+  animation: cp-rise var(--dur-base) var(--ease-decel) both;
+}
+
+/* The button falls under the words when they have no room beside it. */
+.cp-note__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--sp-2);
+}
+
+.cp-note__head > .k-btn {
+  margin-left: auto;
+}
+
+/* The cross keeps its 48 px without pushing the words down. */
+.cp-note__head > .k-iconbtn {
+  margin: calc(var(--sp-3) * -1) calc(var(--sp-3) * -1) calc(var(--sp-3) * -1) 0;
+}
+
+.cp-note__icon {
+  flex: none;
+  color: var(--text-2);
+}
+
+.cp-note__icon--done {
+  color: var(--positive);
+}
+
+.cp-note__body {
+  flex: 1 1 9rem;
+  min-width: 0;
+}
+
+.cp-note__title {
+  display: block;
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  font-weight: 600;
+}
+
+.cp-note__text {
+  margin: 0;
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cp-note__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.cp-note__acts > .k-btn {
+  flex: 1 1 8rem;
+}
+
+/* The next note begun while this one still has something to say (its
+   structuring, how it failed, where it waits): that line and the cross, and
+   nothing else, so the dock never covers what is typed (review 2026-12-17). */
+.cp-note--compact {
+  flex-direction: row-reverse;
+  align-items: center;
+}
+
+.cp-note--compact .cp-note__icon,
+.cp-note--compact .cp-note__body,
+.cp-note--compact .cp-note__acts,
+.cp-note--compact .k-offline {
+  display: none;
+}
+
+.cp-note--compact > .cp-quiet,
+.cp-note--compact > .cp-error {
+  flex: 1;
+  min-width: 0;
+}
+
+/* A phone held sideways, its keyboard up, has a few lines of height: the
+   line keeps to one, cut short with an ellipsis, its words whole in the
+   status or the alert for assistive tech (review 2026-12-17). Upright, it
+   may wrap: there is room. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .cp-note--compact > .cp-quiet,
+  .cp-note--compact > .cp-error {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+}
+
+.cp-quiet {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+/* The words carry what failed, the colour repeats it. */
+.cp-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+}
+
+/* Opened by the Import button, never shown. */
+.cp-file {
+  display: none;
+}
+
+@keyframes cp-rise {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cp-note {
+    animation: none;
+  }
+}
+
+:root[data-reduced-motion] .cp-note {
+  animation: none;
+}
+
+/* ── The attach sheet ── */
+
+.cp-attach__empty {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+}

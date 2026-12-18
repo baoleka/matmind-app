@@ -1,0 +1,245 @@
+/* ─── Settings (screens/settings; SPEC §7) ───────────────────────────────────
+   `st-*` BEM, v2 tokens only (tokens.css declares every custom property read
+   here — tests/f4-design.test.ts). Cards, stacks, rows, section labels,
+   segmented controls and switches are the kit's; this sheet adds the two
+   columns, the preference blocks, the stat tiles, the mastery chips and the
+   notes. Nothing here is a hover target of its own: the only interactive
+   surfaces are kit controls, whose hover states live in tokens.css under
+   @media (hover: hover). */
+
+/* ── Two columns from 840 px, each as wide as a phone's ── */
+
+@media (min-width: 840px) {
+  .st-body {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--sp-6);
+    align-items: start;
+  }
+}
+
+/* ── Wrapping text (text size S → XL at 360px, S-2) ── */
+
+/* Settings rows carry sentences, not names in a long list: let them wrap
+   instead of ellipsizing, so XL never hides what a switch does. */
+.st-body .k-row__primary,
+.st-body .k-row__secondary {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: break-word;
+}
+
+/* A button label that wraps at XL breaks into even lines and keeps clear of
+   the edges; a one-line button still sits at its 48px minimum. */
+.st-body .k-btn {
+  padding-block: var(--sp-2);
+  text-wrap: balance;
+}
+
+/* ── Preference block (Appearance: a label over a full-width control) ── */
+
+/* Aligned with the rows below it: same side padding and type, and the same
+   inset hairline under it. */
+.st-pref {
+  position: relative;
+  padding: var(--sp-3) var(--row-pad-x);
+}
+
+/* The control sits a step under its label, full width: the kit options are
+   flex: 1, so a full-width track never squeezes XL labels. */
+.st-pref > .k-seg {
+  margin-top: var(--sp-2);
+}
+
+.st-pref:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: var(--row-pad-x);
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: var(--border);
+  pointer-events: none;
+}
+
+.st-pref__label {
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  font-weight: 500;
+}
+
+/* ── In a row: where the sync stands, the build's sha ── */
+
+/* The sign's colour repeats the words beside it. */
+.st-sync {
+  flex: none;
+  color: var(--text-2);
+}
+
+.st-sync--done {
+  color: var(--positive);
+}
+
+.st-sync--error {
+  color: var(--warning);
+}
+
+/* An id: mono, like the Library's ids. */
+.st-build {
+  flex: none;
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+}
+
+/* ── A card's own column, and the actions under a flush card's rows ── */
+
+.st-card,
+.st-foot,
+.st-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.st-foot {
+  padding: var(--sp-3) var(--row-pad-x) var(--sp-4);
+}
+
+/* The password, folded: its head is one more row of the card. */
+.st-fold {
+  position: relative;
+  padding-inline: var(--row-pad-x);
+}
+
+.st-fold::after {
+  content: '';
+  position: absolute;
+  left: var(--row-pad-x);
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: var(--border);
+  pointer-events: none;
+}
+
+.st-fold .k-disc__head {
+  min-height: var(--row-h);
+}
+
+.st-fold .k-disc__body {
+  padding-bottom: var(--sp-4);
+}
+
+/* ── Notes ── */
+
+.st-note {
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-2);
+}
+
+/* What to do before a reload: the words and the triangle say it, the colour repeats it. */
+.st-note--warning {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  color: var(--warning);
+}
+
+/* Centred on the first line (16px glyph on the 18px small line). */
+.st-note__icon {
+  flex: none;
+  margin-top: 1px;
+}
+
+/* ── Stats: five tiles (S-5) ── */
+
+/* Two columns — the card count spans both, then the two counts and the two
+   averages pair up; one column under 360px. Tiles stretch to the row's
+   height and pin the value to the bottom, so a label that wraps at XL never
+   misaligns its neighbour's figure. */
+.st-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-2);
+  margin: 0;
+}
+
+.st-stat {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--sp-1);
+  min-width: 0;
+  padding: var(--sp-3);
+  border-radius: var(--r-sm);
+  background: var(--elevated);
+}
+
+.st-stat:first-child {
+  grid-column: 1 / -1;
+}
+
+.st-stat__label {
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-2);
+  overflow-wrap: break-word;
+}
+
+.st-stat__value {
+  margin: 0;
+  font-size: var(--fs-title);
+  line-height: var(--lh-title);
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+@media (max-width: 359.98px) {
+  .st-stats {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ── Stats: count by mastery (S-6) ── */
+
+/* Glyph (status colour + shape) · word (--text-2) · count (--text-1). */
+.st-mastery {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin: var(--sp-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.st-mastery__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 32px;
+  padding: var(--sp-1) var(--sp-3) var(--sp-1) var(--sp-2);
+  border-radius: var(--r-full);
+  background: var(--elevated);
+}
+
+.st-mastery__count {
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+/* ── Hardest 5: the ease is a figure; the stop before the name says the rest ── */
+
+.st-ease {
+  flex: none;
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  font-weight: 600;
+}

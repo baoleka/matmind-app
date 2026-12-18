@@ -1,0 +1,441 @@
+/*
+ * Video attachment components (SPEC §7 videos) — tokens.css variables only.
+ * v-* namespace; 16:9 media boxes (a Drive box on a touch screen is square,
+ * below); cards stop horizontal-swipe propagation in JS (see VideoCard), not
+ * here.
+ */
+
+.v-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.v-card {
+  display: block;
+  border-radius: var(--r-md);
+  overflow: hidden;
+}
+
+/* ─── Facade / players (YouTube, Drive, a file) ───────────────────────── */
+
+.v-facade {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  padding: 0;
+  border: none;
+  background: var(--elevated);
+  cursor: pointer;
+}
+
+.v-facade img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.v-facade__placeholder {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(135deg, var(--elevated), var(--overlay));
+}
+
+.v-facade__play {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.v-facade:active .v-facade__play {
+  transform: scale(0.94);
+}
+
+/* The play disc; the triangle sits 1px right of centre (optical centring). */
+.v-facade__disc {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--r-full);
+  background: color-mix(in oklab, var(--bg) 72%, transparent);
+  color: var(--text-1);
+}
+
+.v-facade__disc svg {
+  transform: translateX(1px);
+}
+
+.v-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: var(--bg);
+}
+
+.v-frame iframe,
+.v-frame video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: none;
+}
+
+/* A portrait clip (a phone recording) is letterboxed, never cropped. */
+.v-frame video {
+  object-fit: contain;
+  background: var(--bg);
+}
+
+/* Drive's player is at least 300 px tall: in a shorter box its control bar,
+   its own fullscreen button included, falls below the edge (measured on a
+   phone-width card, 2026-10-29). Wider cards are taller than that anyway. */
+.v-facade--drive,
+.v-frame--drive {
+  min-height: 300px;
+}
+
+/* A touch screen gets Drive's phone player, which lays itself out by the
+   frame's shape: wider than tall, its play/pause sits below the edge (seen at
+   370×300 and 412×400). So there the box is square — which is what lets
+   DrivePlayer lay the iframe out wider and zoom it onto the frame (inline
+   style, `driveFit`, which returns null for a frame wider than tall): 576 px
+   in the card, Drive's compact layout with the picture clear and its controls
+   under it; 480 px in a tall full screen. The square alone shows no whole
+   layout: below 480 px Drive's bar cuts its ⛶ (0d1f764), and the card's
+   layout is the zoomed compact one since 57ad153 (max review run 0,
+   video.css:105). Full screen sizes the frame itself (100 % × 100 %,
+   !important). */
+@media (hover: none) {
+  .v-facade--drive,
+  .v-frame--drive {
+    aspect-ratio: 1 / 1;
+  }
+}
+
+/* In-app full screen: the frame (never the iframe, which would reload) fills
+   the screen; the browser sizes it, the player fills it. */
+.v-frame:fullscreen {
+  background: var(--bg);
+}
+
+/* Over the player in full screen, top left: Exit and Turn. */
+.v-frame__bar {
+  position: absolute;
+  top: var(--sp-3);
+  left: var(--sp-3);
+  display: flex;
+  gap: var(--sp-2);
+}
+
+.v-frame__bar .k-iconbtn {
+  border-radius: var(--r-full);
+  background: color-mix(in oklab, var(--bg) 72%, transparent);
+  color: var(--text-1);
+}
+
+/* A file that can't play: what happened, and the way out. */
+.v-notice {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  padding: var(--sp-4);
+  text-align: center;
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  color: var(--text-2);
+}
+
+.v-label {
+  padding: var(--sp-2) var(--sp-3);
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  font-weight: 600;
+  color: var(--text-1);
+  overflow-wrap: anywhere;
+}
+
+/* ─── Under the player: label · start · Edit, then Start here · Open ───── */
+
+.v-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-1) 0 var(--sp-3);
+}
+
+.v-foot .v-label {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+}
+
+.v-start {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  flex-shrink: 0;
+}
+
+.v-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  padding: 0 var(--sp-3) var(--sp-2);
+}
+
+.v-tools__main {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.v-hint {
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-2);
+}
+
+/* A line of its own under the tools row (Drive's sharing hint). */
+.v-note {
+  margin: 0;
+  padding: 0 var(--sp-3) var(--sp-2);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-2);
+}
+
+.v-open {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-height: var(--touch);
+  margin-left: auto;
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  color: var(--text-1);
+  text-decoration: none;
+}
+
+.v-notice .v-open {
+  margin-left: 0;
+}
+
+/* ─── External (Instagram, any other link) card ──────────────────────── */
+
+.v-card__row {
+  display: flex;
+  align-items: center;
+  padding-right: var(--sp-1);
+}
+
+.v-card__row > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.v-card--external {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+  text-decoration: none;
+  color: var(--text-1);
+  min-height: var(--touch);
+}
+
+.v-card--external:active {
+  background: var(--raise);
+}
+
+/* A url this version can't read: the card stays, without a link. */
+.v-link-static {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+  color: var(--text-1);
+  min-height: var(--touch);
+}
+
+.v-external__glyph {
+  flex-shrink: 0;
+  display: flex;
+  color: var(--text-2);
+}
+
+.v-external__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.v-card--external .v-label,
+.v-link-static .v-label {
+  padding: 0;
+}
+
+.v-external__hint {
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-2);
+}
+
+/* ─── Edit (label and start) ──────────────────────────────────────────── */
+
+.v-edit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+  border-top: 1px solid var(--border);
+}
+
+.v-edit__start {
+  max-width: 10em;
+}
+
+.v-edit__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+}
+
+/* ─── Add form ────────────────────────────────────────────────────────── */
+
+.v-add {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.v-add__row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.v-add__label {
+  flex-shrink: 0;
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  color: var(--text-2);
+}
+
+.v-add__start {
+  flex: 1;
+  min-width: 0;
+  max-width: 8em;
+}
+
+.v-add__start:disabled {
+  opacity: 0.45;
+}
+
+.v-add__row .k-btn {
+  margin-left: auto;
+}
+
+.v-add__line {
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-2);
+}
+
+.v-add__error {
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  color: var(--danger);
+}
+
+/* ─── Editor manager rows ─────────────────────────────────────────────── */
+
+.v-manager {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.v-manager__item {
+  border-radius: var(--r-md);
+}
+
+/* The name has room first: the buttons go under it when they would squeeze it. */
+.v-manager__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
+  padding: var(--sp-2) var(--sp-1) var(--sp-2) var(--sp-3);
+}
+
+.v-manager__text {
+  flex: 1 1 12rem;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.v-manager__actions {
+  display: flex;
+  flex: none;
+  margin-left: auto;
+}
+
+.v-manager__title {
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.v-manager__provider {
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+/* ─── Hover (pointer devices only — phase4 spec §4.4 H-1 / H-9) ───────── */
+
+/* A tap on Android / iOS would leave a hover state stuck, so every :hover
+   rule lives in (hover: hover). Colour only, riding --dur-fast, which both
+   reduced-motion switches zero. The external card steps up one surface
+   (the kit rows' treatment, same step as its :active); the play disc firms
+   up over the thumbnail, so the facade reads as one control; an Open link
+   underlines, as links do. */
+@media (hover: hover) {
+  .v-card--external {
+    transition: background var(--dur-fast) var(--ease-out);
+  }
+
+  .v-card--external:hover {
+    background: var(--raise);
+  }
+
+  .v-facade__disc {
+    transition: background var(--dur-fast) var(--ease-out);
+  }
+
+  .v-facade:hover .v-facade__disc {
+    background: color-mix(in oklab, var(--bg) 88%, transparent);
+  }
+
+  .v-open:hover {
+    text-decoration: underline;
+  }
+}

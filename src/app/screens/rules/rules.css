@@ -1,0 +1,543 @@
+/* ─── Rules (SPEC §7 "Rules") ──────────────────────────────────────────────────
+   ru-* BEM on the v2 tokens only. Verdicts are kit badges (word + glyph,
+   never colour alone): positive = legal, warning = a penalty, danger = DQ /
+   illegal, info = a reset, neutral = unclear or not listed. The hub's one
+   filled button is the drill's Start. */
+
+.ru-screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-6);
+  padding-bottom: var(--sp-8);
+}
+
+/* A drill under way: its card fills the screen down to its way on. */
+.k-screen--session > .ru-screen {
+  flex: 1;
+  gap: var(--sp-3);
+  padding-bottom: 0;
+}
+
+.ru-loading {
+  display: flex;
+  justify-content: center;
+  padding: var(--sp-12) 0;
+}
+
+.ru-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  scroll-margin-top: calc(var(--safe-t) + var(--touch) + var(--sp-4));
+}
+
+.ru-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.ru-card__title {
+  margin: 0;
+  font-size: var(--fs-heading);
+  line-height: var(--lh-heading);
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.ru-subhead {
+  margin: var(--sp-2) 0 0;
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.ru-hint,
+.ru-meta,
+.ru-source {
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-2);
+}
+
+.ru-source {
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  color: var(--text-3);
+}
+
+.ru-source__link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  color: var(--text-1);
+  text-decoration: underline;
+}
+
+.ru-fact {
+  margin: 0;
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  color: var(--text-1);
+}
+
+/* ─── Division ── */
+
+/* The division "Can I…?" answers for, and the way to change it. */
+.ru-division {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--sp-3);
+}
+
+.ru-division__line {
+  margin: 0;
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  color: var(--text-1);
+}
+
+.ru-division-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.ru-born {
+  max-width: 8rem;
+}
+
+/* One switch on its card (kit SwitchRow); in a form it stands on the form. */
+.ru-switch {
+  --row-pad-x: 0px;
+  padding: 0;
+}
+
+.ru-switch.k-card {
+  --row-pad-x: var(--sp-4);
+}
+
+.ru-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--sp-5);
+}
+
+/* ─── Can I…? ── */
+
+.ru-answer:empty {
+  display: none;
+}
+
+.ru-answer:focus {
+  outline: none;
+}
+
+.ru-ask {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.ru-ask__often {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.ru-cani {
+  list-style: none;
+  margin: 0;
+  padding-block: var(--sp-1);
+  display: flex;
+  flex-direction: column;
+}
+
+.ru-cani__row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3) 0;
+}
+
+.ru-cani__row + .ru-cani__row {
+  border-top: 1px solid var(--border);
+}
+
+.ru-cani__name {
+  margin: 0;
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+/* A federation a row, their names in one column. */
+.ru-verdicts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--sp-2) var(--sp-4);
+  margin: 0;
+}
+
+.ru-verdicts__item {
+  display: contents;
+}
+
+.ru-verdicts__item dt {
+  padding-block: 2px;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-2);
+}
+
+.ru-verdicts__item dd {
+  margin: 0;
+}
+
+.ru-verdict {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+/* ─── Federation page ── */
+
+.ru-callout p {
+  margin: 0;
+}
+
+.ru-callout p + p {
+  margin-top: var(--sp-2);
+}
+
+.ru-jump {
+  position: sticky;
+  top: var(--safe-t);
+  z-index: var(--z-sticky);
+  display: flex;
+  gap: var(--sp-2);
+  overflow-x: auto;
+  padding: var(--sp-2) 0;
+  background: var(--bg);
+}
+
+.ru-jump__btn {
+  flex: none;
+  min-height: var(--touch);
+  padding: 0 var(--sp-3);
+  border-radius: var(--r-full);
+  border: 0;
+  background: var(--surface);
+  color: var(--text-1);
+  font: inherit;
+  font-size: var(--fs-small);
+  cursor: pointer;
+}
+
+.ru-verdict-list,
+.ru-facts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.ru-facts li {
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  color: var(--text-1);
+}
+
+.ru-verdict-row__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+
+.ru-verdict-row__name {
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  color: var(--text-1);
+}
+
+.ru-graded {
+  margin: var(--sp-1) 0 0;
+  padding-left: var(--sp-4);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-2);
+}
+
+.ru-steps {
+  margin: 0;
+  padding-left: var(--sp-6);
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  color: var(--text-1);
+}
+
+.ru-legal-you {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+/* ─── Tables ── */
+
+.ru-scroll {
+  overflow-x: auto;
+}
+
+.ru-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-1);
+}
+
+.ru-table th,
+.ru-table td {
+  padding: var(--sp-2);
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.ru-table thead th {
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.ru-table tbody th {
+  font-weight: 500;
+}
+
+.ru-matrix {
+  min-width: 36rem;
+}
+
+/* ─── Compare: one block per row, the three federations stacked ── */
+
+.ru-compare {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.ru-compare__row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.ru-compare__label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0;
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  font-weight: 500;
+  color: var(--text-1);
+}
+
+.ru-compare__cells {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--sp-1) var(--sp-3);
+  margin: 0;
+}
+
+.ru-compare__cell {
+  display: contents;
+}
+
+.ru-compare__cell dt {
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-2);
+}
+
+.ru-compare__cell dd {
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-1);
+}
+
+/* ─── Explainers ── */
+
+.ru-eyebrow {
+  margin: 0;
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.ru-lead__text {
+  margin: 0;
+  font-size: var(--fs-title);
+  line-height: var(--lh-title);
+  font-weight: 500;
+  color: var(--text-1);
+}
+
+.ru-quote {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.ru-quote blockquote {
+  margin: 0;
+  padding-left: var(--sp-3);
+  border-left: 3px solid var(--border-strong);
+}
+
+.ru-quote blockquote p {
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  font-style: italic;
+  color: var(--text-2);
+}
+
+/* ─── A question ── */
+
+.ru-q {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+/* The drill: the question has the screen, its way on stays at the bottom. */
+.ru-q--docked {
+  flex: 1;
+}
+
+.ru-q--docked .k-dock .ru-q__actions {
+  justify-content: space-between;
+}
+
+.ru-q__context {
+  margin: 0;
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  color: var(--text-2);
+}
+
+.ru-q__prompt {
+  margin: 0;
+  font-size: var(--fs-heading);
+  line-height: var(--lh-heading);
+  font-weight: 500;
+  color: var(--text-1);
+}
+
+.ru-q__options {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.ru-q__option {
+  width: 100%;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-sm);
+  border: 0;
+  background: var(--raise);
+  color: var(--text-1);
+  font: inherit;
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  text-align: left;
+  cursor: pointer;
+}
+
+.ru-q__option.is-right {
+  box-shadow: inset 0 0 0 2px var(--positive);
+}
+
+.ru-q__option.is-wrong {
+  box-shadow: inset 0 0 0 2px var(--danger);
+}
+
+.ru-q__option.is-other {
+  color: var(--text-3);
+}
+
+.ru-q__feedback {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.ru-q__verdict {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0;
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  font-weight: 600;
+}
+
+.ru-q__verdict.is-right {
+  color: var(--positive);
+}
+
+.ru-q__verdict.is-wrong {
+  color: var(--danger);
+}
+
+.ru-q__why {
+  margin: 0;
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  color: var(--text-1);
+}
+
+.ru-q__points {
+  margin: var(--sp-2) 0 0;
+  padding-left: var(--sp-6);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-1);
+}
+
+.ru-q__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+}
+
+@media (hover: hover) {
+  .ru-jump__btn:hover,
+  .ru-q__option:hover:not(:disabled) {
+    background: var(--elevated);
+  }
+}

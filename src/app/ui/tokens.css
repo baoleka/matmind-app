@@ -1,0 +1,4389 @@
+/*
+ * MatMind design system v3 — "Lines & Stations" tokens + kit component styles
+ * (SPEC §8; the owner's pick of 2026-12-16: the metro map).
+ *
+ * The idea: a position is a station, a technique a stop on a coloured line,
+ * and progress — a week, a session, how well a card is known — is drawn with
+ * the same two marks, a line and a stop.
+ *
+ * - Every colour token is defined ONCE with light-dark() in OKLCH. The theme is
+ *   chosen by `color-scheme`: system by default, forced by
+ *   :root[data-theme="dark|light"] (set by index.html before first paint and
+ *   kept in sync by src/app/ui/theme.ts).
+ * - One colour, one meaning. The accent (crimson) = needs you now: due, the
+ *   next step of a route. A --cat-* hue = the kind of move, DRAWN (a line, a
+ *   stop, a bullet), never text. How full a shape is = how well you know it
+ *   (--level-*). Amber = a condition or a warning. Actions and links are ink.
+ * - Surfaces are lightness steps (bg → surface → elevated → overlay), no boxes:
+ *   a card has no border, and --raise is the fill of a control on the ground
+ *   it sits on (a card redefines it), so a chip, a field and a quiet button
+ *   always stand one step up. Shadows only under floating things (sheet,
+ *   toast, the map's chrome) and only in light: --shadow-color's dark branch
+ *   is transparent.
+ * - Titles are signs: --fw-sign (700), tight, on page titles, card subjects
+ *   and the screen's one moment (--fs-sign and up). Everything else is
+ *   400 / 500 / 600.
+ * - Destructive is --danger (hue 27), visibly distinct from the accent.
+ * - One name per token: tests/f4-design.test.ts fails on any custom property
+ *   that a var() under src names and this file does not declare.
+ *
+ * Non-CSS consumers (the theme-color meta) must NOT read these custom
+ * properties with getComputedStyle().getPropertyValue(): light-dark() and
+ * oklch() come back unresolved. Use resolveCssColor() from src/app/ui/color.ts.
+ */
+
+:root {
+  color-scheme: light dark;
+
+  /* ── Surfaces (hue 250 light / 264 dark) ──
+     Light: the page is the grey, a card is white, and each step up from the
+     card is a touch DARKER, so a nested card, a field or a track stays
+     delineated without a shadow — page→card 1.13:1, surface→elevated 1.16:1,
+     elevated→overlay 1.13:1. Dark climbs: 1.11 / 1.17 / 1.19. Every text tier
+     keeps ≥ 4.5:1 on all four steps in both themes (tests/f4-design.test.ts). */
+  --bg: light-dark(oklch(0.958 0.004 250), oklch(0.178 0.03 264));
+  --surface: light-dark(oklch(1 0 0), oklch(0.226 0.034 264));
+  --elevated: light-dark(oklch(0.95 0.006 262), oklch(0.28 0.038 264));
+  --overlay: light-dark(oklch(0.912 0.009 262), oklch(0.33 0.042 264));
+  /* Where you stand, and one step up from it. The page here; a card, a sheet,
+     the sign redefine both (below), so a control's fill (--raise) and the
+     inside of a stop on a line (--ground) are right wherever they are put. */
+  --ground: var(--bg);
+  --raise: var(--surface);
+  /* What a card is painted with here, and what stands on it. A sheet and the
+     map's side panel are --surface already, so theirs step up once. */
+  --card: var(--surface);
+  --card-raise: var(--elevated);
+  /* What floats over content (a menu, a card on the map): a white card under
+     its shadow in light, one step up in dark, where a shadow says nothing.
+     --pop-raise is what stands on it. */
+  --pop: light-dark(var(--surface), var(--elevated));
+  --pop-raise: light-dark(var(--elevated), var(--overlay));
+  /* What a step up is mixed with where the ground is a box's own paint, so it
+     lands beside the surfaces above and follows a tint. */
+  --step: light-dark(oklch(0.4 0.072 262), oklch(0.9 0.05 264));
+  /* The map's paper: where lines are drawn. */
+  --map: light-dark(oklch(0.975 0.003 250), oklch(0.178 0.03 264));
+  /* The inside of a station or a stop that is not filled. */
+  --station: light-dark(var(--surface), var(--map));
+  /* Hairlines: 9–10% ink — right on every step */
+  --border: light-dark(oklch(0.2 0.02 262 / 0.1), oklch(1 0 0 / 0.09));
+  --border-strong: light-dark(oklch(0.77 0.012 262), oklch(0.44 0.04 264));
+  /* Focus ring — never the accent (so it is visible on accent fills) */
+  --outline: light-dark(oklch(0.52 0.17 255), oklch(0.8 0.12 250));
+  --scrim: light-dark(oklch(0.2 0.02 262 / 0.42), oklch(0.08 0.02 264 / 0.66));
+
+  /* ── Text tiers (all ≥ 4.5:1 on every surface step) ── */
+  --text-1: light-dark(oklch(0.2 0.018 264), oklch(0.975 0.004 250));
+  --text-2: light-dark(oklch(0.44 0.02 262), oklch(0.79 0.022 260));
+  --text-3: light-dark(oklch(0.505 0.018 262), oklch(0.7 0.026 260));
+  /* Ink as a fill: the primary button, the capture stop, a selected chip. */
+  --on-ink: light-dark(oklch(1 0 0), oklch(0.178 0.03 264));
+
+  /* ── Accent (hue 15): needs you now, split by role ── */
+  --accent: oklch(0.58 0.21 15);
+  --accent-vivid: oklch(0.68 0.21 15);
+  --accent-text: light-dark(oklch(0.53 0.205 15), oklch(0.77 0.135 14));
+  --on-accent: oklch(0.985 0.004 265);
+  --accent-tint: color-mix(in oklab, var(--accent) 14%, var(--surface));
+
+  /* ── The station sign (enamel blue): the week's card on Today, and the line
+     of your own progress (--track-done: the same blue, lifted in dark, where
+     the enamel would be 2.3:1 on the page). ── */
+  --plate: light-dark(oklch(0.415 0.152 261), oklch(0.43 0.155 261));
+  --on-plate: oklch(1 0 0);
+  --on-plate-2: color-mix(in oklab, var(--on-plate) 86%, var(--plate));
+  --track-done: light-dark(oklch(0.415 0.152 261), oklch(0.72 0.12 258));
+  --track-rest: light-dark(oklch(0.83 0.014 255), oklch(0.4 0.045 264));
+
+  /* ── Semantic ── */
+  --positive: light-dark(oklch(0.49 0.125 155), oklch(0.8 0.15 155));
+  --warning: light-dark(oklch(0.501 0.113 78), oklch(0.887 0.122 88));
+  --danger: light-dark(oklch(0.51 0.2 27), oklch(0.74 0.165 25));
+  --info: light-dark(oklch(0.48 0.13 250), oklch(0.8 0.11 240));
+
+  /* ── How well you know it: how FULL the shape is (a stop, a station, a
+     mark), never a hue — 0 = new, 1 = learning, 2 = reviewing, 3 = mastered.
+     The semantic set is what a mark is drawn in: ink, and the accent for due
+     (one step lighter in dark: ≥ 3:1 up to --overlay). A word beside it wears
+     --accent-text (MasteryGlyph carries the level as its fill). ── */
+  --level-0: 0%;
+  --level-1: 34%;
+  --level-2: 62%;
+  --level-3: 100%;
+  --m-new: var(--text-3);
+  --m-learning: var(--text-1);
+  --m-reviewing: var(--text-1);
+  --m-mastered: var(--text-1);
+  --m-due: light-dark(oklch(0.59 0.21 8), oklch(0.62 0.21 8));
+
+  /* ── Lines: the kind of move — the Okabe-Ito families, strong enough to be
+     drawn ──
+     A category hue is a line, a stop or a bullet, never text: its name stands
+     beside it in ink, and its glyph (TYPE_GLYPHS, --on-cat on the fill) is the
+     second channel. ≥ 3:1 on the map, the page and a card, the glyph ≥ 3:1 on
+     its fill, in both themes. Colour-blind safety is lightness as much as hue (a
+     dichromat keeps lightness and blue-yellow): every pair stays ≥ 12 ΔE apart
+     for normal vision and ≥ 8 for protan and deutan (Machado 2009 + OKLab,
+     tests/f4-design.test.ts), and two neighbours are kept off them — the pass
+     orange is ≥ 12 from --warning (a condition), the submission vermillion
+     ≥ 10 from --m-due (due). "Other" is Okabe-Ito yellow: a brown line in
+     light, where yellow cannot reach 3:1. */
+  --cat-sweep: light-dark(oklch(0.602 0.132 249), oklch(0.776 0.147 234));
+  --cat-pass: light-dark(oklch(0.635 0.13 72), oklch(0.762 0.174 64));
+  --cat-submission: light-dark(oklch(0.543 0.161 39), oklch(0.687 0.205 32));
+  --cat-transition: light-dark(oklch(0.524 0.121 161), oklch(0.799 0.144 157));
+  --cat-escape: light-dark(oklch(0.489 0.202 341), oklch(0.762 0.139 341));
+  --cat-takedown: light-dark(oklch(0.429 0.188 270), oklch(0.689 0.167 272));
+  --cat-other: light-dark(oklch(0.4 0.113 89), oklch(0.908 0.183 106));
+  --cat-position: light-dark(oklch(0.44 0.02 262), oklch(0.79 0.022 260));
+  /* The glyph (or number) on a --cat-* fill */
+  --on-cat: light-dark(oklch(1 0 0), oklch(0.178 0.03 264));
+
+  /* ── Type (Inter 4 variable; @font-face lives in fonts.css) ── */
+  --font-sans:
+    'Inter Variable', 'Inter Fallback', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
+  /* rem scale, 16px root: caption 12/16 · small 13/18 · label 14/20 · ui 15/20 ·
+     body 16/24 · title 18/24 · heading 22/28 · display 28/32 (a page's title) ·
+     sign 32/36 (the screen's one moment) · numeral 44/48 */
+  --fs-caption: 0.75rem;
+  --lh-caption: 1rem;
+  --fs-small: 0.8125rem;
+  --lh-small: 1.125rem;
+  --fs-label: 0.875rem;
+  --lh-label: 1.25rem;
+  --fs-ui: 0.9375rem;
+  --lh-ui: 1.25rem;
+  --fs-body: 1rem;
+  --lh-body: 1.5rem;
+  --fs-title: 1.125rem;
+  --lh-title: 1.5rem;
+  --fs-heading: 1.375rem;
+  --lh-heading: 1.75rem;
+  --fs-display: 1.75rem;
+  --lh-display: 2rem;
+  --fs-sign: 2rem;
+  --lh-sign: 2.25rem;
+  --fs-numeral: 2.75rem;
+  --lh-numeral: 3rem;
+  --fs-countdown: clamp(72px, 22vw, 128px);
+  /* The one weight above 600, for signs (titles) only: never a literal. */
+  --fw-sign: 700;
+  --ls-tight: -0.015em;
+  --ls-sign: -0.022em;
+
+  /* ── Spacing (4px grid) & layout ── */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-10: 40px;
+  --sp-12: 48px;
+  --gutter: 16px;
+  --row-h: 56px;
+  --tabbar-h: 64px;
+  /* What a notice clears besides the bar, written on the stack (Toast.tsx
+     `liftToasts`): the graph's card (GraphModes.tsx), a screen's dock (Dock.tsx). */
+  --toast-lift: 0px;
+  /* What the bottom of the screen is taken by (the bar and the safe area),
+     and what is left to clear below a dock when no bar is there. */
+  --bar-h: calc(var(--tabbar-h) + var(--safe-b));
+  --below: 0px;
+  --touch: 48px;
+  --content-max: 640px;
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+
+  /* ── Radius ── */
+  --r-xs: 8px;
+  --r-sm: 12px;
+  --r-md: 16px;
+  --r-lg: 24px;
+  --r-full: 999px;
+
+  /* ── Motion (M3-derived; springs live in src/app/ui/motion.ts) ── */
+  --dur-instant: 80ms;
+  --dur-fast: 150ms;
+  --dur-base: 220ms;
+  --dur-slow: 320ms;
+  --dur-sheet: 500ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --ease-decel: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --ease-accel: cubic-bezier(0.3, 0, 0.8, 0.15);
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+
+  /* ── Z ── */
+  --z-sticky: 10;
+  --z-tabbar: 20;
+  --z-sheet: 30;
+  --z-toast: 40;
+  --z-dialog: 50;
+
+  /* ── Elevation: shadows only under floating things (sheet, toast, the
+     map's overlays) and only in LIGHT: the dark branch is transparent, so in
+     dark the lightness step carries elevation. In-flow controls (a card, a
+     segmented option, the toggle knob) never cast one. ── */
+  --shadow-color: light-dark(oklch(0.2 0.02 262 / 0.14), transparent);
+  --shadow-float: 0 8px 24px var(--shadow-color), 0 1px 2px var(--shadow-color);
+}
+
+/* ── Graph v2 runtime channels ─ NOT design tokens ─────────────────────
+   Owned and written at runtime by screens/graph (Phase 1 spec §4.1 / §4.2):
+   --zoom per frame by the TierController, --alpha / --hue / --ring per node
+   by useGraphModel, --dur-chain by graph.css. They are declared here only
+   because tests/f4-design.test.ts requires every custom property that a
+   var() under src references to be declared here; the rules that read them
+   live in graph.css, and
+   they disappear with the graph, not with the design system. */
+:root {
+  --zoom: 1;
+  --alpha: 1;
+  --hue: var(--cat-other);
+  --ring: 1;
+  --dur-chain: 1200ms;
+  /* Graph crossfades (tier flip, edge fade, reduced-motion camera cut).
+     Deliberately NOT --dur-fast and deliberately NOT re-declared in the two
+     reduced-motion blocks below: Phase 1 spec §4.1 says reduced motion KEEPS
+     the graph's opacity transitions, and §5.7 uses this fade as the ONLY
+     visible part of the reduced-motion camera — with a token that collapses
+     to 0ms the treatment would not exist under the one condition that
+     applies it. Same 150ms survival trick as --dur-sheet. */
+  --g-fade: 150ms;
+  /* Phase 2 channels (P2-T3; phase2 spec §3.0 / §5.2). --dim is the one dim
+     ladder's level a node or edge sets inline (1 = full); --g-top the height
+     of the toolbar band in px, written on .g-stage by GraphCanvas;
+     --g-free-bottom the camera's bottom inset in px, written on the one pill
+     that stands there (.g-back) by the Wedges overlay;
+     --angle a wedge's pointing angle, written per frame by the Wedges
+     overlay; --hop a ripple ring's wave index (delay = hop x 60ms) and
+     --ripple its colour, both set by motion/ripple.ts + graph.css. Later
+     Phase 2 channels extend THIS block — never a second one.
+     Plan-audit round 1: --fill-h / --fill-base are a fill layer's height and
+     the colour above it (graph.css mastery ramp; --fill-h is registered
+     there with @property so the fill morphs); --g-sheet-lift is how far the
+     phone sheet at peek pushes the pills up, written on .g-pills by
+     GraphCanvas. Custom properties are inherited: one that changes with a tap
+     goes on the element that reads it, never on the stage or on <html>, or
+     the whole map is restyled (graph:perf S4). */
+  --dim: 1;
+  --g-top: 0px;
+  --g-free-bottom: 0px;
+  --angle: 0deg;
+  --hop: 0;
+  --ripple: var(--text-3);
+  --fill-h: 0%;
+  --fill-base: var(--surface);
+  /* A line: how much of its colour it keeps (written per line), its width and
+     the width of the rim that bridges it over another (graph.css, by tier). */
+  --lv: 1;
+  --g-line: 6px;
+  --g-rim: 10px;
+  --g-sheet-lift: 0px;
+}
+
+/* Three-way theme: no attribute = system (color-scheme: light dark above). */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+/* Reduced motion: durations collapse through the tokens (no blanket
+   animation-duration override — the spinner must keep rotating, a frozen
+   spinner reads as a hang). Looping attention pulses stop. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-instant: 0ms;
+    --dur-fast: 0ms;
+    --dur-base: 0ms;
+    --dur-slow: 0ms;
+    --dur-sheet: 150ms;
+    --dur-tick: 0ms;
+  }
+
+  .k-mastery--pulse .k-stop,
+  .k-pill__dot--syncing {
+    animation: none;
+  }
+}
+
+/* In-app "Reduce motion" toggle (Settings → Appearance, mirrored onto
+   <html data-reduced-motion> by screens/settings/motionStore.ts): the same
+   overrides as the media query, so it works without the OS setting. */
+:root[data-reduced-motion] {
+  --dur-instant: 0ms;
+  --dur-fast: 0ms;
+  --dur-base: 0ms;
+  --dur-slow: 0ms;
+  --dur-sheet: 150ms;
+  --dur-tick: 0ms;
+}
+
+:root[data-reduced-motion] .k-mastery--pulse .k-stop,
+:root[data-reduced-motion] .k-pill__dot--syncing {
+  animation: none;
+}
+
+/* ─── Base ─────────────────────────────────────────────────────────────── */
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text-1);
+  font-family: var(--font-sans);
+  /* Inter's opsz axis follows font-size (initial value; stated for clarity). */
+  font-optical-sizing: auto;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* What takes focus scrolls clear of the tab bar, never behind it. */
+html {
+  scroll-padding-bottom: calc(var(--bar-h) + var(--sp-2));
+}
+
+/* Hierarchy is weight 400/500/600 + text tier, and --fw-sign on titles: the
+   UA's `bolder` would give an inline <strong> 700 (900 inside a 600 run). */
+b,
+strong {
+  font-weight: 600;
+}
+
+#root {
+  min-height: 100dvh;
+  padding-bottom: var(--bar-h);
+}
+
+button {
+  font-family: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--outline);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--track-done) 30%, transparent);
+}
+
+/* Numbers that change should not jitter. */
+.num,
+.k-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Display cuts: Inter's cv11 (single-storey a) + ss01 (open digits) only here —
+   the opsz axis already switches to the display design at these sizes. */
+.k-numeral {
+  font-size: var(--fs-numeral);
+  line-height: var(--lh-numeral);
+  font-weight: var(--fw-sign);
+  letter-spacing: var(--ls-tight);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'cv11', 'ss01';
+}
+
+.k-countdown {
+  font-size: var(--fs-countdown);
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: var(--ls-tight);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'cv11', 'ss01';
+}
+
+/* Read, never drawn: a page heading that only assistive tech needs, on a
+   screen with no visible title (the graph's canvas, the Rehearse session,
+   the technique page before its data loads). Clipped, not display: none, so
+   it stays in the accessibility tree. */
+.k-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ─── Screen scaffold ──────────────────────────────────────────────────── */
+
+.k-screen {
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: calc(var(--safe-t) + var(--sp-4)) var(--gutter) var(--sp-6);
+}
+
+/* With a dock, the page is as tall as the screen: the dock stands at the
+   bottom however little is above it, and it is the page's end. */
+.k-screen:has(> .k-dock) {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - var(--bar-h));
+  padding-bottom: 0;
+}
+
+/* The 6px rise plays only where there is no page crossfade: browsers with
+   same-document View Transitions get the route <ViewTransition> fade instead
+   (phase4 spec VT-7, the "phase 4 kit" block), so one owner animates a mount. */
+
+@keyframes k-screen-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ─── Page header (kit/PageHeader.tsx — the one back pattern) ──────────── */
+
+.k-pagehead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--sp-2);
+  min-height: var(--touch);
+  margin-bottom: var(--sp-4);
+}
+
+/* The 48px control is pulled into the gutter so the chevron itself aligns
+   with the content edge. Also a router Link. */
+.k-pagehead__back {
+  flex: none;
+  margin-left: calc(var(--sp-3) * -1);
+  text-decoration: none;
+}
+
+/* As wide as its longest word at least: with no room for it beside them, the
+   actions take a line of their own, and the title is never cut in a word. */
+.k-pagehead__body {
+  flex: 1 1 min-content;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.k-pagehead--crumb .k-pagehead__body {
+  flex-basis: 0;
+}
+
+/* The page's sign: the display tier. The tier above (--fs-sign and up) is the
+   screen's own one moment — Today's theme, Review's situation, Rehearse's
+   clock. */
+.k-pagehead__title {
+  font-size: var(--fs-display);
+  line-height: var(--lh-display);
+  font-weight: var(--fw-sign);
+  letter-spacing: var(--ls-sign);
+  margin: 0;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+
+/* What the page is under (a date, "Library"), above its title. */
+.k-pagehead__eyebrow {
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+  color: var(--text-2);
+  margin: 0;
+}
+
+/* Tabular: the header's meta line is where live counters sit (Review's
+   "N / M", Library's position count). */
+.k-pagehead__subtitle {
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+  margin: 2px 0 0;
+}
+
+/* What stands there may have nothing to say (Today's sync). */
+.k-pagehead__subtitle:empty {
+  display: none;
+}
+
+.k-pagehead__subtitle > .k-pill {
+  margin-top: var(--sp-1);
+}
+
+/* It comes and goes under the title: the actions beside it stay put. */
+.k-pagehead:has(> .k-pagehead__body > .k-pagehead__subtitle > .k-pill) {
+  align-items: flex-start;
+}
+
+/* Context line for pages whose content carries the real heading. */
+.k-pagehead__crumb {
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  font-weight: 600;
+  color: var(--text-2);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.k-pagehead--crumb {
+  margin-bottom: var(--sp-2);
+}
+
+/* Icon actions sit tight and pull into the gutter, so the last glyph lines up
+   with the content's right edge (the mirror of the back control). */
+.k-pagehead__right {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-left: auto;
+}
+
+/* Words among them keep the icons' rhythm: 12 px of air on each side. */
+.k-pagehead__right > .k-btn--ghost {
+  padding-inline: var(--sp-3);
+}
+
+.k-pagehead__right:has(> .k-iconbtn:last-child) {
+  gap: 0;
+  margin-right: calc(var(--sp-3) * -1);
+}
+
+/* ─── Card / section ───────────────────────────────────────────────────── */
+
+/* A surface step, no box. --raise: what stands on a card stands one step up. */
+.k-card {
+  --ground: var(--card);
+  --raise: var(--card-raise);
+  background: var(--card);
+  border-radius: var(--r-md);
+  padding: var(--sp-4);
+}
+
+.k-card--lg {
+  padding: var(--sp-6);
+}
+
+.k-card--flush {
+  padding: 0;
+}
+
+/* One step up — explicit, or automatic when a card sits on a card. */
+.k-card--elevated,
+.k-card .k-card {
+  --ground: var(--elevated);
+  --raise: var(--overlay);
+  background: var(--elevated);
+}
+
+/* A box a screen draws itself (a note, a question, a session). --box says what
+   it is painted with: one step up from here, unless the screen tints it.
+   Whatever stands on it stands one step up from that, as on a card: 7% ink is
+   the same step the surfaces take, and it follows a tint. Set on the
+   children, since a property cannot read its parent's value where it is set. */
+.k-box,
+.k-callout {
+  --box: var(--raise);
+  background: var(--box);
+}
+
+.k-box > *,
+.k-callout > * {
+  --ground: var(--box);
+  --raise: color-mix(in oklab, var(--step) 8%, var(--box));
+}
+
+/* ─── Stack (kit/Stack.tsx) ────────────────────────────────────────────── */
+
+.k-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.k-stack--row {
+  flex-direction: row;
+  align-items: center;
+}
+
+.k-stack--wrap {
+  flex-wrap: wrap;
+}
+
+.k-stack--gap-1 {
+  gap: var(--sp-1);
+}
+
+.k-stack--gap-2 {
+  gap: var(--sp-2);
+}
+
+.k-stack--gap-3 {
+  gap: var(--sp-3);
+}
+
+.k-stack--gap-4 {
+  gap: var(--sp-4);
+}
+
+.k-stack--gap-6 {
+  gap: var(--sp-6);
+}
+
+.k-stack--gap-8 {
+  gap: var(--sp-8);
+}
+
+.k-stack--align-start {
+  align-items: flex-start;
+}
+
+.k-stack--align-center {
+  align-items: center;
+}
+
+.k-stack--align-end {
+  align-items: flex-end;
+}
+
+.k-stack--align-stretch {
+  align-items: stretch;
+}
+
+.k-stack--align-baseline {
+  align-items: baseline;
+}
+
+.k-stack--justify-start {
+  justify-content: flex-start;
+}
+
+.k-stack--justify-center {
+  justify-content: center;
+}
+
+.k-stack--justify-end {
+  justify-content: flex-end;
+}
+
+.k-stack--justify-between {
+  justify-content: space-between;
+}
+
+/* ─── Badge (kit/Badge.tsx) ────────────────────────────────────────────── */
+
+/* Neutral by default: a count is information, not an alarm. */
+.k-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  flex: none;
+  min-height: 22px;
+  padding: 0 var(--sp-2);
+  border-radius: var(--r-full);
+  background: var(--overlay);
+  color: var(--text-1);
+  font-size: var(--fs-small);
+  line-height: 1;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.k-badge--sm {
+  min-height: 18px;
+  padding: 0 6px;
+  font-size: var(--fs-caption);
+}
+
+.k-badge__count {
+  font-variant-numeric: tabular-nums;
+}
+
+.k-badge__icon {
+  flex: none;
+}
+
+/* The same star alone, after a name (StarredName): with its last word on the
+   line, and under it only when that word fills the line by itself. */
+.k-starred {
+  display: inline-block;
+  max-width: 100%;
+  /* A link's underline runs under its last word too. */
+  text-decoration: inherit;
+}
+
+.k-starred__star {
+  margin-left: 0.28em;
+  vertical-align: -0.125em;
+  fill: currentColor;
+}
+
+.k-badge--accent {
+  background: var(--accent-tint);
+  color: var(--accent-text);
+}
+
+.k-badge--positive {
+  background: color-mix(in oklab, var(--positive) 14%, var(--surface));
+  color: var(--positive);
+}
+
+.k-badge--warning {
+  background: color-mix(in oklab, var(--warning) 14%, var(--surface));
+  color: var(--warning);
+}
+
+/* A-game marker: the filled star and the words, in ink on the ground itself —
+   never an amber, so priority is not a level and not a warning. */
+.k-badge--star {
+  padding-inline: 0;
+  background: transparent;
+  color: var(--text-1);
+}
+
+.k-badge--danger {
+  background: color-mix(in oklab, var(--danger) 14%, var(--surface));
+  color: var(--danger);
+}
+
+.k-badge--info {
+  background: color-mix(in oklab, var(--info) 14%, var(--surface));
+  color: var(--info);
+}
+
+/* ─── Field (kit/Field.tsx) ────────────────────────────────────────────── */
+
+.k-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-4);
+}
+
+.k-field__label {
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+/* With something to do at its end: the button's 48 px take no room of the line. */
+.k-field__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+
+.k-field__head > :last-child:not(:first-child) {
+  flex: none;
+  margin-block: calc(var(--sp-3) * -1);
+}
+
+/* Its words end where the field ends: a ghost button's side is only room to press. */
+.k-field__head > .k-btn--ghost:last-child {
+  margin-right: calc(var(--sp-3) * -1);
+  padding-inline: var(--sp-3);
+}
+
+.k-field__hint,
+.k-field__error {
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+.k-field__hint {
+  color: var(--text-2);
+}
+
+.k-field__error {
+  color: var(--danger);
+  font-weight: 500;
+}
+
+.k-field--error .k-input {
+  border-color: var(--danger);
+}
+
+/* ─── Reveal (kit/Reveal.tsx) ──────────────────────────────────────────── */
+
+.k-reveal {
+  position: relative;
+  --reveal-blur: 14px;
+}
+
+.k-reveal--hidden {
+  min-height: 96px;
+  overflow: hidden;
+  border-radius: var(--r-md);
+}
+
+/* A real mask: blur + contrast crush, unselectable, untappable (also inert). */
+.k-reveal__content--masked {
+  filter: blur(var(--reveal-blur)) contrast(0.6);
+  opacity: 0.85;
+  user-select: none;
+  -webkit-user-select: none;
+  pointer-events: none;
+}
+
+.k-reveal__veil {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: var(--sp-4);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.k-reveal__cta {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 var(--sp-5);
+  border: 1px solid transparent;
+  border-radius: var(--r-full);
+  background: var(--overlay);
+  color: var(--text-1);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.k-reveal__veil:active .k-reveal__cta {
+  transform: scale(0.97);
+}
+
+.k-reveal__veil:focus-visible {
+  outline: none;
+}
+
+.k-reveal__veil:focus-visible .k-reveal__cta {
+  outline: 2px solid var(--outline);
+  outline-offset: 2px;
+}
+
+.k-section-label {
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+  font-weight: 600;
+  color: var(--text-2);
+  margin: var(--sp-6) 0 var(--sp-2);
+}
+
+/* ─── A card that says what it is (kit/TitledCard.tsx) ─────────────────── */
+
+.k-titled {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.k-titled .k-section-label {
+  margin: 0;
+}
+
+.k-titled__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+
+/* ─── Button ───────────────────────────────────────────────────────────── */
+
+.k-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  min-height: var(--touch);
+  min-width: var(--touch);
+  padding: 0 var(--sp-5);
+  border: none;
+  border-radius: var(--r-sm);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  transition:
+    transform var(--dur-fast) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out),
+    background var(--dur-fast) var(--ease-out);
+  will-change: transform;
+}
+
+.k-btn:active:not(:disabled, [aria-disabled='true']) {
+  transform: scale(0.97);
+}
+
+.k-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* `aria-disabled` (Button's ariaDisabled): looks the same, keeps its focus. */
+.k-btn[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* The one filled button of a screen: solid ink. The accent is never an
+   action's colour: it says that something needs you, not "press here". */
+.k-btn--primary {
+  background: var(--text-1);
+  color: var(--on-ink);
+}
+
+.k-btn--secondary {
+  background: var(--raise);
+  color: var(--text-1);
+}
+
+.k-btn--ghost {
+  background: transparent;
+  color: var(--text-1);
+}
+
+.k-btn--danger {
+  background: color-mix(in oklab, var(--danger) 14%, var(--surface));
+  color: var(--danger);
+  border: 1px solid transparent;
+}
+
+.k-btn--full {
+  width: 100%;
+}
+
+.k-btn--lg {
+  min-height: 56px;
+  font-size: var(--fs-body);
+  border-radius: var(--r-md);
+}
+
+/* ─── Armed fuse (two-step confirms) ───────────────────────────────────── */
+
+/* Every two-step confirm wraps its button in ArmedFuse (ConfirmButton.tsx):
+   the first tap arms it for CONFIRM_ARM_MS (5000ms, the literal below —
+   tests pin that they agree), and this hairline under the label runs down
+   over that window, so the auto-disarm is visible (Phase 4 S-10; kit-wide
+   since the owner decision of 2026-10-09). Transform only; it vanishes at
+   once when the button disarms or fires. The insets follow the button: 20px
+   on a full-width one, 4px on an icon button. */
+.k-fuse {
+  position: relative;
+  display: inline-flex;
+}
+
+.k-fuse--block {
+  display: flex;
+}
+
+.k-fuse--on::after {
+  content: '';
+  position: absolute;
+  left: clamp(4px, 8%, var(--sp-5));
+  right: clamp(4px, 8%, var(--sp-5));
+  bottom: var(--sp-2);
+  height: 2px;
+  border-radius: var(--r-full);
+  background: var(--danger);
+  transform-origin: left center;
+  pointer-events: none;
+  animation: k-fuse 5000ms linear both;
+}
+
+@keyframes k-fuse {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+/* Reduced motion: the fuse stands still (the label and the danger fill
+   still say "armed"), under both switches like the --dur-* overrides. */
+@media (prefers-reduced-motion: reduce) {
+  .k-fuse--on::after {
+    animation: none;
+  }
+}
+
+:root[data-reduced-motion] .k-fuse--on::after {
+  animation: none;
+}
+
+/* ─── Icon button ──────────────────────────────────────────────────────── */
+
+.k-iconbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch);
+  height: var(--touch);
+  border: none;
+  border-radius: var(--r-full);
+  background: transparent;
+  color: var(--text-1);
+  cursor: pointer;
+  transition:
+    transform var(--dur-fast) var(--ease-out),
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.k-iconbtn:active:not(:disabled) {
+  transform: scale(0.9);
+  background: var(--raise);
+}
+
+/* A stepper at its bound (Settings → Weekly target at 1 / 7), or any icon
+   action that cannot run: recedes like .k-btn:disabled and never presses. */
+.k-iconbtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ─── Chip ─────────────────────────────────────────────────────────────── */
+
+.k-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 32px;
+  padding: var(--sp-1) var(--sp-3);
+  border: 1px solid transparent;
+  border-radius: var(--r-full);
+  font-size: var(--fs-small);
+  font-weight: 500;
+  background: var(--raise);
+  color: var(--text-1);
+  white-space: nowrap;
+  user-select: none;
+  -webkit-user-select: none;
+  transition:
+    transform var(--dur-fast) var(--ease-out),
+    background var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+
+.k-chip--tappable {
+  cursor: pointer;
+}
+
+.k-chip--tappable:active {
+  transform: scale(0.94);
+}
+
+/* 44px hit pad around the 32px pill (visual size unchanged). */
+.k-chip--tappable::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 44px;
+  transform: translateY(-50%);
+}
+
+/* Selected = ink, not the accent (accent means "needs you now"). */
+.k-chip--selected {
+  background: var(--text-1);
+  color: var(--on-ink);
+}
+
+.k-chip__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--r-full);
+  background: var(--overlay);
+  color: var(--text-1);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.k-chip--selected .k-chip__count {
+  background: color-mix(in oklab, var(--on-ink) 22%, transparent);
+  color: inherit;
+}
+
+/* Horizontal chip row: bleeds into the gutters, snaps per chip, fades at the
+   edges instead of clipping hard. The 6px vertical padding keeps the chips'
+   44px hit pads inside the scroll box. */
+.k-chips {
+  display: flex;
+  gap: var(--sp-2);
+  margin-inline: calc(var(--gutter) * -1);
+  padding: 6px var(--gutter);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: var(--gutter);
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--gutter),
+    #000 calc(100% - var(--gutter)),
+    transparent
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--gutter),
+    #000 calc(100% - var(--gutter)),
+    transparent
+  );
+}
+
+.k-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.k-chips > * {
+  flex: none;
+  scroll-snap-align: start;
+}
+
+/* ─── ListRow ──────────────────────────────────────────────────────────── */
+
+/* The separator is an inset hairline (::after, phase4 spec R-3 — the
+   "phase 4 kit" block), not a full-bleed border. --row-pad-x is the side
+   padding a list can raise (a flush card does); the separator follows the
+   text column through --row-sep-inset. */
+.k-row {
+  --row-sep-inset: var(--row-pad-x);
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  min-height: var(--row-h);
+  padding: var(--sp-3) var(--row-pad-x);
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font-size: inherit;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+
+.k-row--tappable {
+  cursor: pointer;
+}
+
+.k-row--tappable:active {
+  background: var(--raise);
+}
+
+.k-row__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.k-row__primary {
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.k-row__secondary {
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-2);
+  margin-top: 1px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.k-row__chevron {
+  color: var(--text-3);
+  flex: none;
+}
+
+/* A row that is one switch (kit/SwitchRow.tsx): what it does is a sentence. */
+.k-row--switch {
+  cursor: pointer;
+}
+
+.k-row--switch .k-row__primary,
+.k-row--switch .k-row__secondary {
+  display: block;
+  white-space: normal;
+  overflow: visible;
+}
+
+.k-row--switch:has(:disabled) {
+  cursor: default;
+}
+
+.k-row[aria-expanded] .k-row__chevron {
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.k-row[aria-expanded='true'] .k-row__chevron {
+  transform: rotate(180deg);
+}
+
+/* ─── Segmented control ────────────────────────────────────────────────── */
+
+/* Track/pill pair per theme: dark lifts the selected option above the bg
+   track; light drops a white pill onto the overlay track. Both pairs ≥ 1.1:1
+   (tests). A 48px track: a 2px inset and 44px options — the options ARE the
+   44px targets. The pill's radius is the track's less that inset, so the
+   corners stay concentric. */
+/* A groove in what it stands on; in dark, where a groove cut in the page has
+   nothing below it, the hairline draws its edge. */
+/* Equal shares of one line; only where the words themselves do not fit (extra
+   large text on a 320 px phone) the last ones take a second line. */
+.k-seg {
+  display: flex;
+  flex-wrap: wrap;
+  background: light-dark(var(--overlay), var(--bg));
+  box-shadow: inset 0 0 0 1px light-dark(transparent, var(--border));
+  border-radius: var(--r-sm);
+  padding: 2px;
+  gap: 2px;
+}
+
+.k-seg__opt {
+  flex: 1;
+  min-height: 44px;
+  padding-inline: 2px;
+  /* Transparent until selected, so the pill's hairline never shifts it. */
+  border: 1px solid transparent;
+  border-radius: calc(var(--r-sm) - 2px);
+  font-size: var(--fs-label);
+  font-weight: 600;
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
+}
+
+.k-seg__opt:active {
+  transform: scale(0.96);
+}
+
+/* In flow, so no shadow (plan §3.1): the lightness step + a hairline. */
+.k-seg__opt--on {
+  background: light-dark(var(--surface), var(--elevated));
+  border-color: var(--border);
+  color: var(--text-1);
+}
+
+/* ─── Toggle switch ────────────────────────────────────────────────────── */
+
+.k-toggle {
+  position: relative;
+  width: 52px;
+  height: 32px;
+  flex: none;
+  border: none;
+  border-radius: var(--r-full);
+  /* Off: a grey track the white knob reads on at ≥ 3:1 (WCAG 1.4.11). */
+  background: light-dark(oklch(0.62 0.016 262), var(--overlay));
+  cursor: pointer;
+  transition: background var(--dur-base) var(--ease-out);
+}
+
+.k-toggle--on {
+  background: var(--positive);
+}
+
+/* 44 × 68 hit pad around the 32 × 52 switch. */
+.k-toggle::before {
+  content: '';
+  position: absolute;
+  inset: -6px -8px;
+}
+
+.k-toggle__knob {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--r-full);
+  background: light-dark(var(--surface), var(--text-1));
+  transition: transform var(--dur-base) var(--ease-decel);
+}
+
+/* The on-state knob must read at 3:1 on the --positive track (WCAG 1.4.11):
+   near-white on the light-theme green is 5.4:1, but 1.8:1 on the dark-theme
+   green — so the dark theme uses the surface ink instead (10:1). */
+.k-toggle--on .k-toggle__knob {
+  background: light-dark(oklch(1 0 0), oklch(0.178 0.03 264));
+  transform: translateX(20px);
+}
+
+/* ─── Text input ───────────────────────────────────────────────────────── */
+
+.k-input {
+  width: 100%;
+  min-height: var(--touch);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--raise);
+  color: var(--text-1);
+  font-family: inherit;
+  /* Body size: a phone zooms into anything smaller when it takes the keyboard. */
+  font-size: var(--fs-body);
+  transition: border-color var(--dur-fast) var(--ease-out);
+}
+
+.k-input:focus {
+  outline: none;
+  border-color: var(--outline);
+}
+
+.k-input::placeholder {
+  color: var(--text-3);
+}
+
+/* Notes (the editors, the Inbox): the box grows with its text (Chromium) from
+   8 lines to 60% of the screen; elsewhere it keeps the floor and its handle. */
+.k-textarea {
+  min-height: 8lh;
+  max-height: 60dvh;
+  resize: vertical;
+  field-sizing: content;
+  line-height: var(--lh-body);
+}
+
+/* A sentence that may be long (kit/TextLine.tsx): as many lines as it needs. */
+.k-textline {
+  display: block;
+  resize: none;
+  field-sizing: content;
+  line-height: var(--lh-body);
+}
+
+/* ─── SearchField (kit/SearchField.tsx): the glass, the words, the cross ── */
+
+.k-search {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.k-search__icon {
+  position: absolute;
+  top: 50%;
+  left: var(--sp-3);
+  margin-top: -10px;
+  color: var(--text-3);
+  pointer-events: none;
+}
+
+.k-search__input {
+  padding: 0 var(--touch) 0 calc(var(--sp-3) + 20px + var(--sp-2));
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+/* Empty, there is no cross to leave room for: the hint takes it. */
+.k-search__input:placeholder-shown {
+  padding-right: var(--sp-3);
+  text-overflow: ellipsis;
+}
+
+/* The browser's cross has no 44px target and cannot be styled: ours instead. */
+.k-search__input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.k-search__clear {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: var(--touch);
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+/* ─── Sheet ────────────────────────────────────────────────────────────── */
+/* Sheet v2 (kit/Sheet.tsx): modal sheets live in a native <dialog> (top
+   layer — z-index is irrelevant there); the non-modal sheet floats at
+   --z-sheet over live content. The dialog box itself is reset to a
+   transparent, full-viewport, non-scrolling frame: the scrim and the sheet
+   are its fixed-position children. */
+
+.k-sheet-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  overflow: visible;
+  z-index: var(--z-sheet);
+}
+
+.k-sheet-dialog::backdrop {
+  background: transparent;
+}
+
+.k-sheet-dialog:focus,
+.k-sheet:focus {
+  outline: none;
+}
+
+/* Modal only — the non-modal sheet renders no backdrop at all. */
+.k-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  background: var(--scrim);
+  z-index: var(--z-sheet);
+}
+
+.k-sheet {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  /* height: calc(100dvh * SHEET_DETENTS.full) is set inline by Sheet.tsx */
+  max-width: var(--content-max);
+  margin: 0 auto;
+  /* A sheet is a card that came up: what stands on it stands one step up. */
+  --ground: var(--surface);
+  --raise: var(--elevated);
+  --card: var(--elevated);
+  --card-raise: var(--overlay);
+  background: var(--surface);
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  /* Shadow only in light: the dark surface steps carry the elevation. */
+  box-shadow: 0 -8px 32px light-dark(oklch(0.2 0.02 262 / 0.14), transparent);
+  z-index: calc(var(--z-sheet) + 1);
+  display: flex;
+  flex-direction: column;
+  touch-action: none;
+  will-change: transform;
+}
+
+/* An editor on a desktop: two columns of fields, the notes beside their preview. */
+.k-sheet--wide {
+  max-width: 1040px;
+}
+
+.k-sheet__handle {
+  flex: none;
+  touch-action: none;
+}
+
+.k-sheet__grip {
+  display: block;
+  width: 100%;
+  padding: var(--sp-3) 0 var(--sp-2);
+  border: 0;
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+}
+
+.k-sheet__grip::before {
+  content: '';
+  display: block;
+  width: 40px;
+  height: 4px;
+  margin: 0 auto;
+  border-radius: var(--r-full);
+  background: var(--border-strong);
+}
+
+.k-sheet__grip:focus-visible {
+  outline: none;
+}
+
+.k-sheet__grip:focus-visible::before {
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--outline);
+}
+
+/* The one sheet header: its name on the left, the way out on the right (or the
+   `header` slot: Cancel / name / Save). No line at rest: one appears under it
+   once the body scrolls (below). */
+.k-sheet__header {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--row-h);
+  padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-4);
+}
+
+/* A filled button in it (Save) keeps as far from the corner's curve above as beside. */
+.k-sheet__header:has(> .k-btn--primary) {
+  padding-block: var(--sp-2);
+}
+
+.k-sheet__heading {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--fs-title);
+  line-height: var(--lh-title);
+  font-weight: var(--fw-sign);
+  letter-spacing: var(--ls-tight);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.k-sheet__content {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 0 var(--sp-4) calc(var(--sp-8) + var(--safe-b));
+}
+
+/* The hairline under the header belongs to the scrolled body: a surface strip
+   laid on the CONTENT (`local`) hides it at rest and leaves with the first
+   pixels of the scroll. CSS alone, no scroll listener. */
+.k-sheet--headed .k-sheet__content {
+  padding-top: var(--sp-2);
+  background:
+    linear-gradient(var(--surface), var(--surface)) top / 100% 2px no-repeat local,
+    linear-gradient(var(--border), var(--border)) top / 100% 1px no-repeat scroll;
+}
+
+/* Below the full detent the body does not scroll: a vertical drag anywhere
+   on it moves the sheet instead. */
+.k-sheet__content--locked {
+  overflow: hidden;
+  touch-action: none;
+}
+
+/* Modal sheet: the page behind recedes (plan §3.2 "background scale 0.96").
+   Sheet.tsx (holdSheetBackdrop) sets <html data-sheet-modal> while a NATIVE
+   modal sheet is up — ref-counted, dropped the moment its exit starts — and
+   --sheet-scroll-y = the document's scroll offset at open. The routed
+   content (each route's `.k-page`, the graph's `.g-screen`) scales to 0.96
+   about the middle of what is on screen and turns into a card: --r-lg
+   corners over a darker underlay, on the sheet's --dur-sheet / --ease-sheet.
+   Never the tab bar or the toasts (outside those boxes), never the sheet:
+   showModal() lifts the dialog into the top layer, out of its ancestors'
+   transform and clip (the `open`-attribute fallback sets no attribute).
+   Reduced motion (either switch): no scale, no card — the sheet only fades. */
+:root {
+  --sheet-scroll-y: 0px;
+  --sheet-underlay: oklch(0.12 0.02 264);
+}
+
+.k-page {
+  /* The on-screen middle of a scrolled page (`.k-page` starts at the top of
+     the document), kept after close so the way back scales about it too. */
+  transform-origin: 50% calc(var(--sheet-scroll-y) + 50dvh);
+  transition: transform var(--dur-sheet) var(--ease-sheet);
+}
+
+/* An identity transform at rest, so the graph's own non-modal sheets
+   (position: fixed children) anchor to `.g-screen` the same way before,
+   during and after a modal — no jump beside the ≥ 840px rail when the
+   transform comes and goes. #root outranks graph.css, a lazy chunk. */
+#root .g-screen {
+  transform: scale(1);
+  transition: transform var(--dur-sheet) var(--ease-sheet);
+}
+
+:root[data-sheet-modal],
+:root[data-sheet-modal] body {
+  background: var(--sheet-underlay);
+}
+
+:root[data-sheet-modal] .k-page {
+  min-height: 100dvh;
+  background: var(--bg);
+  transform: scale(0.96);
+  /* Rounds the part on screen: top = the scroll offset, bottom = what lies
+     below the viewport (0 on a page shorter than the screen). */
+  clip-path: inset(
+    var(--sheet-scroll-y) 0 max(0px, calc(100% - var(--sheet-scroll-y) - 100dvh)) 0 round
+      var(--r-lg)
+  );
+}
+
+:root[data-sheet-modal] #root .g-screen {
+  transform: scale(0.96);
+  clip-path: inset(0 round var(--r-lg));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-sheet-modal],
+  :root[data-sheet-modal] body {
+    background: var(--bg);
+  }
+
+  :root[data-sheet-modal] .k-page {
+    transform: none;
+    clip-path: none;
+  }
+
+  :root[data-sheet-modal] #root .g-screen {
+    transform: scale(1);
+    clip-path: none;
+  }
+}
+
+:root[data-reduced-motion][data-sheet-modal],
+:root[data-reduced-motion][data-sheet-modal] body {
+  background: var(--bg);
+}
+
+:root[data-reduced-motion][data-sheet-modal] .k-page {
+  transform: none;
+  clip-path: none;
+}
+
+:root[data-reduced-motion][data-sheet-modal] #root .g-screen {
+  transform: scale(1);
+  clip-path: none;
+}
+
+/* ─── Toast ────────────────────────────────────────────────────────────── */
+
+/* The stack (kit/Toast.tsx; plan §3.2, phase4 spec §4.7 TO-1..TO-7) is a
+   manual popover so it joins the top layer above a modal <dialog> sheet; the
+   UA popover box (inset 0, auto margins, border, padding, Canvas background)
+   is reset here. Browsers without popover ignore the attribute and render
+   the stack in normal flow. Above the tab bar on phones; beside the rail at
+   ≥ 840 px (the "phase 4 kit" block).
+   Stacked (TO-2): the toasts overlap in one grid cell, newest in front (last
+   in the DOM, so painted last), the two older ones peeking above it at
+   scale 0.95 / 0.9025. Focus inside the stack — or a hovering pointer —
+   fans it back out into a column so an older toast's action stays reachable. */
+.k-toasts {
+  position: fixed;
+  inset: auto;
+  left: var(--sp-4);
+  right: var(--sp-4);
+  bottom: calc(var(--tabbar-h) + var(--safe-b) + var(--sp-4) + var(--toast-lift));
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  overflow: visible;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  align-items: end;
+  z-index: var(--z-toast);
+  pointer-events: none;
+}
+
+.k-toasts:focus-within {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.k-toasts:focus-within .k-toast {
+  align-self: auto;
+  transform: translate(var(--toast-dx), var(--toast-dy));
+}
+
+@media (hover: hover) {
+  .k-toasts:hover {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--sp-2);
+  }
+
+  .k-toasts:hover .k-toast {
+    align-self: auto;
+    transform: translate(var(--toast-dx), var(--toast-dy));
+  }
+
+  /* Bridges the gap between fanned-out toasts, so moving the pointer from
+     one to the next never collapses the stack under it. */
+  .k-toasts:hover .k-toast::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    height: var(--sp-2);
+  }
+}
+
+/* Enter rises in; every exit (timer, tap, swipe, action, eviction) plays
+   one of the k-toast-out keyframes before Toast.tsx removes the item on
+   animationend (TO-5). Exits run on --dur-fast, faster than the entry; the
+   swipe exits continue from where the finger left the card (their implicit
+   from-frame is the card's current transform). */
+@keyframes k-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes k-toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+}
+
+@keyframes k-toast-out-left {
+  to {
+    opacity: 0;
+    transform: translateX(-110%);
+  }
+}
+
+@keyframes k-toast-out-right {
+  to {
+    opacity: 0;
+    transform: translateX(110%);
+  }
+}
+
+@keyframes k-toast-out-down {
+  to {
+    opacity: 0;
+    transform: translateY(110%);
+  }
+}
+
+/* Reduced motion (TO-6): opacity only. */
+@keyframes k-toast-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes k-toast-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+.k-toast {
+  /* The swipe offset (TO-4), written by Toast.tsx with style.setProperty
+     while a pointer drags the card; 0 at rest. */
+  --toast-dx: 0px;
+  --toast-dy: 0px;
+  position: relative;
+  grid-area: 1 / 1;
+  align-self: end;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  max-width: var(--content-max);
+  width: 100%;
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-md);
+  /* A notice is ink in both themes: on white cards a grey one reads as one
+     more card. `color-scheme` switches every token it uses to its dark
+     branch, so the action, the icon and the focus ring stay readable. */
+  color-scheme: dark;
+  background: var(--elevated);
+  border: 1px solid var(--border);
+  color: var(--text-1);
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  font-weight: 500;
+  box-shadow: var(--shadow-float);
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transform: translate(var(--toast-dx), var(--toast-dy));
+  transition: transform var(--dur-fast) var(--ease-out);
+  animation: k-toast-in var(--dur-base) var(--ease-decel);
+}
+
+/* The two older toasts peek above the front one (TO-2), counted among the
+   LIVE cards only (`of :not([data-exiting])`). An exiting card (Toast.tsx
+   renders `data-exiting` = its depth when the exit began) is out of that
+   count and holds its own depth's peek below, so a 4th toast evicting the
+   oldest cannot turn it into the 4th-from-last child — no peek, a jump to
+   the front — at the start of its exit (follow-up A3). :where() keeps each
+   rule at one class of specificity, so the fan-out (hover / focus) and the
+   drag still win. */
+.k-toast:where(:nth-last-child(2 of :not([data-exiting]))),
+.k-toast[data-exiting='1'] {
+  transform: translateY(calc(-1 * var(--sp-2))) scale(0.95);
+}
+
+.k-toast:where(:nth-last-child(3 of :not([data-exiting]))),
+.k-toast[data-exiting='2'] {
+  transform: translateY(calc(-2 * var(--sp-2))) scale(0.9025);
+}
+
+/* A swipe exit continues from where the finger left the card, whatever its
+   depth (the drag rule below held it there). */
+.k-toast[data-exiting]:where(.k-toast--exit-left, .k-toast--exit-right, .k-toast--exit-down) {
+  transform: translate(var(--toast-dx), var(--toast-dy));
+}
+
+/* Under the finger: follows the pointer 1:1, no easing. */
+.k-toast.k-toast--dragging {
+  transform: translate(var(--toast-dx), var(--toast-dy));
+  transition: none;
+}
+
+.k-toast--leaving {
+  pointer-events: none;
+  animation: k-toast-out var(--dur-fast) var(--ease-accel) forwards;
+}
+
+.k-toast--exit-left {
+  animation-name: k-toast-out-left;
+}
+
+.k-toast--exit-right {
+  animation-name: k-toast-out-right;
+}
+
+.k-toast--exit-down {
+  animation-name: k-toast-out-down;
+}
+
+/* Reduced motion (TO-6), under BOTH switches like the --dur-* overrides: a
+   fade in and a shorter fade out on --dur-sheet (the one duration both
+   blocks keep at 150ms — --dur-base collapses to 0ms there, so the fade
+   would not exist). The snap-back and the fan-out ride --dur-fast: instant. */
+@media (prefers-reduced-motion: reduce) {
+  .k-toast {
+    animation: k-toast-fade-in var(--dur-sheet) var(--ease-out);
+  }
+
+  .k-toast--leaving {
+    animation: k-toast-fade-out calc(var(--dur-sheet) * 2 / 3) var(--ease-out) forwards;
+  }
+}
+
+:root[data-reduced-motion] .k-toast {
+  animation: k-toast-fade-in var(--dur-sheet) var(--ease-out);
+}
+
+:root[data-reduced-motion] .k-toast--leaving {
+  animation: k-toast-fade-out calc(var(--dur-sheet) * 2 / 3) var(--ease-out) forwards;
+}
+
+.k-toast__icon {
+  flex: none;
+  color: var(--positive);
+}
+
+.k-toast--error .k-toast__icon {
+  color: var(--danger);
+}
+
+.k-toast__msg {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The action is ink like every other action, underlined: the message and the
+   action share one line, and weight alone would not say which is which. */
+.k-toast__action {
+  position: relative;
+  flex: none;
+  min-height: 36px;
+  padding: 0 var(--sp-3);
+  border: none;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text-1);
+  font-size: var(--fs-label);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.k-toast__action:active {
+  transform: scale(0.95);
+}
+
+/* 44px hit pad over the 36px text action. */
+.k-toast__action::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -4px;
+  bottom: -4px;
+}
+
+/* ─── Empty state ──────────────────────────────────────────────────────── */
+
+.k-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-10) var(--sp-4);
+  text-align: center;
+  color: var(--text-2);
+}
+
+.k-empty__icon {
+  color: var(--text-3);
+  margin-bottom: var(--sp-1);
+}
+
+.k-empty__title {
+  font-size: var(--fs-heading);
+  line-height: var(--lh-heading);
+  font-weight: var(--fw-sign);
+  letter-spacing: var(--ls-sign);
+  color: var(--text-1);
+  margin: 0;
+  text-wrap: balance;
+}
+
+.k-empty__body {
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  max-width: 340px;
+}
+
+/* ─── Spinner ──────────────────────────────────────────────────────────── */
+
+.k-spinner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--sp-8);
+}
+
+/* Keeps rotating under prefers-reduced-motion (see the media query above). */
+.k-spinner__disc {
+  border-radius: 50%;
+  border: 3px solid var(--overlay);
+  border-top-color: var(--track-done);
+  animation: k-spin 0.8s linear infinite;
+}
+
+@keyframes k-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ─── Mastery: a stop, filled by how well the card is known ────────────── */
+
+/* One mark for one card (kit/MasteryGlyph.tsx, kit/MasteryMarks.tsx): a stop
+   drawn in currentColor and filled from below to its level (--level-0…3).
+   The level is the FILL, never a hue, so it reads in greyscale; the accent
+   only says due, and the word stands beside it wherever the mark is alone. */
+.k-stop {
+  --lvl: var(--level-0);
+  display: inline-block;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-radius: var(--r-full);
+  background: linear-gradient(to top, currentColor var(--lvl), transparent 0);
+}
+
+.k-stop[data-level='1'] {
+  --lvl: var(--level-1);
+}
+
+.k-stop[data-level='2'] {
+  --lvl: var(--level-2);
+}
+
+.k-stop[data-level='3'] {
+  --lvl: var(--level-3);
+}
+
+.k-mastery {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  line-height: 1;
+}
+
+.k-mastery--20 .k-stop {
+  width: 18px;
+  height: 18px;
+}
+
+.k-mastery--new {
+  color: var(--m-new);
+}
+
+.k-mastery--learning {
+  color: var(--m-learning);
+}
+
+.k-mastery--reviewing {
+  color: var(--m-reviewing);
+}
+
+.k-mastery--mastered {
+  color: var(--m-mastered);
+}
+
+.k-mastery--due {
+  color: var(--m-due);
+}
+
+.k-mastery__label {
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.k-mastery--due .k-mastery__label {
+  color: var(--accent-text);
+}
+
+/* Opt-in due pulse (ring around the stop, 4 px at its widest: the word keeps
+   clear of it); off under reduced motion. */
+.k-mastery--pulse {
+  gap: 10px;
+}
+
+.k-mastery--pulse .k-stop {
+  animation: k-pulse 2s var(--ease-out) infinite;
+}
+
+@keyframes k-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--m-due) 30%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 4px color-mix(in oklab, var(--m-due) 30%, transparent);
+  }
+}
+
+/* A position's cards on one short line (kit/MasteryMarks.tsx). The line runs
+   behind the stops; each stop hides it with the ground it sits on. */
+.k-marks {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 4px;
+  color: var(--text-1);
+}
+
+.k-marks::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  top: 50%;
+  height: 2px;
+  margin-top: -1px;
+  background: var(--text-3);
+}
+
+.k-marks .k-stop {
+  position: relative;
+  width: 10px;
+  height: 10px;
+  background: linear-gradient(to top, currentColor var(--lvl), transparent 0), var(--ground);
+}
+
+.k-marks--md .k-stop {
+  width: 13px;
+  height: 13px;
+}
+
+.k-marks .k-stop[data-level='0'] {
+  color: var(--text-3);
+}
+
+.k-marks .k-stop.is-due {
+  color: var(--m-due);
+}
+
+/* ─── Progress: a line, one stop per step (kit/ProgressTrack.tsx) ──────── */
+
+/* --n stops, --d of them done; the next one is "you are here". */
+.k-track {
+  --stop: 9px;
+  --here: 20px;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  align-items: center;
+  height: 22px;
+  padding: 0;
+  margin: 0;
+  isolation: isolate;
+}
+
+.k-track::before,
+.k-track::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  left: calc(50% / var(--n));
+  width: calc(100% - 100% / var(--n));
+  height: 5px;
+  margin-top: -2.5px;
+  border-radius: var(--r-full);
+  background: var(--track-rest);
+}
+
+.k-track::after {
+  background: var(--track-done);
+  transform-origin: left center;
+  transform: scaleX(calc(min(var(--d), var(--n) - 1) / max(var(--n) - 1, 1)));
+  transition: transform var(--dur-slow) var(--ease-out);
+}
+
+.k-track__stop {
+  position: relative;
+  justify-self: center;
+  width: var(--stop);
+  height: var(--stop);
+  border-radius: var(--r-full);
+  background: var(--ground);
+  box-shadow: inset 0 0 0 2.5px var(--track-rest);
+}
+
+.k-track__stop.is-done {
+  box-shadow: inset 0 0 0 2.5px var(--track-done);
+}
+
+.k-track__stop.is-here {
+  width: var(--here);
+  height: var(--here);
+  box-shadow:
+    inset 0 0 0 4.5px var(--track-done),
+    0 0 0 2px var(--ground);
+}
+
+/* Many stops on a narrow line would touch, so only the line and "you are
+   here" are drawn, at the true fraction (ProgressTrack.tsx TRACK_MAX_STOPS). */
+.k-track--plain {
+  display: block;
+}
+
+.k-track--plain .k-track__stop {
+  position: absolute;
+  top: 50%;
+  left: calc(50% / var(--n) + (100% - 100% / var(--n)) * var(--d) / max(var(--n) - 1, 1));
+  transform: translate(-50%, -50%);
+}
+
+/* ─── A share as a bar (kit/Meter.tsx) ─────────────────────────────────── */
+
+.k-meter {
+  flex: none;
+  display: block;
+  position: relative;
+  width: 72px;
+  height: 5px;
+  border-radius: var(--r-full);
+  background: var(--track-rest);
+  overflow: hidden;
+}
+
+.k-meter::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--text-1);
+  transform-origin: left center;
+  transform: scaleX(var(--v));
+}
+
+/* ─── The sign (kit/Plate.tsx): the week's card ────────────────────────── */
+
+/* White on enamel blue inside a white keyline, like a station's name. It
+   redefines the tokens its content reads, so a track, a button or a quiet
+   line inside it needs no class of its own. */
+.k-plate {
+  --text-1: var(--on-plate);
+  --text-2: var(--on-plate-2);
+  --text-3: var(--on-plate-2);
+  --on-ink: light-dark(oklch(0.2 0.018 264), oklch(0.178 0.03 264));
+  --raise: color-mix(in oklab, var(--on-plate) 14%, var(--plate));
+  --outline: var(--on-plate);
+  --track-done: var(--on-plate);
+  --track-rest: color-mix(in oklab, var(--on-plate) 46%, var(--plate));
+  --ground: var(--plate);
+  padding: var(--sp-4) var(--sp-5) var(--sp-5);
+  border-radius: var(--r-md);
+  background: var(--plate);
+  box-shadow:
+    inset 0 0 0 4px var(--plate),
+    inset 0 0 0 6px var(--on-plate);
+  color: var(--text-1);
+}
+
+/* ─── When / Cue (kit/Situation.tsx, kit/Cue.tsx): one shape everywhere ── */
+
+/* The trigger is a condition, so its tag is amber; the cue is your own
+   words, so its tag is quiet. Tag and text share one grid, so a When and a
+   Cue under it line up. */
+.k-when,
+.k-cue {
+  display: grid;
+  grid-template-columns: 3.125rem minmax(0, 1fr);
+  align-items: start;
+  column-gap: 10px;
+  margin: 0;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+}
+
+.k-when {
+  color: var(--text-1);
+}
+
+.k-cue {
+  color: var(--text-2);
+}
+
+.k-when__tag,
+.k-cue__tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 3.125rem;
+  height: 1.375rem;
+  margin-top: 1px;
+  padding: 0 var(--sp-1);
+  border-radius: 6px;
+  font-size: var(--fs-caption);
+  line-height: 1;
+  font-weight: 600;
+}
+
+.k-when__tag {
+  background: color-mix(in oklab, var(--warning) 14%, var(--surface));
+  color: var(--warning);
+}
+
+.k-cue__tag {
+  background: var(--raise);
+  color: var(--text-2);
+}
+
+.k-when__text,
+.k-cue__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Triggers and cues are typed as they come: after its tag, a line starts
+   with a capital. */
+.k-when__text::first-letter,
+.k-cue__text::first-letter {
+  text-transform: uppercase;
+}
+
+/* The question of a Review card: the situation is the screen's moment. */
+.k-when--sign {
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--sp-3);
+  font-size: var(--fs-sign);
+  line-height: var(--lh-sign);
+  font-weight: var(--fw-sign);
+  letter-spacing: var(--ls-sign);
+  text-wrap: pretty;
+}
+
+.k-when--sign .k-when__tag {
+  justify-self: start;
+  letter-spacing: 0;
+}
+
+/* ─── Callout (kit/Callout.tsx): something to read before you act ──────── */
+
+.k-callout {
+  --tone-ink: var(--text-2);
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  padding: var(--sp-3) 14px;
+  border-radius: var(--r-sm);
+  color: var(--text-1);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+}
+
+.k-callout--info {
+  --tone-ink: var(--info);
+  --box: color-mix(in oklab, var(--info) 12%, var(--surface));
+}
+
+.k-callout--warning {
+  --tone-ink: var(--warning);
+  --box: color-mix(in oklab, var(--warning) 14%, var(--surface));
+}
+
+.k-callout--danger {
+  --tone-ink: var(--danger);
+  --box: color-mix(in oklab, var(--danger) 12%, var(--surface));
+}
+
+.k-callout--positive {
+  --tone-ink: var(--positive);
+  --box: color-mix(in oklab, var(--positive) 14%, var(--surface));
+}
+
+.k-callout__icon {
+  flex: none;
+  color: var(--tone-ink);
+}
+
+.k-callout__body {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.k-callout__title {
+  display: block;
+  font-weight: 600;
+}
+
+.k-callout__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-top: var(--sp-2);
+}
+
+/* ─── A way on, in words (kit/TextLink.tsx) ────────────────────────────── */
+
+.k-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: var(--touch);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-1);
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  font-weight: 600;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.k-link__text {
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 3px;
+  transition: text-decoration-color var(--dur-fast) var(--ease-out);
+}
+
+.k-link__go {
+  flex: none;
+  color: var(--text-3);
+}
+
+/* ─── The way to another place (kit/LinkCard.tsx) ──────────────────────── */
+
+/* Side by side while each keeps its words on one line, else one per row; one
+   left alone on a row takes all of it. */
+.k-linkcards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.k-linkcard {
+  --ground: var(--card);
+  --raise: var(--card-raise);
+  flex: 1 1 min(9.5rem, 100%);
+  container-type: inline-size;
+  display: block;
+  border-radius: var(--r-md);
+  background: var(--card);
+  color: var(--text-1);
+  text-decoration: none;
+}
+
+/* Every card may have nothing to say: an empty row of places is no landmark. */
+.k-linkcards:empty {
+  display: none;
+}
+
+.k-linkcard--wide {
+  flex-basis: 100%;
+}
+
+.k-linkcard__in {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  height: 100%;
+  min-height: 60px;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: inherit;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+
+.k-linkcard__plate {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-xs);
+  background: var(--raise);
+  transition: background var(--dur-fast) var(--ease-out);
+}
+
+.k-linkcard__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.k-linkcard__title,
+.k-linkcard__hint {
+  display: block;
+}
+
+.k-linkcard__title {
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  font-weight: 600;
+}
+
+.k-linkcard__hint {
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+/* The arrow of a row, once the card is as wide as one. */
+.k-linkcard__go {
+  display: none;
+  flex: none;
+  color: var(--text-3);
+}
+
+@container (min-width: 16rem) {
+  .k-linkcard__go {
+    display: block;
+  }
+}
+
+/* Two on a narrow screen: the glyph leaves its plate, the words keep one line. */
+@container (max-width: 10.5rem) {
+  .k-linkcard__in {
+    gap: var(--sp-2);
+  }
+
+  .k-linkcard__plate {
+    width: 24px;
+    background: none;
+  }
+}
+
+/* Pressed, the plate and the card change places: one is always a step from the other. */
+.k-linkcard:active .k-linkcard__in {
+  background: var(--raise);
+}
+
+.k-linkcard:active .k-linkcard__plate {
+  background: var(--ground);
+}
+
+/* ─── Needs a connection (kit/OfflineNote.tsx) ─────────────────────────── */
+
+.k-offline {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+.k-offline__icon {
+  flex: none;
+  margin-top: 1px;
+}
+
+/* ─── A quiet choice (kit/InlineSelect.tsx) ────────────────────────────── */
+
+.k-inselect {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  max-width: 100%;
+}
+
+/* As wide as what is chosen, and as tall as a finger. */
+.k-inselect__native {
+  appearance: none;
+  -webkit-appearance: none;
+  field-sizing: content;
+  max-width: 100%;
+  min-height: var(--touch);
+  padding: 0 calc(16px + var(--sp-1)) 0 var(--sp-2);
+  border: 0;
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: var(--text-1);
+  font-family: inherit;
+  font-size: var(--fs-label);
+  font-weight: 600;
+  text-align-last: right;
+  cursor: pointer;
+}
+
+.k-inselect__chevron {
+  position: absolute;
+  right: 0;
+  color: var(--text-2);
+  pointer-events: none;
+}
+
+/* ─── The start of a long text (kit/Clip.tsx) ──────────────────────────── */
+
+/* `clip`, not `hidden`: nothing can scroll what is cut into view. */
+.k-clip__body {
+  max-height: 15rem;
+  overflow: clip;
+  mask-image: linear-gradient(black calc(100% - 4rem), transparent);
+}
+
+.k-clip--open .k-clip__body {
+  max-height: none;
+  mask-image: none;
+}
+
+.k-clip__body:focus {
+  outline: none;
+}
+
+/* The button's own height is the room under the text. */
+.k-clip > .k-btn {
+  margin-bottom: calc(var(--sp-2) * -1);
+}
+
+/* ─── Dock (kit/Dock.tsx): the main action, under the thumb ────────────── */
+
+.k-dock {
+  position: sticky;
+  /* One pixel under the tab bar: on a screen whose pixels do not fall on ours,
+     a hairline of the page showed between the two. */
+  bottom: calc(var(--bar-h) - 1px);
+  z-index: var(--z-sticky);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: auto calc(var(--gutter) * -1) 0;
+  padding: var(--sp-3) var(--gutter) calc(var(--sp-3) + var(--below));
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  /* What stands on it stands one step above a surface. */
+  --ground: var(--surface);
+  --raise: var(--elevated);
+}
+
+/* Its own controls never scroll the page: the dock sticks, so they are always
+   in view, yet they stand inside the page's scroll padding, which holds the
+   dock's height (Dock.tsx). A focus area reaching above the page is "bigger
+   than the view", which the browser leaves where it is (review 2026-12-17). */
+.k-dock * {
+  scroll-margin-top: 100vh;
+}
+
+/* On the page's own ground: no line, the content fades out under it. */
+.k-dock--plain {
+  border-top: 0;
+  background: var(--bg);
+  --ground: var(--bg);
+  --raise: var(--surface);
+}
+
+.k-dock--plain::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 100%;
+  height: var(--sp-4);
+  background: linear-gradient(transparent, var(--bg));
+  pointer-events: none;
+}
+
+/* ─── The head of a session (kit/SessionBar.tsx) ───────────────────────── */
+
+.k-screen--session {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - var(--bar-h));
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.k-session {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin: 0 calc(var(--gutter) * -1) var(--sp-4);
+  padding: calc(var(--safe-t) + var(--sp-2)) var(--gutter) var(--sp-2);
+  background: var(--bg);
+}
+
+.k-session__close {
+  margin-left: -12px;
+}
+
+.k-session .k-track {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The line with a note under it: what the session is, a name never cut. */
+.k-session__mid {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.k-session__mid > .k-track {
+  flex: none;
+}
+
+.k-session__note {
+  margin: 0;
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+.k-session__title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--fs-title);
+  line-height: var(--lh-title);
+  font-weight: 600;
+}
+
+.k-session__count {
+  flex: none;
+  margin-left: auto;
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  font-weight: 600;
+}
+
+.k-session__total {
+  color: var(--text-2);
+  font-weight: 400;
+}
+
+.k-session > .k-iconbtn:last-child {
+  margin-right: -12px;
+}
+
+/* ─── Disclosure (kit/Disclosure.tsx): more, when you ask for it ───────── */
+
+.k-disc {
+  margin: 0;
+}
+
+.k-disc__head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+  min-height: var(--touch);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-1);
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.k-disc__label {
+  flex: 1;
+  min-width: min-content;
+}
+
+/* A fact, or a few words: they wrap before the label does. */
+.k-disc__meta {
+  flex: 0 1 auto;
+  min-width: 0;
+  text-align: right;
+  color: var(--text-2);
+  font-weight: 400;
+  font-size: var(--fs-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.k-disc__chevron {
+  flex: none;
+  color: var(--text-3);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.k-disc--open .k-disc__chevron {
+  transform: rotate(180deg);
+}
+
+.k-disc__body {
+  padding-bottom: var(--sp-3);
+}
+
+/* Folded, it is one quiet line among the tool's own (kit/HowItWorks.tsx). */
+.k-how {
+  margin-block: calc(var(--sp-3) * -1);
+}
+
+.k-how__lines {
+  display: grid;
+  gap: var(--sp-2);
+  margin: 0;
+  padding-left: var(--sp-5);
+  color: var(--text-1);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+}
+
+/* ─── Actions under a title (kit/ActionBar.tsx): an icon and its name ──── */
+
+.k-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+}
+
+/* All in one row while four words fit side by side (17rem), else two by two:
+   the base of each jumps from the least to the most once the bar is narrower. */
+.k-act {
+  flex: 1 1 clamp(0px, (17rem - 100%) * 999, 40%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-1);
+  min-width: 0;
+  min-height: 58px;
+  padding: var(--sp-1);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: var(--raise);
+  color: var(--text-1);
+  font-size: var(--fs-small);
+  line-height: 1.15;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    transform var(--dur-fast) var(--ease-out),
+    background var(--dur-fast) var(--ease-out);
+}
+
+.k-act:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.k-act:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.k-act[aria-pressed='true'] {
+  background: var(--text-1);
+  color: var(--on-ink);
+}
+
+/* ─── Sheet header (kit/SheetHeader.tsx) ───────────────────────────────── */
+
+.k-sheethead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  margin: 0;
+}
+
+.k-sheethead__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  min-height: 32px;
+  color: var(--text-2);
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+}
+
+.k-sheethead__path {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.k-sheethead__tools {
+  display: flex;
+  align-items: center;
+  flex: none;
+  /* Pulled into the gutter like the page header's: the last glyph lines up
+     with the content's right edge, and with the magnifier above it. */
+  margin: calc(var(--sp-2) * -1) calc(var(--sp-3) * -1) calc(var(--sp-2) * -1) 0;
+}
+
+.k-sheethead__title {
+  /* The name belongs to the line above it, not to the facts below. */
+  margin: calc(var(--sp-1) * -1) 0 0;
+  font-size: var(--fs-display);
+  line-height: var(--lh-display);
+  font-weight: var(--fw-sign);
+  letter-spacing: var(--ls-sign);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.k-sheethead__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-3);
+  margin: calc(var(--sp-1) * -1) 0 0;
+  color: var(--text-2);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+}
+
+/* ─── Stat ring ────────────────────────────────────────────────────────── */
+
+.k-ring {
+  position: relative;
+  flex: none;
+}
+
+.k-ring--tappable {
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.k-ring--tappable:active {
+  transform: scale(0.96);
+}
+
+.k-ring__arc {
+  transition: stroke-dashoffset var(--dur-slow) var(--ease-out);
+}
+
+.k-ring__center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+}
+
+.k-ring__label {
+  font-size: var(--fs-display);
+  line-height: var(--lh-display);
+  font-weight: var(--fw-sign);
+  letter-spacing: var(--ls-tight);
+  font-variant-numeric: tabular-nums;
+}
+
+.k-ring__sublabel {
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-2);
+}
+
+/* ─── Tab bar ──────────────────────────────────────────────────────────── */
+
+/* Opaque: nothing scrolls into view behind the five names, and the capture
+   stop sits inside the bar, so it never covers the page. */
+.k-tabbar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: calc(var(--tabbar-h) + var(--safe-b));
+  padding-bottom: var(--safe-b);
+  display: flex;
+  align-items: stretch;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  z-index: var(--z-tabbar);
+}
+
+.k-tabbar__inner {
+  display: flex;
+  flex: 1;
+  max-width: var(--content-max);
+  margin: 0 auto;
+}
+
+.k-tab {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: var(--touch);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  font-weight: 500;
+  text-decoration: none;
+  color: var(--text-2);
+  transition:
+    color var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
+}
+
+.k-tab:active {
+  transform: scale(0.92);
+}
+
+/* Active tab is ink, not accent — accent is reserved for "needs you now". */
+.k-tab--active {
+  color: var(--text-1);
+  font-weight: 600;
+}
+
+.k-tab--fab {
+  position: relative;
+}
+
+/* Capture: the one solid stop of the bar. */
+.k-fab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--r-full);
+  background: var(--text-1);
+  color: var(--on-ink);
+  transition: transform var(--dur-fast) var(--ease-decel);
+}
+
+.k-tab--fab:active .k-fab {
+  transform: scale(0.9);
+}
+
+/* ─── A session (ui/hooks/useSessionMode.ts) ───────────────────────────── */
+
+/* While one runs — a Review card, a rehearsal, a Rules drill, a timer — or the
+   keyboard is up over a text (useWritingMode.ts), the tab bar steps aside on a
+   phone: --tabbar-h is 0, so every rule that clears the bar gives the space
+   back by itself. The rail (≥ 840px) stays: it takes no height, and leaving a
+   session by it is one click. */
+@media (width < 840px) {
+  :root[data-session] {
+    --tabbar-h: 0px;
+    --bar-h: 0px;
+    --below: var(--safe-b);
+  }
+
+  :root[data-session] .k-tabbar {
+    visibility: hidden;
+    transform: translateY(100%);
+  }
+
+  /* The thumb is on the dock (Reveal, the grades, Next): a notice comes in
+     under the session's head instead, never over the next tap. */
+  :root[data-session] .k-toasts {
+    top: calc(var(--safe-t) + 60px);
+    bottom: auto;
+  }
+
+  .k-tabbar {
+    transition:
+      transform var(--dur-base) var(--ease-out),
+      visibility var(--dur-base) step-end;
+  }
+
+  :root:not([data-session]) .k-tabbar {
+    transition:
+      transform var(--dur-base) var(--ease-out),
+      visibility 0s;
+  }
+}
+
+/* ─── Sync pill ────────────────────────────────────────────────────────── */
+
+.k-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 32px;
+  padding: var(--sp-1) var(--sp-3);
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--raise);
+  color: var(--text-1);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.k-pill:active {
+  transform: scale(0.94);
+}
+
+.k-pill__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.k-pill__dot--idle {
+  background: var(--positive);
+}
+
+.k-pill__dot--syncing {
+  background: var(--info);
+  animation: k-pulse-opacity 1s ease-in-out infinite;
+}
+
+.k-pill__dot--offline {
+  background: var(--text-3);
+}
+
+.k-pill__dot--error {
+  background: var(--danger);
+}
+
+@keyframes k-pulse-opacity {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* ─── Crash fallback (ErrorBoundary) ───────────────────────────────────── */
+
+.k-crash {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-4);
+  padding: var(--sp-6);
+  max-width: 420px;
+  margin: 0 auto;
+  text-align: center;
+}
+
+.k-crash__title {
+  font-size: var(--fs-sign);
+  line-height: var(--lh-sign);
+  font-weight: var(--fw-sign);
+  letter-spacing: var(--ls-sign);
+  margin: 0;
+}
+
+.k-crash__hint {
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  color: var(--text-2);
+  margin: 0;
+}
+
+/* ─── Onboarding ───────────────────────────────────────────────────────── */
+
+.k-onboarding {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-4);
+  padding: var(--sp-6);
+  max-width: 420px;
+  margin: 0 auto;
+  text-align: center;
+}
+
+.k-onboarding__logo {
+  color: var(--track-done);
+  margin-bottom: var(--sp-2);
+}
+
+.k-onboarding__title {
+  font-size: var(--fs-sign);
+  line-height: var(--lh-sign);
+  font-weight: var(--fw-sign);
+  letter-spacing: var(--ls-sign);
+  margin: 0;
+}
+
+.k-onboarding__hint {
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  color: var(--text-2);
+  margin: 0;
+}
+
+.k-onboarding__error {
+  font-size: var(--fs-ui);
+  color: var(--danger);
+  margin: 0;
+}
+
+.k-onboarding__link {
+  background: none;
+  border: none;
+  padding: var(--sp-2);
+  font-size: var(--fs-ui);
+  color: var(--text-2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* ── Password field (§5): masked input + eye toggle ── */
+
+.k-passwrap {
+  position: relative;
+  width: 100%;
+}
+
+.k-passwrap .k-input {
+  width: 100%;
+  padding-right: 52px;
+}
+
+.k-passwrap__eye {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-2);
+}
+
+/* kit: GradeRow */
+/* ─── Grade row (kit/GradeRow.tsx; plan §3.2, phase3 spec §3.2 G-1..G-8) ──
+   Six 0–5 buttons in one row, 3 · gap · 3 under "Forgot" / "Recalled" (the
+   gap is SM-2's q < 3 restart line). Tints are class-driven, a ground and no
+   rim: 0–2 danger, 3 warning, 4 positive, 5 the row's ONE filled button —
+   --positive, not the accent, so red on the screen still only says due.
+   Press = scale .97 over --dur-instant (0ms under both reduced-motion
+   switches, and no transform there). The enter (rise 8 px + fade, 60 ms
+   late) is motion/react's, in the component.
+   Phase 3 P3-T3 extended this block in place (the interval-preview slot:
+   `.k-graderow__hint`, titled "Preview: …" by the component, balanced
+   over two lines when "logged only" wraps in a narrow column) — later
+   grade-row rules join THIS block too, never a second one.
+   Follow-up B1: the row is an inline-size container, so a phone-width row
+   (the Review card and the self-test at 360–390 px, the graph recall card)
+   tightens its column gaps (the 2 | 3 gap column keeps its width down to a
+   328 px row; B23 narrows it for a 320 px phone) and its captions, and
+   "Blackout" stays on one line inside its button, ≥ 2 px clear of the
+   edge — 60 px tall, 44 px min wide, at every width.
+   Follow-up B6: `.k-graderow__note` is the row's one visible preview
+   caption (the component shows it once any slot is filled). */
+
+:root {
+  /* Ink on a --positive fill: near-white on the light theme's L .50 green
+     (5.4:1), slate ink on the dark theme's L .78 green (10.3:1) —
+     --on-accent would read 1.8:1 there. */
+  --on-positive: light-dark(oklch(0.985 0.004 265), oklch(0.178 0.03 264));
+}
+
+.k-graderow {
+  container: k-graderow / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  width: 100%;
+}
+
+/* The GROUP takes focus after a keyboard reveal (G-6, tabIndex -1): the kit
+   ring, as on its buttons, with their corners — not the global 4px one. */
+.k-graderow:focus-visible {
+  outline: 2px solid var(--outline);
+  outline-offset: 2px;
+  border-radius: var(--r-sm);
+}
+
+.k-graderow__caps,
+.k-graderow__btns {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr) var(--sp-3) repeat(3, 1fr);
+  column-gap: 6px;
+}
+
+.k-graderow__caps {
+  color: var(--text-2);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  font-weight: 600;
+  text-align: center;
+}
+
+.k-graderow__caps > :first-child {
+  grid-column: 1 / 4;
+}
+
+.k-graderow__caps > :last-child {
+  grid-column: 5 / 8;
+}
+
+.k-graderow__gap {
+  grid-column: 4;
+}
+
+.k-graderow__btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 44px;
+  min-height: 60px;
+  padding: var(--sp-1) 2px;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: var(--raise);
+  color: var(--text-1);
+  font-family: inherit;
+  text-align: center;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  transition: transform var(--dur-instant) var(--ease-out);
+}
+
+.k-graderow__btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.k-graderow__btn:focus-visible {
+  outline: 2px solid var(--outline);
+  outline-offset: 2px;
+}
+
+.k-graderow__btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* The grade being written stays legible while its siblings recede. */
+.k-graderow__btn[aria-busy='true'] {
+  opacity: 1;
+}
+
+.k-graderow__num {
+  font-size: var(--fs-title);
+  line-height: var(--lh-title);
+  font-weight: var(--fw-sign);
+  font-variant-numeric: tabular-nums;
+}
+
+.k-graderow__label,
+.k-graderow__hint {
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  color: var(--text-2);
+}
+
+/* The interval-preview slot ("→ 3 d" / "logged only"): a preview, so it
+   stays --text-2 caption type — never a fill, never the accent. */
+.k-graderow__hint {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.k-graderow__btn--fail {
+  background: color-mix(in oklab, var(--danger) 14%, var(--surface));
+}
+
+.k-graderow__btn--fail .k-graderow__num {
+  color: var(--danger);
+}
+
+.k-graderow__btn--hard {
+  background: color-mix(in oklab, var(--warning) 16%, var(--surface));
+}
+
+.k-graderow__btn--hard .k-graderow__num {
+  color: var(--warning);
+}
+
+.k-graderow__btn--good {
+  background: color-mix(in oklab, var(--positive) 18%, var(--surface));
+}
+
+.k-graderow__btn--good .k-graderow__num {
+  color: var(--positive);
+}
+
+.k-graderow__btn--easy {
+  background: var(--positive);
+  color: var(--on-positive);
+}
+
+.k-graderow__btn--easy .k-graderow__label,
+.k-graderow__btn--easy .k-graderow__hint {
+  color: var(--on-positive);
+}
+
+.k-graderow__btn--suggested {
+  box-shadow: 0 0 0 2px var(--text-1);
+}
+
+/* The preview caption, once per row: a preview, so --text-2 caption type. */
+.k-graderow__note {
+  margin: 0;
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  color: var(--text-2);
+  text-align: center;
+}
+
+/* Phone-width rows (B1). "Blackout" is 49 px at 12 px — wider than a column
+   below ~55 px. Under 400 px the gaps go 6 → 3 px and captions tighten to
+   -0.02em (47 px): a 390 px screen's 358 px row gives each button 54 px.
+   Under 356 px (a 360 px screen: 328 px row, 49 px buttons) the caption
+   steps down to 11 px (43 px). Under 328 px (B23: a 320 px screen, its
+   288 px row — 286 px in the graph's recall card) six 44 px floors, the
+   12 px gap column and 3 px gaps no longer fit: the gaps go to 2 px, the
+   2 | 3 gap column to 8 px (still 4x a gap) and the caption to 10 px at
+   -0.04em (37.6 px in a 44.3 px button), so the row fits down to 284 px. */
+/* The caption is rem-sized (12 / 13.5 / 15 px at M / L / XL): at L and XL
+   "Blackout" crossed its button on rows up to 426 px (390 XL by 2 px, a
+   440 px iPhone Pro Max too), so it is capped below 452 px. This step comes
+   first: the narrower steps' fixed sizes win over it. */
+@container k-graderow (width < 452px) {
+  .k-graderow__label {
+    font-size: min(var(--fs-caption), 13px);
+  }
+}
+
+@container k-graderow (width < 400px) {
+  .k-graderow__caps,
+  .k-graderow__btns {
+    column-gap: 3px;
+  }
+
+  .k-graderow__label {
+    letter-spacing: -0.02em;
+  }
+}
+
+@container k-graderow (width < 356px) {
+  .k-graderow__label {
+    font-size: 11px;
+  }
+}
+
+@container k-graderow (width < 328px) {
+  .k-graderow__caps,
+  .k-graderow__btns {
+    grid-template-columns: repeat(3, 1fr) var(--sp-2) repeat(3, 1fr);
+    column-gap: 2px;
+  }
+
+  .k-graderow__label {
+    font-size: 10px;
+    letter-spacing: -0.04em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .k-graderow__btn:active:not(:disabled) {
+    transform: none;
+  }
+}
+
+:root[data-reduced-motion] .k-graderow__btn:active:not(:disabled) {
+  transform: none;
+}
+
+/* phase 3 kit */
+/* ─── Phase 3 kit additions (phase3 spec §1.3 / §4; P3-T3) ─────────────────
+   Every custom property a Phase 3 screen stylesheet reads is declared in
+   THIS file (tests/f4-design.test.ts parses only tokens.css; an inline
+   style="--x: …" does not count as a declaration):
+   - --rh-phase-color: the rehearse phase colour channel. RehearseSession
+     sets it inline on main.rh-session from phase.color; rehearse.css reads
+     it for the countdown arc and the intro border. Accent until then.
+   - --dur-tick: the countdown arc's per-second sweep. Deliberately NOT
+     given a default here: a :root default this late in the file would
+     beat the prefers-reduced-motion :root override (same specificity,
+     later wins). It is declared as 0ms inside BOTH reduced-motion blocks
+     near the top, and read as var(--dur-tick, 1000ms) — unset means the
+     1 s linear sweep, reduced motion means the arc jumps once a second.
+   - --phase-cyan / --phase-green / --phase-red / --phase-yellow: the four
+     rehearse phases (rehearseLogic LEGACY_COLOR_VARS, named after the
+     legacy Rich colours). Okabe-Ito sky blue / bluish green / vermillion /
+     yellow, tuned per theme so each clears 3:1 against the 6 px ring's
+     track (--elevated) and the page (--bg), and every pair stays apart
+     under deuteranopia / protanopia simulation (tests/f4-design.test.ts).
+     The legacy cyan used to borrow --cat-pass (an amber, a twin of
+     --warning); these are rehearse-only, never a category or a status. */
+
+:root {
+  --phase-cyan: light-dark(oklch(0.48 0.11 240), oklch(0.72 0.13 238));
+  --phase-green: light-dark(oklch(0.6 0.11 170), oklch(0.84 0.13 170));
+  --phase-red: light-dark(oklch(0.46 0.16 35), oklch(0.66 0.18 36));
+  --phase-yellow: light-dark(oklch(0.62 0.125 90), oklch(0.9 0.16 100));
+  --rh-phase-color: var(--accent);
+}
+
+/* ── Drawing channels (SPEC §8): set where a line is drawn, never read bare ──
+   - --n / --d: a ProgressTrack's stops and how many are done, inline
+     (kit/ProgressTrack.tsx).
+   - --v: a Meter's share, 0..1, inline (kit/Meter.tsx).
+   - --line / --line-x / --mark: a drawn line's width, where it runs, and the
+     column its marks stand in (technique.css: the steps and the Flow line). */
+:root {
+  --n: 1;
+  --d: 0;
+  --v: 0;
+  --line: 6px;
+  --line-x: 0px;
+  --mark: 36px;
+}
+
+/* ── Off the mat (SPEC §7 "Off the mat", §8) ──────────────────────────────
+   - --belt-*: the blue belt of the Week view and Today's card, the same in
+     both themes (it is a belt, not a surface): the body and its shade, its
+     stitching, the black rank bar, the white tape stripes (and their edge),
+     the slots of the stripes still to do / not planned / half done, the
+     embroidery ink, and a hairline that keeps the belt's edge on the dark
+     page. The ink reads at >= 4.5:1 on the stitched body; a stripe, a slot
+     and a hatch at >= 3:1 on the bar (tests/offmat-design.test.ts, both
+     themes). The strip's club blocks and the session tabs reuse the bar and
+     its tape. */
+
+:root {
+  --belt-blue: oklch(0.5 0.16 262);
+  --belt-blue-deep: oklch(0.42 0.15 262);
+  --belt-stitch: oklch(1 0 0 / 0.08);
+  /* The rank bar: black; a step lighter in dark, where it would vanish into a card. */
+  --belt-bar: light-dark(oklch(0.2 0.01 265), oklch(0.3 0.01 265));
+  --belt-tape: oklch(0.97 0.004 265);
+  --belt-tape-edge: oklch(0 0 0 / 0.2);
+  --belt-slot: oklch(1 0 0 / 0.42);
+  --belt-slot-off: oklch(1 0 0 / 0.45);
+  --belt-hatch: oklch(1 0 0 / 0.6);
+  --belt-ink: oklch(0.97 0.01 262);
+  --belt-edge: light-dark(transparent, oklch(1 0 0 / 0.16));
+  /* The strip's club block: the bar in light; lifted in dark, where the bar
+     would vanish into the day cell (both at L .2). A session card's kind
+     tab sits on the same fill, for the same reason (review of section 3). */
+  --om-club-fill: light-dark(var(--belt-bar), oklch(0.38 0.01 265));
+  --om-tab-fill: var(--om-club-fill);
+  /* Progress: the data hue of the weekly bars and the sparklines (one series,
+     the belt's blue family, >= 3:1 on the card in both themes), and the ink
+     of a mark on the warning amber (the load chart's "!" flags). */
+  --om-bar: light-dark(oklch(0.5 0.16 262), oklch(0.72 0.12 262));
+  /* The picked week's column behind its bar: apart from the card (>= 1.5:1),
+     the bar, the mean line and the end label still reading on it (review s5). */
+  --om-col: light-dark(oklch(0.86 0.008 265), oklch(0.36 0.014 264));
+  --on-warning: light-dark(oklch(0.985 0.004 265), oklch(0.16 0.008 265));
+  /* The timer ring's arc, set per segment by offmat.css ([data-seg]): an
+     effort the accent, a recovery the warning amber, a warm-up or a set the
+     info blue, a breath the positive green. */
+  --om-seg-color: var(--accent);
+}
+
+/* ── The tone of a move ────────────────────────────────────────────────────
+   Anything drawn in a move's colour — a bullet, a step of its notes, a line
+   of the map's lists — reads --tone, and says whose with data-tone (the name
+   ui/category.ts `categoryTone` gives a type). The neutral until one is. */
+
+:root {
+  --tone: var(--cat-position);
+}
+
+[data-tone='sweep'] {
+  --tone: var(--cat-sweep);
+}
+
+[data-tone='pass'] {
+  --tone: var(--cat-pass);
+}
+
+[data-tone='submission'] {
+  --tone: var(--cat-submission);
+}
+
+[data-tone='transition'] {
+  --tone: var(--cat-transition);
+}
+
+[data-tone='escape'] {
+  --tone: var(--cat-escape);
+}
+
+[data-tone='takedown'] {
+  --tone: var(--cat-takedown);
+}
+
+[data-tone='other'] {
+  --tone: var(--cat-other);
+}
+
+[data-tone='position'] {
+  --tone: var(--cat-position);
+}
+
+/* Reveal `compact` (a self-test step per veil): a 56 px floor instead of
+   96 px while hidden, and a tighter veil so the 40 px CTA still centres. */
+.k-reveal--hidden.k-reveal--compact {
+  min-height: 56px;
+}
+
+.k-reveal--compact .k-reveal__veil {
+  padding: var(--sp-2);
+}
+
+/* Tab-bar due badge (TabBar, Review tab only): the neutral count Badge,
+   pinned to the icon's top-right corner, cut out of the bar by a ring of the
+   bar's own colour. Information, not an alarm — so never the danger tint and
+   never the accent. The tab is its positioning context. */
+.k-tab {
+  position: relative;
+}
+
+.k-tab__badge {
+  position: absolute;
+  top: 4px;
+  left: calc(50% + 4px);
+  min-width: 18px;
+  justify-content: center;
+  box-shadow: 0 0 0 2px var(--surface);
+  pointer-events: none;
+}
+
+/* phase 4 kit */
+/* ─── Phase 4 kit additions (phase4 spec §4.6 / §4.3 / §4.4; P4-T1) ────────
+   ONE block, the last in the file: the layout and list-row tokens, the
+   text-size scale, the list-row / avatar / select / section-label kit, the
+   tab pill, the page crossfade, the hover states and the ≥ 840px rail. A
+   screen stylesheet reads only custom properties declared here or above
+   (tests/f4-design.test.ts). Later Phase 4 kit rules join THIS block, never
+   a second one; the toast contract (§4.7) edits the Toast section in place.
+   Sub-sections are marked "── name ──"; the file's section headers stay
+   one per block. */
+
+:root {
+  /* Layout (§4.3). The breakpoints are documentation only: @media cannot
+     read a custom property, so every query in this block writes the
+     literal (840 = rail + two-pane, 1024 = the graph's side panel). */
+  --rail-w: 76px;
+  --pane-list-w: 320px;
+  --bp-rail: 840px;
+  --bp-panel: 1024px;
+  --safe-l: env(safe-area-inset-left, 0px);
+  /* List rows (§3.2 R-1 / R-3): a row's side padding (a flush card raises
+     it) and the category avatar's column. */
+  --row-pad-x: var(--sp-1);
+  --row-avatar: 36px;
+  /* Text size (§2.2): 1 = M. Only type scales — spacing, touch targets
+     and radii stay px, so the 8pt grid and 48px targets never move. */
+  --text-scale: 1;
+}
+
+/* ── Text size (Settings → Appearance; screens/settings/textSizeStore.ts) ── */
+
+:root[data-text-size='sm'] {
+  --text-scale: 0.9;
+}
+
+:root[data-text-size='lg'] {
+  --text-scale: 1.125;
+}
+
+:root[data-text-size='xl'] {
+  --text-scale: 1.25;
+}
+
+/* AFTER the base `html, body` rule: on the root element `1rem` resolves
+   against the INITIAL root size, so a larger browser default is multiplied,
+   never overridden. Every --fs-* / --lh-* is rem and follows; the countdown
+   clamp and StatRing's computed label are the documented exemptions. */
+html {
+  font-size: calc(1rem * var(--text-scale));
+}
+
+/* ── Screen (kit/Screen.tsx) ── */
+
+/* The two-pane Library (§4.3 D-5); every other screen keeps the 640px column. */
+.k-screen--wide {
+  max-width: 1120px;
+}
+
+/* Today's two columns, from the width that gives each one a phone's. */
+@media (min-width: 1024px) {
+  .k-screen--columns {
+    max-width: 1080px;
+  }
+}
+
+/* ── List rows (kit/ListRow.tsx; §1.2, §3.2 R-1..R-7) ── */
+
+/* Inset separators (R-3): a hairline from the text column to the row's
+   right edge, none under the last row. `separator="inset"` is the default
+   spelled out; `--sep-full` runs edge to edge, `--sep-none` draws nothing. */
+.k-row:not(:last-child)::after,
+.k-row--sep-inset:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: var(--row-sep-inset);
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: var(--border);
+  pointer-events: none;
+}
+
+.k-row--sep-full:not(:last-child)::after {
+  left: 0;
+}
+
+.k-row--sep-none:not(:last-child)::after {
+  content: none;
+}
+
+/* A category avatar in front: the separator starts under the text. */
+.k-row--avatar,
+.k-row:has(.k-catav) {
+  --row-sep-inset: calc(var(--row-pad-x) + var(--row-avatar) + var(--sp-3));
+}
+
+.k-row:has(.k-catav--28) {
+  --row-sep-inset: calc(var(--row-pad-x) + 28px + var(--sp-3));
+}
+
+/* Neither a technique nor a position: a quiet glyph in the same column. */
+.k-row__glyph {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--row-avatar);
+  height: var(--row-avatar);
+  color: var(--text-2);
+}
+
+.k-row:has(.k-row__glyph) {
+  --row-sep-inset: calc(var(--row-pad-x) + var(--row-avatar) + var(--sp-3));
+}
+
+/* A child row (AttachVideoSheet's techniques under their position). */
+.k-row--indent {
+  --row-sep-inset: calc(var(--row-pad-x) + var(--sp-4));
+}
+
+.k-row--indent:not(.k-row--split),
+.k-row--indent > .k-row__main {
+  padding-left: calc(var(--row-pad-x) + var(--sp-4));
+}
+
+.k-row--indent:has(.k-catav) {
+  --row-sep-inset: calc(var(--row-pad-x) + var(--sp-4) + var(--row-avatar) + var(--sp-3));
+}
+
+.k-row--strong .k-row__primary {
+  font-weight: 600;
+}
+
+/* Rows highlight with rounded corners (press, hover, current). */
+.k-row--tappable {
+  border-radius: var(--r-xs);
+}
+
+/* Two controls in one row (R-4): the row's tap + a trailing action, siblings,
+   never nested. Both ≥ 44px: the main button is the 56px row, the action a
+   48px .k-iconbtn. */
+.k-row--split {
+  padding: 0;
+  gap: var(--sp-1);
+}
+
+.k-row__main {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  flex: 1;
+  min-width: 0;
+  min-height: var(--row-h);
+  padding: var(--sp-3) var(--row-pad-x);
+  border: none;
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+
+.k-row__main:active {
+  background: var(--raise);
+}
+
+.k-row__action {
+  display: flex;
+  align-items: center;
+  flex: none;
+  padding-right: max(0px, calc(var(--row-pad-x) - var(--sp-3)));
+}
+
+/* The row whose detail is open beside the list (R-7, aria-current="page"). */
+.k-row--current {
+  border-radius: var(--r-xs);
+  background: var(--raise);
+}
+
+.k-row--current .k-row__primary {
+  font-weight: 600;
+}
+
+/* A flush card (Card padding="none"): the rows draw the 16px inset. */
+.k-card--flush {
+  --row-pad-x: var(--sp-4);
+}
+
+/* Rows in a titled card: their words on its line, the press to its edges. */
+.k-titled__rows {
+  --row-pad-x: var(--sp-4);
+  margin: calc(var(--sp-2) * -1) calc(var(--sp-4) * -1);
+}
+
+/* Long lists (R-6): off-screen rows skip layout and paint. On the rows'
+   PARENT (never a scroller, never inside a subtree an in-flight
+   <ViewTransition> captures); the intrinsic size keeps the scrollbar still. */
+.k-list--virtual > * {
+  content-visibility: auto;
+  contain-intrinsic-size: auto var(--row-h);
+}
+
+/* They clip to their own box, corners too: a round one would cut the hairline short. */
+.k-list--virtual > .k-row--tappable {
+  border-radius: 0;
+}
+
+/* A list of names (the Library's positions and techniques, the search, the
+   Rehearse picker): a long name takes a second line, never an ellipsis. A name
+   is how you recognise the thing. */
+.k-list--wrap .k-row__primary,
+.k-list--wrap .k-row__secondary {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: break-word;
+}
+
+/* ── Category avatar (kit/CategoryAvatar.tsx; R-1) ── */
+
+/* A technique is a round stop in its line's colour, its glyph on it; a
+   position is a station: a rounded sign drawn in ink, its kind inside.
+   Three sizes: 36 (a list row), 28 (a dense row, a card's subject), 20
+   (inside a chip or a line of text). */
+.k-catav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-full);
+  background: var(--tone);
+  color: var(--on-cat);
+}
+
+.k-catav[data-tone='position'] {
+  border-radius: 11px;
+  background: transparent;
+  box-shadow: inset 0 0 0 2px currentColor;
+  color: var(--text-1);
+}
+
+.k-catav--28 {
+  width: 28px;
+  height: 28px;
+}
+
+.k-catav--28[data-tone='position'] {
+  border-radius: 9px;
+}
+
+.k-catav--20 {
+  width: 20px;
+  height: 20px;
+}
+
+.k-catav--20[data-tone='position'] {
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+
+/* ── Section label (kit/SectionLabel.tsx) ── */
+
+.k-section-label--danger {
+  color: var(--danger);
+}
+
+.k-section-label--split {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+
+.k-section-label__right {
+  flex: none;
+  font-weight: 500;
+}
+
+/* ── Select (kit/SelectField.tsx) ── */
+
+.k-select-wrap {
+  position: relative;
+}
+
+.k-select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: calc(var(--sp-3) + 20px + var(--sp-2));
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.k-select:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.k-select__chevron {
+  position: absolute;
+  top: 50%;
+  right: var(--sp-3);
+  margin-top: -10px;
+  color: var(--text-2);
+  pointer-events: none;
+}
+
+/* ── Reveal focus (kit/Reveal.tsx, follow-up A4) ── */
+
+/* A revealed step that took focus from its veil (tabIndex -1: focusable by
+   script, never a tab stop). The global 2px ring around a whole card read
+   as a selection, so this one stays thin — but OUTSIDE the box, 3px clear
+   (follow-up A8): inset, it sat on the glyphs of a one-line step. --outline
+   clears 3:1 on every surface step in both themes (tests/f4-design.test.ts);
+   the steps' 8px rhythm and the card padding leave room for the offset. */
+.k-reveal__content:focus-visible {
+  outline: 1px solid var(--outline);
+  outline-offset: 3px;
+  border-radius: var(--r-sm);
+}
+
+/* ── Onboarding forms (App.tsx; the classes its inline styles become) ── */
+
+.k-onboarding__form {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+/* The off-screen username anchor password managers key the form on. */
+.k-onboarding__anchor {
+  position: absolute;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ── Tab pill (layout/TabBar.tsx; plan §3.2 "pill indicator") ── */
+
+/* TabBar renders <motion.span layoutId="k-tab-pill"> inside the active tab
+   (springs.ui), so the pill slides between tabs. It sits behind the icon:
+   the tab isolates, the pill is z -1. Centred with margins, never a CSS
+   transform (motion owns the transform). Icon centre = 50% - 1px - half the
+   caption line (24px icon + 2px gap + label). */
+.k-tab {
+  isolation: isolate;
+}
+
+.k-tab__pill {
+  position: absolute;
+  top: calc(50% - 17px - var(--lh-caption) / 2);
+  left: 50%;
+  width: 56px;
+  height: 32px;
+  margin-left: -28px;
+  border-radius: var(--r-full);
+  background: var(--overlay);
+  z-index: -1;
+  pointer-events: none;
+}
+
+/* ── Page crossfade (§4.1 VT-5..VT-7) ── */
+
+/* Route elements (routes.tsx page()) and the graph's <Activity> enter with
+   the view-transition class page-in and exit with page-out. Opacity only:
+   a hidden Activity is display:none and React Flow measures 0x0 there, so
+   a size or transform animation would snapshot an empty canvas. The exit
+   is shorter than the entry; `both` keeps each snapshot at its end state
+   until the transition finishes. */
+::view-transition-new(.page-in) {
+  animation: k-page-in var(--dur-base) var(--ease-decel) both;
+}
+
+::view-transition-old(.page-out) {
+  animation: k-page-out var(--dur-fast) var(--ease-accel) both;
+}
+
+@keyframes k-page-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes k-page-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* One mount-animation owner (VT-7): no View Transitions → the 6px rise. */
+@supports not (view-transition-name: none) {
+  .k-screen {
+    animation: k-screen-in var(--dur-base) var(--ease-decel);
+  }
+}
+
+/* Reduced motion (VT-6): React does nothing for it in view transitions, so
+   CSS does — under BOTH switches, like the --dur-* overrides. Every UA
+   default too, not only the page classes: the root snapshot's crossfade
+   (~250ms) and the group morph + fade any named element would get (`*`
+   covers root, k-tabbar and any name added later) would otherwise keep each
+   transition, and the overlay that swallows taps, alive after the pages
+   have cut. The `*` form has zero specificity, so the page classes stay
+   listed: their own rules above set a duration through `animation`. */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(.page-in),
+  ::view-transition-old(.page-in),
+  ::view-transition-new(.page-in),
+  ::view-transition-group(.page-out),
+  ::view-transition-old(.page-out),
+  ::view-transition-new(.page-out),
+  ::view-transition-group(*),
+  ::view-transition-image-pair(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0s;
+  }
+}
+
+:root[data-reduced-motion]::view-transition-group(.page-in),
+:root[data-reduced-motion]::view-transition-old(.page-in),
+:root[data-reduced-motion]::view-transition-new(.page-in),
+:root[data-reduced-motion]::view-transition-group(.page-out),
+:root[data-reduced-motion]::view-transition-old(.page-out),
+:root[data-reduced-motion]::view-transition-new(.page-out),
+:root[data-reduced-motion]::view-transition-group(*),
+:root[data-reduced-motion]::view-transition-image-pair(*),
+:root[data-reduced-motion]::view-transition-old(*),
+:root[data-reduced-motion]::view-transition-new(*) {
+  animation-duration: 0s;
+}
+
+/* ── Fixed bars on Chrome 135+ (plan §3.3) ── */
+
+/* safe-area-max-inset-bottom holds still while the browser's toolbar
+   collapses, so the tab bar (and everything that clears it) stops jumping.
+   max() keeps the regular inset wherever the max variable is unknown. */
+@supports (bottom: env(safe-area-max-inset-bottom)) {
+  :root {
+    --safe-b: max(env(safe-area-inset-bottom, 0px), env(safe-area-max-inset-bottom, 0px));
+  }
+
+  .k-tabbar {
+    padding-bottom: var(--safe-b);
+  }
+}
+
+/* ── Hover (§4.4) — pointer devices only ── */
+
+/* Every hover rule lives in (hover: hover): a tap on Android / iOS would
+   otherwise leave the state stuck. Transitions ride --dur-fast, which both
+   reduced-motion switches already zero. Treatments: A one surface step up,
+   B an accent lift that keeps the label's contrast, C a stronger border,
+   D the affordance reveals itself. */
+@media (hover: hover) {
+  /* H-6: every tappable non-button look points. */
+  .k-chip--tappable,
+  .k-seg__opt,
+  .k-ring--tappable,
+  .k-reveal__veil {
+    cursor: pointer;
+  }
+
+  /* A — one surface step up. */
+  .k-row--tappable:hover,
+  .k-row__main:hover {
+    background: var(--raise);
+  }
+
+  .k-row--current.k-row--tappable:hover,
+  .k-row--current > .k-row__main:hover {
+    background: var(--overlay);
+  }
+
+  .k-seg__opt:not(.k-seg__opt--on):hover {
+    background: light-dark(var(--elevated), var(--surface));
+    color: var(--text-1);
+  }
+
+  .k-chip--tappable:not(.k-chip--selected):hover,
+  .k-act:not([aria-pressed='true']):hover:not(:disabled) {
+    background: var(--overlay);
+  }
+
+  .k-iconbtn:hover:not(:disabled) {
+    background: var(--raise);
+  }
+
+  .k-linkcard:hover .k-linkcard__in {
+    background: var(--raise);
+  }
+
+  .k-linkcard:hover .k-linkcard__plate {
+    background: var(--ground);
+  }
+
+  .k-inselect__native:hover {
+    background: var(--raise);
+  }
+
+  .k-disc__head:hover .k-disc__chevron,
+  .k-link:hover .k-link__go {
+    color: var(--text-1);
+  }
+
+  .k-link:hover .k-link__text {
+    text-decoration-color: currentColor;
+  }
+
+  /* The eye sits on the input's --elevated fill: one step up from there. */
+  .k-passwrap__eye:hover:not(:disabled) {
+    background: var(--overlay);
+  }
+
+  .k-btn--ghost:hover:not(:disabled, [aria-disabled='true']) {
+    background: var(--raise);
+  }
+
+  .k-btn--secondary:hover:not(:disabled, [aria-disabled='true']) {
+    background: var(--overlay);
+  }
+
+  .k-pill {
+    transition:
+      transform var(--dur-fast) var(--ease-out),
+      background var(--dur-fast) var(--ease-out),
+      color var(--dur-fast) var(--ease-out);
+  }
+
+  .k-pill:hover {
+    background: var(--overlay);
+  }
+
+  /* The toast is a dark notice in both themes: an ink wash on it. */
+  .k-toast__action {
+    transition: background var(--dur-fast) var(--ease-out);
+  }
+
+  .k-toast__action:hover {
+    background: color-mix(in oklab, var(--text-1) 8%, transparent);
+  }
+
+  .k-onboarding__link {
+    border-radius: var(--r-xs);
+    transition:
+      background var(--dur-fast) var(--ease-out),
+      color var(--dur-fast) var(--ease-out);
+  }
+
+  .k-onboarding__link:hover {
+    background: var(--surface);
+    color: var(--text-1);
+  }
+
+  /* B — a halo: solid ink has no step left to climb, so the primary button
+     and the capture stop keep their fill and gain a ring of it. */
+  .k-btn {
+    transition:
+      transform var(--dur-fast) var(--ease-out),
+      opacity var(--dur-fast) var(--ease-out),
+      background var(--dur-fast) var(--ease-out),
+      box-shadow var(--dur-fast) var(--ease-out),
+      border-color var(--dur-fast) var(--ease-out);
+  }
+
+  .k-btn--primary:hover:not(:disabled, [aria-disabled='true']) {
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--text-1) 25%, transparent);
+  }
+
+  .k-fab {
+    transition:
+      transform var(--dur-fast) var(--ease-decel),
+      box-shadow var(--dur-fast) var(--ease-out);
+  }
+
+  .k-fab:hover,
+  .k-tab--fab:hover .k-fab {
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--text-1) 25%, transparent);
+  }
+
+  .k-btn--danger:hover:not(:disabled, [aria-disabled='true']) {
+    border-color: var(--danger);
+  }
+
+  .k-toggle {
+    transition:
+      background var(--dur-base) var(--ease-out),
+      box-shadow var(--dur-fast) var(--ease-out);
+  }
+
+  .k-toggle:hover:not(:disabled) {
+    box-shadow: 0 0 0 4px color-mix(in oklab, var(--text-1) 10%, transparent);
+  }
+
+  .k-toggle--on:hover:not(:disabled) {
+    box-shadow: 0 0 0 4px color-mix(in oklab, var(--positive) 22%, transparent);
+  }
+
+  /* C — a stronger border. */
+  .k-input:hover:not(:focus):not(:disabled) {
+    border-color: var(--border-strong);
+  }
+
+  .k-reveal__cta {
+    transition:
+      transform var(--dur-fast) var(--ease-out),
+      background var(--dur-fast) var(--ease-out),
+      border-color var(--dur-fast) var(--ease-out);
+  }
+
+  .k-reveal__veil:hover .k-reveal__cta {
+    border-color: var(--text-3);
+  }
+
+  /* D — the affordance reveals itself. */
+  .k-row__chevron {
+    transition: color var(--dur-fast) var(--ease-out);
+  }
+
+  .k-row--tappable:hover .k-row__chevron,
+  .k-row__main:hover .k-row__chevron {
+    color: var(--text-2);
+  }
+
+  .k-ring--tappable:hover .k-ring__sublabel {
+    color: var(--text-1);
+  }
+
+  /* H-7: a hovered tab never reads as the active one — its ink stays quiet
+     and a lighter tint sits where the pill would be; active is --text-1, 600
+     and the pill. */
+  .k-tab:not(.k-tab--active):not(.k-tab--fab):hover {
+    color: var(--text-2);
+  }
+
+  .k-tab:not(.k-tab--active):not(.k-tab--fab):hover::before {
+    content: '';
+    position: absolute;
+    top: calc(50% - 17px - var(--lh-caption) / 2);
+    left: 50%;
+    width: 56px;
+    height: 32px;
+    margin-left: -28px;
+    border-radius: var(--r-full);
+    background: var(--elevated);
+    z-index: -1;
+    pointer-events: none;
+  }
+}
+
+/* ── ≥ 840px: the nav rail (§4.3 D-2) ── */
+
+/* The bottom bar becomes a left rail with CSS alone — one DOM tree, five
+   NavLinks (tests/icons.test.tsx counts the SVGs). No bottom bar means no
+   bottom reservation: --tabbar-h is 0 here, so every rule that clears the
+   bar (the graph screen, the Review / Rehearse heights) reclaims it; the
+   rail's column is reserved on #root and on the graph's fixed screen. */
+@media (min-width: 840px) {
+  :root {
+    --tabbar-h: 0px;
+    --bar-h: 0px;
+    --below: var(--safe-b);
+  }
+
+  .k-tabbar {
+    inset: 0 auto 0 0;
+    width: calc(var(--rail-w) + var(--safe-l));
+    height: 100dvh;
+    padding-left: var(--safe-l);
+    border-top: 0;
+    border-right: 1px solid var(--border);
+  }
+
+  .k-tabbar__inner {
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: var(--sp-2);
+    max-width: none;
+    margin: 0;
+    padding-top: calc(var(--safe-t) + var(--sp-4));
+  }
+
+  .k-tab {
+    flex: none;
+    min-height: 64px;
+  }
+
+  /* The FAB pins to the bottom of the rail — CSS order, no DOM reorder. */
+  .k-tab--fab {
+    order: 9;
+    margin-top: auto;
+    margin-bottom: var(--sp-4);
+  }
+
+  #root {
+    padding-bottom: 0;
+  }
+
+  /* Only when the rail is there (not on the onboarding / unlock screen). A
+     sign-in after a 401 keeps the shell, rail included, hidden beside the
+     unlock screen (ui/layout/SignedInShell.tsx): no rail column then. */
+  #root:has(> .k-tabbar):not(:has(> .k-onboarding)) {
+    padding-left: calc(var(--rail-w) + var(--safe-l));
+  }
+
+  /* The graph screen is position: fixed from the left edge; it yields the
+     rail's column (its own ≥ 1024px side panel is unchanged). #root lifts
+     the specificity: graph.css is a lazy chunk that loads AFTER this file,
+     and its `.g-screen { left: 0 }` would win a tie. */
+  #root .g-screen {
+    left: calc(var(--rail-w) + var(--safe-l));
+  }
+
+  /* Beside the rail the dock is a panel standing on the edge, not a band. */
+  .k-dock {
+    border-top: 0;
+    border-radius: var(--r-lg) var(--r-lg) 0 0;
+  }
+
+  /* TO-1: no tab bar at the bottom here, and never under the rail. */
+  .k-toasts {
+    bottom: calc(var(--safe-b) + var(--sp-4) + var(--toast-lift));
+    left: calc(var(--rail-w) + var(--safe-l) + var(--sp-4));
+  }
+}

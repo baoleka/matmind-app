@@ -1,0 +1,708 @@
+/* ═════════════════════════════════════════════════════════════════════════
+   Graph v2 — Phase 2 learning surfaces (P2-T6; phase2 spec §3.6–§3.8,
+   §5.1–§5.4). Imported by the components that own these classes
+   (learn/*.tsx): the recall card and HUD, the quiz HUD and results, the
+   tour step card and its summary. Node / edge / mask rules live in
+   graph.css, the navigation overlays in graph-nav.css, the 0–5 grade row in
+   tokens.css (its "kit: GradeRow" block).
+
+   Motion (rule sheet §5.3): nothing here animates. HUDs, cards and chips
+   appear and leave instantly; the two moving rows are motion/react's,
+   reduced-motion branch in JS: the recall card's Got it / Missed rise
+   (y 8 → 0, 60 ms late; opacity only when reduced) and the GradeRow's
+   enter. The sheets move with the kit Sheet.
+
+   Targets: every button is ≥ 44 px (HUD / chips / small controls) or 48 px
+   (the grade buttons, Reveal / Next, the tour control row).
+
+   One filled button per screen body (plan §3.1): each surface has ONE
+   primary, in ink — Reveal (recall card), Next (quiz HUD), Reveal / Next /
+   Finish (tour card: body at half, compact in the header at peek), Grade /
+   Drill (summaries) — marked `data-primary`, and the modes they belong to
+   never show two at once. Everything else is a surface step with ink, or a
+   semantic tint (Got it positive, Missed danger).
+   ═════════════════════════════════════════════════════════════════════════ */
+
+/* ── Recall card (learn/RecallCard.tsx, REQ-recall-3..8) ───────────────────
+ * Its surface is the card at the bottom of the map (graph-nav.css `.g-dock`). */
+
+.g-recall-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.g-recall-card p {
+  margin: 0;
+}
+
+.g-recall-top {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+}
+
+.g-recall-when,
+.g-recall-name {
+  flex: 1;
+  min-width: 0;
+  padding-top: var(--sp-1);
+}
+
+.g-recall-name {
+  font-size: 1.25rem;
+  line-height: 1.5rem;
+  font-weight: var(--fw-sign);
+  letter-spacing: var(--ls-tight);
+  overflow-wrap: anywhere;
+}
+
+/* Sure / Unsure: an optional call before revealing (session-only). */
+.g-conf {
+  display: flex;
+  gap: var(--sp-2);
+}
+
+.g-conf-btn {
+  flex: 1;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--sp-3);
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--raise);
+  color: var(--text-1);
+  font-family: inherit;
+  font-size: var(--fs-label);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Selected = inverted neutral, not the accent (plan §3.1 chips). */
+.g-conf-btn[aria-pressed='true'] {
+  background: var(--text-1);
+  color: var(--on-ink);
+}
+
+.g-recall-grades {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-2);
+}
+
+.g-recall-grade {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.g-recall-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  min-width: 44px;
+  min-height: 48px;
+  padding: 0 var(--sp-3);
+  border: 0;
+  border-radius: var(--r-sm);
+  font-family: inherit;
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+
+/* Got it and Missed wear the grade row's own tints (kit GradeRow: 4 is
+   "good", 1 is "fail") — neither is the accent. */
+.g-recall-hit {
+  background: color-mix(in oklab, var(--positive) 18%, var(--surface));
+  color: var(--positive);
+}
+
+.g-recall-miss {
+  background: color-mix(in oklab, var(--danger) 14%, var(--surface));
+  color: var(--danger);
+}
+
+.g-recall-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.g-recall-btn[aria-busy='true'] {
+  opacity: 1;
+}
+
+/* The preview is labelled as one: the truth replaces it after the write. */
+.g-recall-preview {
+  color: var(--text-2);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.g-recall-preview-tag {
+  color: var(--text-3);
+  font-weight: 600;
+}
+
+/* A quiet way to a finer grade: its 44 px take back some of the card's gaps. */
+.g-recall-more {
+  align-self: center;
+  min-height: 44px;
+  margin-block: calc(-1 * var(--sp-2));
+  padding: 0 var(--sp-3);
+  border: 0;
+  border-radius: var(--r-full);
+  background: transparent;
+  color: var(--text-2);
+  font-family: inherit;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.g-recall-more[aria-expanded='true'] {
+  background: var(--overlay);
+  color: var(--text-1);
+}
+
+/* The 0–5 row runs to the card's edges: ~52 px per grade ("Blackout" and a
+   "→ 24 d" hint) at 360 px. */
+.g-recall-row {
+  margin-inline: calc(-1 * var(--sp-2)) calc(-1 * var(--sp-1));
+}
+
+/* The card itself takes focus after a keyboard Reveal (its Reveal leaves). */
+.g-recall-card:focus-visible,
+.g-recall-card button:focus-visible,
+.g-tour-body button:focus-visible,
+.g-summary button:focus-visible {
+  outline: 2px solid var(--outline);
+  outline-offset: 2px;
+}
+
+/* ── Top-centre HUD (learn/RecallHud.tsx) ──────────────────────────────────
+ * In the row under the toolbar band, which is measured (overlays/rowHeight.ts):
+ * the camera and the edge arrows keep below it. Recall > lens legend > chips
+ * share it. */
+
+.react-flow__panel.g-hud-panel.top.center {
+  top: var(--g-top);
+  margin: 0;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 2 * var(--sp-3));
+  z-index: 11;
+}
+
+.g-screen--panel .react-flow__panel.g-hud-panel.top.center {
+  left: calc((100% - 400px) / 2);
+  max-width: calc(100% - 400px - 2 * var(--sp-3));
+}
+
+.g-hud {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-height: var(--touch);
+  padding-left: var(--sp-4);
+  border-radius: var(--r-lg);
+  --ground: var(--pop);
+  --raise: var(--pop-raise);
+  background: var(--pop);
+  box-shadow: var(--shadow-float);
+  color: var(--text-1);
+}
+
+.g-hud-text {
+  flex: 1;
+  min-width: 0;
+  padding-block: 6px;
+}
+
+.g-hud-line,
+.g-hud-sub {
+  margin: 0;
+}
+
+.g-hud-line {
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+.g-hud-sub {
+  color: var(--text-2);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+}
+
+.g-hud > .k-btn {
+  flex: none;
+  padding: 0 var(--sp-3);
+  border-radius: var(--r-full);
+  font-size: var(--fs-label);
+}
+
+/* ── Quiz (learn/QuizCard.tsx, REQ-quiz-2..6) ──────────────────────────────
+ * Its surface is the card at the bottom of a phone's map, or a desktop's side
+ * panel. Its last row is as high before the pick as after it. */
+
+.g-quiz .g-quiz__q {
+  text-wrap: balance;
+}
+
+/* Two lines for every question: the map keeps its place from one to the next. */
+.g-dock .g-quiz__q {
+  min-height: 3rem;
+}
+
+.g-quiz .k-track {
+  margin: var(--sp-3) var(--sp-1) 0 0;
+}
+
+.g-quiz__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  min-height: var(--touch);
+  margin-top: var(--sp-2);
+}
+
+.g-quiz__line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  min-width: 0;
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+}
+
+.g-quiz__count {
+  flex: none;
+  color: var(--text-1);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.g-quiz__answer {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--text-1);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  font-weight: 600;
+}
+
+.g-quiz__answer > svg {
+  flex: none;
+}
+
+.g-quiz__answer.is-ok {
+  color: var(--positive);
+}
+
+/* ── Tour step card (learn/TourCard.tsx, REQ-tour-3..10/-21) ───────────────
+ * The kit Sheet's custom header (the whole card at peek) and its body. */
+
+.g-tour-head {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.g-tour-step {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+}
+
+.g-tour-count {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.g-tour-here,
+.g-tour-paused {
+  color: var(--text-2);
+}
+
+/* The step's name in the header's live line: spoken on reveal, never drawn
+   (the body shows it at half; the canvas unmasks it). */
+.g-tour-said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Its head is the whole card at peek: the name of the step and its action. */
+.g-tour-head > .k-btn {
+  flex: none;
+}
+
+.g-tour-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+/* On a phone: as high as the card shows at half (kit/Sheet.tsx SHEET_DETENTS:
+   0.55 of what is above the tab bar, less the 88 px of its head), so that the
+   step's action stands at the bottom of the card at every step, and what the
+   step says scrolls above it when it is long. */
+.k-sheet .g-tour-body {
+  height: calc((100dvh - var(--tabbar-h) - var(--safe-b)) * 0.55 - 88px - var(--sp-4));
+}
+
+.g-tour-says {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  gap: var(--sp-2);
+  /* Room for a focus ring, which a scroller cuts at its edges. */
+  margin: calc(-1 * var(--sp-1));
+  padding: var(--sp-1);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* A phone held sideways: the card at half is 40 to 120 px high, which the two
+   rows of buttons took whole (8 px left for what the step says, or nothing).
+   Its width is spare, so what the step says goes beside them, as high as the
+   card (review 2026-12-17). Under the bottom bar (< 840px) one row of buttons
+   is all that fits: the step's action, then the controls. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .k-sheet .g-tour-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: end;
+    column-gap: var(--sp-3);
+  }
+
+  .k-sheet .g-tour-says {
+    align-self: stretch;
+  }
+}
+
+/* Under the bottom bar the card is 40 to 60 px high: one row, which the
+   step's action and the controls share with what the step says. The
+   controls give way: their icons only, their names kept for assistive tech
+   (Previous step, Auto, Loop; Finish stays a word), so the text keeps a
+   readable width (review 2026-12-17). The seconds stepper, in their place
+   while open, gives way the same: Done its icon, the seconds "4 s". */
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 839.98px) {
+  .k-sheet .g-tour-controls .g-tour-ctl:has(> svg),
+  .k-sheet .g-tour-stepper .g-tour-ctl:has(> svg) {
+    padding: 0;
+  }
+
+  .k-sheet .g-tour-controls .g-tour-ctl > span,
+  .k-sheet .g-tour-stepper .g-tour-ctl > span,
+  .k-sheet .g-tour-per {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .k-sheet .g-tour-seconds {
+    min-width: 0;
+  }
+}
+
+/* With the rail there is no bottom bar, and the two rows fit: they stand at
+   the right, one over the other, and the text has the rest of the width. A
+   card a few pixels short (a safe area) lets them overrun downward, into its
+   padding, never over its head. */
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 840px) {
+  .k-sheet .g-tour-body {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr) auto auto;
+    row-gap: 0;
+  }
+
+  .k-sheet .g-tour-says {
+    grid-row: 1 / span 3;
+  }
+
+  .k-sheet .g-tour-acts {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .k-sheet .g-tour-controls,
+  .k-sheet .g-tour-stepper {
+    grid-column: 2;
+    grid-row: 3;
+    margin-top: var(--sp-2);
+  }
+}
+
+.g-tour-body p {
+  margin: 0;
+}
+
+.g-tour-ask {
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+}
+
+.g-tour-line {
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+.g-tour-name {
+  font-size: var(--fs-title);
+  line-height: var(--lh-title);
+  font-weight: 600;
+}
+
+.g-tour-next {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  color: var(--text-1);
+  font-weight: 600;
+}
+
+.g-tour-next svg {
+  flex: none;
+}
+
+.g-tour-where,
+.g-tour-acts {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.g-tour-where .g-tour-next {
+  flex: 1;
+  min-width: 0;
+}
+
+.g-tour-marks {
+  flex: none;
+  display: flex;
+  gap: var(--sp-1);
+}
+
+/* The step's action takes what the marks leave of the row. */
+.g-tour-acts > .k-btn {
+  flex: 1;
+  width: auto;
+}
+
+.g-tour-video,
+.g-tour-mark,
+.g-tour-ctl,
+.g-summary-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-1);
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--sp-3);
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--raise);
+  color: var(--text-1);
+  font-family: inherit;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.g-tour-ctl {
+  min-height: 48px;
+}
+
+.g-tour-video svg {
+  color: var(--text-2);
+}
+
+/* A chosen mark: its own semantic tint (hit positive / miss danger), ringed
+   in it, so the choice does not rest on the hue of the word alone. */
+.g-tour-mark[data-mark='hit'][aria-pressed='true'],
+.g-summary-chip[data-mark='hit'][aria-pressed='true'] {
+  background: color-mix(in oklab, var(--positive) 18%, var(--surface));
+  box-shadow: inset 0 0 0 2px var(--positive);
+  color: var(--positive);
+}
+
+.g-tour-mark[data-mark='miss'][aria-pressed='true'],
+.g-summary-chip[data-mark='miss'][aria-pressed='true'] {
+  background: color-mix(in oklab, var(--danger) 14%, var(--surface));
+  box-shadow: inset 0 0 0 2px var(--danger);
+  color: var(--danger);
+}
+
+/* Auto / Loop on = inverted neutral (a state, not a call to action). */
+.g-tour-ctl[aria-pressed='true'] {
+  background: var(--text-1);
+  color: var(--on-ink);
+}
+
+.g-tour-ctl:disabled,
+.g-summary-chip:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.g-tour-controls,
+.g-tour-stepper {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.g-tour-controls > .g-tour-ctl {
+  flex: 1;
+  padding: 0 var(--sp-2);
+}
+
+/* Previous step: a 48 px square, so Auto / Loop / Finish keep their words. */
+.g-tour-controls > .g-tour-prev {
+  flex: none;
+  width: 48px;
+  padding: 0;
+}
+
+.g-tour-ctl svg,
+.g-tour-mark svg,
+.g-tour-video svg {
+  flex: none;
+}
+
+.g-tour-stepper > .g-tour-ctl:last-child {
+  margin-left: auto;
+}
+
+.g-tour-seconds {
+  min-width: 96px;
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* ── Summaries (learn/TourSummary.tsx, learn/QuizSummary.tsx) ──────────── */
+
+.g-summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.g-summary p {
+  margin: 0;
+}
+
+.g-summary-title {
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.g-summary-note,
+.g-summary-progress {
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+.g-summary-progress:empty {
+  display: none;
+}
+
+.g-summary-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.g-summary-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: var(--row-h);
+  padding-block: var(--sp-2);
+  border-bottom: 1px solid var(--border);
+}
+
+/* Both are named in full, on two lines when they take them. */
+.g-summary-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+}
+
+.g-summary-answer {
+  flex: 0 1 auto;
+  max-width: 50%;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  overflow-wrap: anywhere;
+  color: var(--text-2);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+}
+
+.g-summary-answer > svg {
+  flex: none;
+}
+
+.g-summary-chips {
+  flex: none;
+  display: flex;
+  gap: var(--sp-1);
+}
+
+.g-summary-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}

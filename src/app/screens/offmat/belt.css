@@ -1,0 +1,110 @@
+/* ─── The belt (SPEC §7 "Off the mat") ──────────────────────────────────────
+   om-belt BEM on the --belt-* tokens. The body carries faint stitching (a
+   repeating gradient), the bar holds four stripes, the tip closes the belt.
+   A stripe's tape (::after) unrolls with a transform transition — only when
+   its state changes, and the duration token is 0 under reduced motion. */
+
+.om-belt {
+  display: flex;
+  height: 52px;
+  border-radius: var(--r-xs);
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px var(--belt-edge);
+}
+
+.om-belt--compact {
+  height: 22px;
+  border-radius: 4px;
+}
+
+.om-belt__body,
+.om-belt__tip {
+  background:
+    repeating-linear-gradient(180deg, transparent 0 5px, var(--belt-stitch) 5px 6px),
+    linear-gradient(180deg, var(--belt-blue) 0%, var(--belt-blue-deep) 100%);
+}
+
+.om-belt__body {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  padding-inline-start: var(--sp-4);
+}
+
+.om-belt__emb {
+  overflow: hidden;
+  color: var(--belt-ink);
+  font-size: var(--fs-caption);
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.om-belt__bar {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 9%;
+  width: min(46%, 220px);
+  padding-inline: 9%;
+  background: var(--belt-bar);
+}
+
+.om-belt--compact .om-belt__bar {
+  width: min(42%, 120px);
+}
+
+.om-belt__tip {
+  flex: none;
+  width: 20px;
+}
+
+.om-belt--compact .om-belt__tip {
+  width: 10px;
+}
+
+.om-tape {
+  position: relative;
+}
+
+/* The slot every stripe draws: dashed while to do, dotted when not planned,
+   hatched when only one circuit is done. */
+.om-tape::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1.5px dashed var(--belt-slot);
+  border-radius: 1px;
+}
+
+.om-tape--part::before {
+  border: 0;
+  background: repeating-linear-gradient(135deg, var(--belt-hatch) 0 3px, transparent 3px 7px);
+}
+
+.om-tape--off::before {
+  border-style: dotted;
+  border-color: var(--belt-slot-off);
+}
+
+/* The tape itself, always present and folded up: a stripe taped while on
+   screen unrolls downwards (a transition, so a stripe already taped when the
+   belt mounts is simply there — and the belt is keyed per week). */
+.om-tape::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 1px;
+  background: var(--belt-tape);
+  box-shadow: 0 0 0 1px var(--belt-tape-edge);
+  transform: scaleY(0);
+  transform-origin: 50% 0;
+  transition: transform var(--dur-slow) var(--ease-decel);
+}
+
+.om-tape--done::after {
+  transform: scaleY(1);
+}

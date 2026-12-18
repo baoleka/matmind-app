@@ -1,0 +1,61 @@
+/*
+ * Self-hosted Inter 4 variable (wght 100–900 + opsz 14–32), latin subset only
+ * (72.9 kB woff2, preloaded in index.html and precached by the service worker —
+ * plan §3.1 "Type", SPEC §1/§8/§11). Imported by main.tsx BEFORE tokens.css so
+ * --font-sans ('Inter Variable', 'Inter Fallback', …) resolves to declared
+ * families.
+ *
+ * Source: node_modules/@fontsource-variable/inter/files/inter-latin-opsz-normal.woff2
+ * copied verbatim to public/fonts/inter-latin-opsz.woff2. The fontsource CSS is
+ * deliberately NOT imported: it would drag every unicode subset (cyrillic,
+ * greek, vietnamese, …) into the PWA precache, which must stay small
+ * (plan §1.6). The unicode-range below is fontsource's own latin block
+ * (@fontsource-variable/inter/opsz.css).
+ *
+ * The opsz axis is applied automatically: `font-optical-sizing` is an element
+ * property (initial value `auto`, restated on body in tokens.css), not an
+ * @font-face descriptor. The italic face is not shipped (nothing in the app
+ * is italic); the browser synthesises it if ever needed.
+ */
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src:
+    url('/fonts/inter-latin-opsz.woff2') format('woff2-variations'),
+    url('/fonts/inter-latin-opsz.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/*
+ * Metrics-matched fallback (Fontaine / Capsize `createFontStack` method) so the
+ * one cold paint on Arial (desktop) or Roboto (Android) occupies the same line
+ * boxes and nearly the same advance widths as Inter: the swap does not reflow.
+ *
+ * Computed from the real font tables (throwaway WOFF2/sfnt reader over
+ * head/hhea/OS/2/hmtx/cmap, 2026-09-15): Inter
+ * latin subset — unitsPerEm 2048, sTypoAscender 1984, sTypoDescender −494,
+ * sTypoLineGap 0 (USE_TYPO_METRICS set; hhea is identical), frequency-weighted
+ * average advance 970.58 (English letter frequencies + 18 % space);
+ * Liberation Sans Regular, metric-compatible with Arial — 904.17.
+ *   size-adjust      = 970.58 / 904.17               = 107.34 %
+ *   ascent-override  = 1984 / (2048 × 1.0734)        =  90.25 %
+ *   descent-override =  494 / (2048 × 1.0734)        =  22.47 %
+ *   line-gap-override = 0
+ * These agree with the published Fontaine/Capsize values for Inter → Arial
+ * (size-adjust 107.12 %, ascent 90.44 %, descent 22.52 %, line-gap 0 %) to
+ * within 0.3 pt. Roboto's average advance is within 0.1 % of Arial's
+ * (Fontaine: Roboto → Arial size-adjust 100.06 %) and the vertical overrides
+ * replace the fallback's own metrics entirely, so one declaration serves both.
+ */
+@font-face {
+  font-family: 'Inter Fallback';
+  src: local('Arial'), local('Roboto');
+  size-adjust: 107.34%;
+  ascent-override: 90.25%;
+  descent-override: 22.47%;
+  line-gap-override: 0%;
+}

@@ -1,0 +1,285 @@
+/* ─── Inbox (screens/inbox; SPEC §7 Inbox) ───────────────────────────────────
+   `ib-*` BEM, design tokens only (tests/f4-design.test.ts). Cards, fields,
+   rows, switches and the dock are the kit's; this sheet lays out the list's
+   rows, a note's text, and an entry of the merge preview: its head, what it
+   says on the card, its details. What an entry does is a word and an icon,
+   never a hue alone, and an entry left out keeps its full contrast. */
+
+/* ── The list ── */
+
+/* Takes the focus when a note comes back: the row it was pressed on is gone. */
+.ib-list:focus {
+  outline: none;
+}
+
+/* A note is known by its first words: two lines of them. */
+.ib-row__text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.ib-ready {
+  display: inline-flex;
+  vertical-align: top;
+  align-items: center;
+  gap: var(--sp-1);
+  margin-left: var(--sp-2);
+  color: var(--positive);
+  font-weight: 600;
+}
+
+.ib-discarded {
+  margin-top: var(--sp-6);
+}
+
+.ib-discarded .ib-quiet {
+  margin-bottom: var(--sp-3);
+}
+
+/* `k-list--virtual` rows carry paint containment, which would clip a focus
+   ring drawn outside them: draw it inside. */
+.ib-list .k-list--virtual :is(.k-row, .k-row__main):focus-visible {
+  outline-offset: -2px;
+}
+
+/* ── A note ── */
+
+.ib-raw {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--text-1);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+}
+
+.ib-summary,
+.ib-quiet {
+  margin: 0;
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  color: var(--text-1);
+}
+
+.ib-quiet {
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+/* The other ways out of a note, under it: side by side while each keeps
+   10rem, else one under the other. */
+.ib-ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin: var(--sp-5) 0;
+}
+
+.ib-ways > .k-btn {
+  flex: 1 1 10rem;
+}
+
+/* What the AI is doing, over its button: no room while there is nothing to say. */
+.ib-structure > .ib-quiet:not(:empty) {
+  margin-bottom: var(--sp-2);
+}
+
+/* ── A position, and what goes into it ── */
+
+.ib-targets {
+  margin-top: var(--sp-5);
+}
+
+.ib-target {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.ib-target__head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.ib-target__body {
+  min-width: 0;
+}
+
+.ib-target__name {
+  margin: 0;
+  color: var(--text-1);
+  font-size: var(--fs-title);
+  line-height: var(--lh-title);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ib-target__new {
+  margin: 0;
+  color: var(--positive);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  font-weight: 600;
+}
+
+/* ── An entry ── */
+
+.ib-entry {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+/* The card spaces its parts with its own gap, not the kit's field margin. */
+.ib-entry .k-field {
+  margin-bottom: 0;
+}
+
+/* A question is the one entry on a tinted ground: the same blue as the kit's
+   question. What stands on it steps up from it (`.k-box`). */
+.ib-entry--ask {
+  --box: color-mix(in oklab, var(--info) 12%, var(--surface));
+}
+
+.ib-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.ib-head__icon {
+  flex: none;
+  color: var(--text-2);
+}
+
+.ib-entry--ask .ib-head__icon {
+  color: var(--info);
+}
+
+.ib-head__title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: var(--text-1);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* Why, right under the head and in line with its words. */
+.ib-why {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin: calc(var(--sp-3) * -1) 0 0 calc(20px + var(--sp-2));
+}
+
+.ib-why > p {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  overflow-wrap: anywhere;
+}
+
+.ib-name {
+  margin: 0;
+  color: var(--text-1);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* Its When and its cue: what Review will ask, and what you will think of. */
+.ib-recall {
+  display: grid;
+  gap: var(--sp-2);
+}
+
+/* ── Its notes ── */
+
+/* Into a card: the end of what it says now, then what is added under it. */
+.ib-diff {
+  overflow: hidden;
+  border-radius: var(--r-sm);
+}
+
+.ib-diff__part {
+  padding: var(--sp-3);
+}
+
+.ib-diff__part--now {
+  --ground: var(--elevated);
+  background: var(--ground);
+}
+
+.ib-diff__part--added {
+  --ground: color-mix(in oklab, var(--positive) 14%, var(--surface));
+  background: var(--ground);
+}
+
+.ib-diff__tag {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  margin: 0 0 var(--sp-2);
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  font-weight: 600;
+}
+
+.ib-diff__part--added > .ib-diff__tag {
+  color: var(--positive);
+}
+
+/* ── Its details ── */
+
+.ib-details {
+  margin-block: calc(var(--sp-2) * -1);
+}
+
+.ib-details .k-disc__body {
+  display: grid;
+  gap: var(--sp-4);
+  padding-top: var(--sp-2);
+}
+
+/* Type and Leads to side by side while each keeps 9.5rem (a rem floor, so a
+   larger text size drops them to one column), never more than two tracks (a
+   third, empty one would sit beside them on a wide card). */
+.ib-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(max(9.5rem, calc((100% - var(--sp-3)) / 2)), 1fr));
+  gap: var(--sp-4) var(--sp-3);
+}
+
+.ib-fields__wide {
+  grid-column: 1 / -1;
+}
+
+.ib-extras {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--sp-4) var(--sp-6);
+}
+
+/* The kit's segments share the width they are given: a rem basis keeps every
+   word on one line, and at a larger text size it pushes Gi only under it. */
+.ib-extras__priority {
+  flex: 1 1 15rem;
+  max-width: 22rem;
+}
+
+.ib-extras__gi {
+  flex: none;
+}

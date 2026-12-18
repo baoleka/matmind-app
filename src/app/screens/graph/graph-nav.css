@@ -1,0 +1,565 @@
+/* ═════════════════════════════════════════════════════════════════════════
+   The map's overlays: the card of what is in hand, the chips, the edge arrows,
+   the mastered rings, the hover card, the lens's legend (SPEC §7; Phase 2 spec
+   §3.1–§3.5, §3.9, §3.10, §3.12). Imported by the components that own these
+   classes (overlays/*.tsx). The map itself and the screen's chrome are in
+   graph.css, the learning surfaces in graph-learn.css, the lists in
+   graph-quicknav.css.
+
+   Motion (rule sheet §5.3): the card rises when it comes (`g-rise`, nothing
+   under reduced motion); the arrows, the back pill, the chips, the legend and
+   the hover card appear and leave INSTANTLY — they change on every pan or
+   selection, and nothing animates on actions repeated dozens of times a
+   session. The mastered ring is motion/react's, none under reduced motion.
+   ═════════════════════════════════════════════════════════════════════════ */
+
+/* What waits for you, in words: the accent says nothing else. */
+.g-due {
+  flex: none;
+  color: var(--accent-text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── The card in hand (overlays/MapDock.tsx) ───────────────────────────── */
+
+.g-dock {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  z-index: 11;
+  max-width: 480px;
+  margin-inline: auto;
+  padding: var(--sp-3) var(--sp-3) var(--sp-3) var(--sp-4);
+  border-radius: 20px;
+  --ground: var(--pop);
+  --raise: var(--pop-raise);
+  background: var(--pop);
+  box-shadow: var(--shadow-float);
+  color: var(--text-1);
+  animation: g-rise var(--dur-fast) var(--ease-out);
+}
+
+@keyframes g-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+/* Beside the panel: at the bottom left of the map. */
+.g-screen--panel .g-dock {
+  left: var(--sp-3);
+  right: auto;
+  bottom: var(--sp-3);
+  width: 380px;
+}
+
+.g-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+
+.g-card__head > .k-btn {
+  flex: none;
+  align-self: center;
+}
+
+.g-card__titles {
+  flex: 1;
+  min-width: 0;
+  padding: var(--sp-1) 0;
+}
+
+.g-card__name {
+  margin: 0;
+  font-size: 1.25rem;
+  line-height: 1.5rem;
+  font-weight: var(--fw-sign);
+  letter-spacing: var(--ls-tight);
+  overflow-wrap: anywhere;
+}
+
+.g-card__arrow {
+  margin: 0 var(--sp-1);
+  vertical-align: -3px;
+  color: var(--text-2);
+}
+
+.g-card__sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--sp-2);
+  margin: 2px 0 0;
+  color: var(--text-2);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+}
+
+.g-card__marks {
+  margin-left: auto;
+}
+
+/* Its 48 px take no more of the card than the name beside it. */
+.g-card__x {
+  flex: none;
+  margin: -6px -6px -12px 0;
+}
+
+/* Under the name and the ×: the marks end where the × does. */
+.g-card__head + .g-card__sub {
+  position: relative;
+  margin-top: 0;
+}
+
+/* Where it leads: one row that runs under the card's edges. */
+.g-card__to {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: var(--sp-2) calc(-1 * var(--sp-3)) 0 calc(-1 * var(--sp-4));
+  padding: 6px var(--sp-3) 6px var(--sp-4);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  white-space: nowrap;
+}
+
+.g-card__to::-webkit-scrollbar {
+  display: none;
+}
+
+.g-card__tolabel {
+  flex: none;
+  margin-right: 2px;
+  color: var(--text-2);
+  font-size: var(--fs-label);
+}
+
+.g-to {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 var(--sp-3) 0 10px;
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--raise);
+  color: var(--text-1);
+  font-family: inherit;
+  font-size: var(--fs-label);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* 46 px of target around the 34 px chip: the row's own padding. */
+.g-to::before {
+  content: '';
+  position: absolute;
+  inset: -6px 0;
+}
+
+/* The line that goes there, in its colour. */
+.g-to__line {
+  flex: none;
+  width: 12px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--tone);
+}
+
+/* A station no card of the Library stands for is dashed on the map too. */
+.g-to[data-implicit] {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+.g-to__count {
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.g-dock .k-acts,
+.g-side .k-acts {
+  margin-top: 10px;
+}
+
+.g-dock > .k-btn {
+  margin-top: var(--sp-3);
+}
+
+/* A focus's settings, in the place of "Leads to". */
+/* Side by side, or each on its row when the words are too large for one. */
+.g-focusbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-top: var(--sp-3);
+}
+
+.g-focusbar .k-seg {
+  flex: 1000 1 7rem;
+  min-width: 0;
+}
+
+.g-focusbar .k-seg__opt {
+  padding-inline: 2px;
+  white-space: nowrap;
+}
+
+.g-focusbar .k-btn {
+  flex: 1 0 auto;
+}
+
+/* ── The same on a desktop, in the side panel (PositionPanel) ──────────── */
+
+.g-side .g-card__name {
+  font-size: 1.625rem;
+  line-height: 1.875rem;
+}
+
+.g-side .g-card__to {
+  flex-wrap: wrap;
+  margin-inline: 0;
+  padding-inline: 0;
+}
+
+.g-side__to,
+.g-side__state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+.g-side__state {
+  flex: none;
+  gap: var(--sp-2);
+  font-size: var(--fs-label);
+}
+
+/* ── The chips under the toolbar (overlays/ChipRow.tsx) ─────────────────
+ * One row that runs under the screen's edges, above the map and below the
+ * band; the gaps between two chips are the map's. */
+
+.g-chips {
+  position: absolute;
+  top: var(--g-top);
+  left: 0;
+  right: 0;
+  z-index: 11;
+  display: flex;
+  gap: var(--sp-2);
+  padding: 0 var(--sp-3) var(--sp-3);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  pointer-events: none;
+}
+
+.g-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.g-screen--panel .g-chips {
+  right: 400px;
+}
+
+.g-chips__set {
+  display: flex;
+  gap: 6px;
+}
+
+.g-chip {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 var(--sp-3) 0 var(--sp-2);
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--pop);
+  box-shadow: var(--shadow-float);
+  color: var(--text-1);
+  font-family: inherit;
+  font-size: var(--fs-label);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+/* 44 px of target around the 36 px chip. */
+.g-chip::before {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+}
+
+.g-chip.is-on {
+  padding: 0 var(--sp-2) 0 var(--sp-3);
+  background: var(--text-1);
+  color: var(--on-ink);
+}
+
+/* ── Mastered bloom (overlays/Blooms.tsx, REQ-bloom-2) ─────────────────────
+ * The ring's radius and opacity are animated in JS; the stroke stays 2
+ * screen px at every zoom. */
+
+.g-bloom {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.g-bloom circle {
+  fill: none;
+  stroke: var(--positive);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+/* ── The edge arrows + back pill (overlays/Wedges.tsx, REQ-wedge-*) ───────
+ * The layer covers the stage (= the flow's screen space) and lets every
+ * pointer through except on the arrows. Positions, --angle and `hidden` are
+ * written per frame by the component; a hidden one must stay hidden, so
+ * `[hidden]` is restated after the display rules. z 10: above the canvas,
+ * under the card, the chips and the HUDs (11, `.g-stage` children like this
+ * layer), the toolbar band (12) and every sheet. */
+
+.g-wedges {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.g-wedge {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 28px;
+  height: 28px;
+  margin: -14px 0 0 -14px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--pop);
+  box-shadow: var(--shadow-float);
+  color: var(--text-1);
+  font-family: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 44 px target around the 28 px chip. */
+.g-wedge::before {
+  content: '';
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+}
+
+/* The pointer: a 10 px triangle on the chip's outer side, aimed by --angle. */
+.g-wedge-tri {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 8px;
+  height: 10px;
+  margin: -5px 0 0 -4px;
+  background: var(--text-2);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+  transform: rotate(var(--angle)) translateX(19px);
+  pointer-events: none;
+}
+
+/* The next step of a rehearsal, and what is due: what needs you now. */
+.g-wedge[data-kind='tour'],
+.g-wedge[data-kind='due'] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.g-wedge[data-kind='tour'] .g-wedge-tri,
+.g-wedge[data-kind='due'] .g-wedge-tri {
+  background: var(--accent);
+}
+
+.g-wedge-count {
+  position: absolute;
+  top: -6px;
+  right: -8px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: var(--r-full);
+  background: var(--pop);
+  box-shadow: var(--shadow-float);
+  color: var(--text-1);
+  font-size: var(--fs-caption);
+  font-weight: 600;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* "Back to focus / step": above what covers the bottom of the map, centred on
+   the free width. */
+.g-back {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--g-free-bottom) + var(--sp-4));
+  transform: translateX(-50%);
+  min-height: var(--touch);
+  padding: 0 var(--sp-4);
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--pop);
+  box-shadow: var(--shadow-float);
+  color: var(--text-1);
+  font-family: inherit;
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.g-screen--panel .g-back {
+  left: calc((100% - 400px) / 2);
+}
+
+.g-wedge[hidden],
+.g-back[hidden] {
+  display: none;
+}
+
+/* ── Hover card (overlays/HoverCard.tsx, REQ-hover-1) ──────────────────────
+ * Desktop pointers only, never animated, never in the pointer's way. */
+
+.g-hover {
+  max-width: 260px;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-md);
+  background: var(--pop);
+  box-shadow: var(--shadow-float);
+  color: var(--text-1);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  pointer-events: none;
+}
+
+.g-hover p {
+  margin: 0;
+}
+
+.g-hover-name {
+  font-size: var(--fs-ui);
+  font-weight: 600;
+}
+
+.g-hover-srs {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  margin-top: var(--sp-1);
+  color: var(--text-2);
+}
+
+@media (hover: none) {
+  .g-hover {
+    display: none;
+  }
+}
+
+/* ── Mastery lens legend (overlays/LensLegend.tsx, REQ-lens-3) ─────────────
+ * In the row under the toolbar band; its stops are the map's own (tokens.css
+ * `.k-mastery`). On a phone two tidy rows: the four levels, then the two notes. */
+
+.react-flow__panel.g-legend-panel.top.center {
+  top: var(--g-top);
+  margin: 0;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 2 * var(--sp-3));
+  z-index: 11;
+}
+
+.g-screen--panel .react-flow__panel.g-legend-panel.top.center {
+  left: calc((100% - 400px) / 2);
+  max-width: calc(100% - 400px - 2 * var(--sp-3));
+}
+
+.g-legend {
+  display: flex;
+  align-items: center;
+  padding-left: var(--sp-3);
+  border-radius: var(--r-md);
+  --ground: var(--pop);
+  --raise: var(--pop-raise);
+  background: var(--pop);
+  box-shadow: var(--shadow-float);
+}
+
+.g-legend-items {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-3);
+  min-width: 0;
+  padding-block: 10px;
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+.g-legend-swatch,
+.g-legend-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+/* Retrievability floor for a reviewed card (encoding.ts MIN_REVIEWED_ALPHA). */
+.g-legend-rusty {
+  display: inline-flex;
+  opacity: 0.45;
+}
+
+.g-legend-dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--m-due);
+}
+
+/* ── Reduced motion (spec §5.4): no bloom ring under either switch ───────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .g-bloom {
+    display: none;
+  }
+}
+
+:root[data-reduced-motion] .g-bloom {
+  display: none;
+}

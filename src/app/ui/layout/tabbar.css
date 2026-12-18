@@ -1,0 +1,42 @@
+/*
+ * The tab bar during a page crossfade (phase4 spec §4.1 VT-9).
+ *
+ * A view transition paints its snapshots in the top layer, above every live
+ * element. A screen's old snapshot runs under the bottom bar (the content
+ * scrolls beneath it), so without a name of its own the bar vanished under
+ * the outgoing screen for the length of every tab change. Named, the bar is
+ * captured too; its group is lifted above the screens' (a group comes in
+ * old-state paint order, then the ENTERING screens after it, which would
+ * cover the bar again); and these rules hold it still — no group morph, no
+ * old image, the new image live — so the pill's spring stays visible and
+ * the bar is never cross-faded. Nothing here animates, so reduced motion
+ * needs no variant.
+ *
+ * (Here, not in tokens.css: that file has one owner per phase task.)
+ */
+.k-tabbar {
+  view-transition-name: k-tabbar;
+}
+
+::view-transition-group(k-tabbar) {
+  z-index: 1;
+  animation: none;
+}
+
+::view-transition-new(k-tabbar) {
+  animation: none;
+}
+
+::view-transition-old(k-tabbar) {
+  animation: none;
+  opacity: 0;
+}
+
+/* A page swapped behind an open sheet (transitions.ts `navigateUnderSheet`):
+   nothing is captured. A captured picture is painted over the whole page, the
+   top layer included, so the bar would jump in front of the sheet still
+   sliding off it. */
+:root:active-view-transition-type(under-sheet),
+:root:active-view-transition-type(under-sheet) .k-tabbar {
+  view-transition-name: none;
+}

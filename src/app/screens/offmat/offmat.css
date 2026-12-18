@@ -1,0 +1,1896 @@
+/* ─── Off the mat (SPEC §7 "Off the mat") ────────────────────────────────────
+   om-* BEM on the v2 tokens only (the belt lives in belt.css). Headings stay
+   in the heading tier: no display-tier moment on the Week view. Accent: the
+   Week view has no filled button of its own — done is --positive, the club
+   blocks are the belt's black bar, a competition day is inverted ink. */
+
+.om-screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-6);
+  padding-bottom: var(--sp-8);
+}
+
+.om-loading {
+  display: flex;
+  justify-content: center;
+  padding: var(--sp-12) 0;
+}
+
+.om-week {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-6);
+}
+
+.om-eyebrow,
+.om-caption {
+  margin: 0;
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  color: var(--text-3);
+}
+
+.om-eyebrow {
+  font-weight: 600;
+}
+
+/* ─── Week navigation ── */
+
+.om-weeknav {
+  display: grid;
+  grid-template-columns: var(--touch) 1fr var(--touch);
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.om-weeknav__mid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+/* The polite live region: the week's title and dates, announced together. */
+.om-weeknav__label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.om-weeknav__title {
+  margin: 0;
+  font-size: var(--fs-title);
+  line-height: var(--lh-title);
+  font-weight: 600;
+}
+
+.om-weeknav__dates {
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-2);
+}
+
+/* ─── Hero ── */
+
+.om-hero {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.om-hero__title {
+  margin: 0;
+  font-size: var(--fs-heading);
+  line-height: var(--lh-heading);
+  font-weight: 600;
+  letter-spacing: var(--ls-tight);
+}
+
+.om-hero__sub {
+  margin: 0 0 var(--sp-2);
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  color: var(--text-2);
+}
+
+.om-hero__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-4);
+  margin: var(--sp-1) 0 0;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-2);
+}
+
+.om-hero__stats strong {
+  color: var(--text-1);
+  font-weight: 600;
+}
+
+/* ─── Essentials ── */
+
+.om-ess {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.om-ess__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.om-ess__cell {
+  display: grid;
+  min-width: 0;
+}
+
+/* A tile is a button: it goes to the card that ticks it. */
+.om-ess__item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  min-width: 0;
+  min-height: var(--touch);
+  padding: var(--sp-3);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: var(--raise);
+  color: var(--text-1);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.om-ess__item:active {
+  transform: scale(0.98);
+}
+
+.om-ess__cell:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.om-ess__tick {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border: 2px solid var(--border-strong);
+  border-radius: var(--r-full);
+}
+
+.om-ess__item.is-done .om-ess__tick {
+  border-color: var(--positive);
+  background: var(--positive);
+  color: var(--on-positive);
+}
+
+.om-ess__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.om-ess__label {
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  font-weight: 600;
+}
+
+.om-ess__item.is-done .om-ess__label {
+  color: var(--text-2);
+}
+
+.om-ess__value,
+.om-ess__optional {
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  color: var(--text-2);
+}
+
+.om-ess__optional {
+  margin: 0;
+}
+
+/* ─── The 7-day strip ── */
+
+.om-strip-wrap .k-section-label {
+  margin-top: 0;
+}
+
+.om-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--sp-1);
+  margin: 0 0 var(--sp-2);
+  padding: 0;
+  list-style: none;
+}
+
+.om-day {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+  padding: var(--sp-2) 2px var(--sp-3);
+  border: 1px solid transparent;
+  border-radius: var(--r-xs);
+  background: var(--surface);
+}
+
+.om-day.is-today {
+  border-color: var(--text-1);
+  box-shadow: inset 0 0 0 1px var(--text-1);
+}
+
+.om-day__letter {
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  font-weight: 600;
+  color: var(--text-3);
+}
+
+.om-day__num {
+  font-size: var(--fs-title);
+  line-height: var(--lh-title);
+  font-weight: 600;
+}
+
+.om-day__marks {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-height: 20px;
+}
+
+/* A tag shrinks with its day cell rather than spill out of it (360 px wide,
+   or text size L / XL on a phone: review of section 3): the cell is an
+   inline-size container, and the caption size is capped at 28% of it. */
+.om-mark-club,
+.om-mark {
+  padding: 0 3px;
+  border-radius: 3px;
+  font-size: min(var(--fs-caption), 28cqi);
+  line-height: var(--lh-caption);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.om-mark-club {
+  background: var(--om-club-fill);
+  color: var(--belt-tape);
+}
+
+.om-mark {
+  border: 1px solid var(--text-2);
+  color: var(--text-1);
+}
+
+.om-mark--optional {
+  border-style: dashed;
+  color: var(--text-3);
+}
+
+.om-mark--done {
+  border-color: var(--positive);
+  background: var(--positive);
+  color: var(--on-positive);
+}
+
+.om-mark--comp {
+  border-color: var(--text-1);
+  background: var(--text-1);
+  color: var(--bg);
+}
+
+/* ─── Context notes and the lighter-week switch ── */
+
+.om-context {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.om-note p {
+  margin: 0;
+}
+
+.om-note p + p {
+  margin-top: var(--sp-1);
+}
+
+.om-note__head {
+  font-weight: 600;
+}
+
+.om-lighter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin-top: var(--sp-3);
+}
+
+/* One switch, on a card of its own (kit SwitchRow). */
+.om-switch {
+  --row-pad-x: var(--sp-4);
+  padding: 0;
+}
+
+/* ─── Session cards ── */
+
+.om-sessions .k-section-label {
+  margin-top: 0;
+}
+
+.om-sessions__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.om-sess {
+  border-radius: var(--r-md);
+  overflow: hidden;
+}
+
+/* Off this week: no card under it, a dashed line round it. */
+.om-sess.is-off {
+  --box: var(--ground);
+  outline: 1px dashed var(--border-strong);
+  outline-offset: -1px;
+}
+
+.om-sess__head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-3);
+}
+
+/* The session's tab: a piece of the black rank bar; done tapes it. */
+.om-sess__tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding-right: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--om-tab-fill);
+  color: var(--belt-tape);
+  box-shadow: inset 0 0 0 1px var(--belt-edge);
+}
+
+.om-sess__tab::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 5px;
+  bottom: 0;
+  width: 5px;
+  background: var(--belt-tape);
+  transform: scaleY(0);
+  transform-origin: 50% 0;
+  transition: transform var(--dur-slow) var(--ease-decel);
+}
+
+.om-sess.is-done .om-sess__tab::after {
+  transform: scaleY(1);
+}
+
+.om-sess__heading {
+  margin: 0;
+  min-width: 0;
+}
+
+.om-sess__toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+  min-height: var(--touch);
+  padding: var(--sp-1) 0;
+  border: none;
+  background: none;
+  color: var(--text-1);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.om-sess__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.om-sess__title {
+  font-size: var(--fs-title);
+  line-height: var(--lh-title);
+  font-weight: 600;
+}
+
+.om-sess__meta {
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-2);
+}
+
+.om-sess__chev {
+  flex: none;
+  color: var(--text-3);
+  transition: transform var(--dur-base) var(--ease-out);
+}
+
+.om-sess__toggle[aria-expanded='true'] .om-sess__chev {
+  transform: rotate(180deg);
+}
+
+.om-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch);
+  height: var(--touch);
+  cursor: pointer;
+}
+
+/* A tick box as the essentials' ticks: a ring, then a green stop. */
+.om-check__box {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  border: 2px solid var(--text-3);
+  border-radius: var(--r-full);
+  background: transparent;
+  appearance: none;
+  cursor: pointer;
+}
+
+.om-check__box::after {
+  content: '';
+  width: 6px;
+  height: 12px;
+  margin-top: -3px;
+  border: solid var(--on-positive);
+  border-width: 0 3px 3px 0;
+  opacity: 0;
+  transform: rotate(45deg);
+}
+
+.om-check__box:checked {
+  border-color: var(--positive);
+  background: var(--positive);
+}
+
+.om-check__box:checked::after {
+  opacity: 1;
+}
+
+.om-sess__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: 0 var(--sp-4) var(--sp-4);
+}
+
+.om-sess__plan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.om-sess__body[hidden] {
+  display: none;
+}
+
+.om-sess__plan > p,
+.om-sess__body > p,
+.om-steps,
+.om-moves {
+  margin: 0;
+}
+
+.om-sess__intro,
+.om-steps,
+.om-moves {
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+}
+
+.om-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding-inline-start: var(--sp-6);
+}
+
+.om-steps strong,
+.om-place strong {
+  font-weight: 600;
+}
+
+.om-moves {
+  display: grid;
+  grid-template-columns: fit-content(40%) minmax(0, 1fr);
+  gap: var(--sp-2) var(--sp-3);
+  padding: var(--sp-3);
+  border-radius: var(--r-sm);
+  background: var(--elevated);
+}
+
+/* The rows share the list's two columns: every description starts on one line. */
+.om-moves__row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.om-moves dt {
+  font-weight: 600;
+}
+
+.om-moves dd {
+  margin: 0;
+  color: var(--text-2);
+}
+
+.om-place {
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-2);
+}
+
+.om-sess__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+/* ─── The "Why this exercise" sheet ── */
+
+.om-why {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding-bottom: var(--sp-4);
+}
+
+.om-why p {
+  margin: 0;
+}
+
+.om-why__rank {
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-2);
+}
+
+.om-why__goal {
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+}
+
+.om-why__facts {
+  display: grid;
+  gap: var(--sp-3);
+  margin: 0;
+}
+
+.om-why__facts dt {
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.om-why__facts dd {
+  margin: var(--sp-1) 0 0;
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+}
+
+.om-why__facts a {
+  color: var(--text-1);
+}
+
+/* ─── A done session's log ── */
+
+.om-log {
+  --raise: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  padding: var(--sp-3);
+  border-radius: var(--r-sm);
+  background: var(--elevated);
+}
+
+.om-log__title {
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.om-log__title:focus {
+  outline: none;
+}
+
+.om-log__row,
+.om-log__rpe {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.om-fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.om-fieldset legend {
+  margin-bottom: var(--sp-2);
+  padding: 0;
+}
+
+.om-dist {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--sp-2);
+}
+
+/* A distance field keeps its label for assistive tech; the placeholder (#1…) shows. */
+.om-dist .k-field__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.om-pair {
+  display: grid;
+  /* Two abreast while a whole time fits in each ("07:00 AM"), else one under the other. */
+  grid-template-columns: repeat(auto-fit, minmax(min(8.75rem, 100%), 1fr));
+  gap: var(--sp-3);
+  align-items: end;
+}
+
+.om-field {
+  margin-bottom: 0;
+}
+
+.om-derived {
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-2);
+}
+
+/* ─── Inputs ── */
+
+.om-num {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.om-num__input {
+  min-width: 0;
+  text-align: center;
+}
+
+.om-num__input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.om-num__unit {
+  flex: none;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-3);
+}
+
+.om-num-cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.om-num__error {
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  font-weight: 500;
+  color: var(--danger);
+}
+
+.om-rpe {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+/* Two lines of five: each at least a thumb wide down to a 320 px phone. */
+.om-rpe__scale {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+@container (min-width: 520px) {
+  .om-rpe__scale {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+  }
+}
+
+.om-rpe__opt {
+  min-width: 0;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: var(--raise);
+  color: var(--text-1);
+  font: inherit;
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Picked = inverted neutral, like a selected chip — never the accent. */
+.om-rpe__opt.is-on {
+  background: var(--text-1);
+  color: var(--on-ink);
+}
+
+.om-rpe__caps {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  color: var(--text-3);
+}
+
+.om-stepper {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.om-stepper__label {
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.om-stepper__row {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+.om-stepper__value {
+  min-width: 2.5em;
+  font-size: var(--fs-title);
+  line-height: var(--lh-title);
+  font-weight: 600;
+  text-align: center;
+}
+
+/* Not logged yet: the planned value, muted. */
+.om-stepper__value.is-unset {
+  color: var(--text-3);
+}
+
+/* At a bound the button keeps its focus (aria-disabled, not disabled) and
+   recedes like the kit's .k-iconbtn:disabled; it never presses. */
+.om-stepper .k-iconbtn[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.om-stepper .k-iconbtn[aria-disabled='true']:active {
+  transform: none;
+  background: transparent;
+  color: var(--text-2);
+}
+
+@media (hover: hover) {
+  .om-stepper .k-iconbtn[aria-disabled='true']:hover {
+    background: transparent;
+    color: var(--text-2);
+  }
+}
+
+.om-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+.om-table th,
+.om-table td {
+  padding: var(--sp-2) var(--sp-1);
+  border-top: 1px solid var(--border);
+  text-align: start;
+  vertical-align: middle;
+}
+
+.om-table thead th {
+  border-top: 0;
+  font-weight: 600;
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+  color: var(--text-2);
+}
+
+.om-table__name {
+  font-weight: 600;
+}
+
+.om-table__name small {
+  display: block;
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  font-weight: 400;
+  color: var(--text-3);
+}
+
+.om-table td {
+  width: 38%;
+}
+
+.om-notes {
+  min-height: 96px;
+  resize: vertical;
+  line-height: var(--lh-ui);
+}
+
+/* ─── Cards under the sessions ── */
+
+.om-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.om-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+
+.om-card__title {
+  margin: 0;
+  font-size: var(--fs-title);
+  line-height: var(--lh-title);
+  font-weight: 600;
+}
+
+.om-card__hint {
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-2);
+}
+
+.om-club {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Rows that open on their scale, a hairline between them. */
+.om-club__row + .om-club__row {
+  border-top: 1px solid var(--border);
+}
+
+.om-club__row .k-disc__head {
+  padding-block: var(--sp-2);
+}
+
+.om-club__slot {
+  display: block;
+  color: var(--text-2);
+  font-weight: 400;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ─── The view switch and the running timer's mini bar ── */
+
+.om-tabs {
+  position: sticky;
+  top: var(--safe-t);
+  z-index: var(--z-sticky);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: calc(var(--sp-2) * -1) calc(var(--gutter) * -1) 0;
+  padding: var(--sp-2) var(--gutter);
+  background: var(--bg);
+}
+
+.om-mini {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding-inline-start: var(--sp-3);
+  border-inline-start: 4px solid var(--om-seg-color);
+  border-radius: var(--r-sm);
+  background: var(--raise);
+}
+
+.om-mini__open {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--touch);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-1);
+  font: inherit;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+
+.om-mini__text {
+  display: block;
+  padding-block: var(--sp-1);
+}
+
+/* ─── The timer ── */
+
+.om-timer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-6);
+}
+
+[data-seg='rest'],
+[data-seg='trans'] {
+  --om-seg-color: var(--warning);
+}
+
+[data-seg='warm'],
+[data-seg='set'] {
+  --om-seg-color: var(--info);
+}
+
+[data-seg='in'],
+[data-seg='out'],
+[data-seg='done'] {
+  --om-seg-color: var(--positive);
+}
+
+.om-board {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  text-align: center;
+}
+
+/* Alone on the screen it stands in its middle, running or paused: the pause button never moves
+   under the thumb. Paused, the programmes still show their head under it. */
+.k-screen--session .om-board {
+  justify-content: center;
+  min-height: calc(100dvh - var(--bar-h) - 11rem);
+}
+
+.om-board__top {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  width: 100%;
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-2);
+}
+
+.om-board__top strong {
+  font-weight: 600;
+}
+
+/* One second per state change, swept linearly (the Rehearse ring's way). */
+.om-ring .k-ring__arc {
+  transition: stroke-dashoffset var(--dur-tick, 1000ms) linear;
+}
+
+.om-ringlabel {
+  line-height: 1;
+}
+
+/* Capped inside the 280 px ring: "10:00" fits. The last 10 s of an effort
+   turn the digits to the accent text. */
+.k-countdown.om-clock {
+  display: block;
+  font-size: min(var(--fs-countdown), 88px);
+  color: var(--text-1);
+  transition: color var(--dur-base) var(--ease-out);
+}
+
+.k-countdown.om-clock[data-final] {
+  color: var(--accent-text);
+}
+
+.om-board__label {
+  margin: var(--sp-2) 0 0;
+  font-size: var(--fs-heading);
+  line-height: var(--lh-heading);
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+.om-board__cue,
+.om-board__next {
+  margin: 0;
+  min-height: var(--lh-ui);
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  color: var(--text-2);
+}
+
+.om-board__next {
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-3);
+}
+
+.om-board .k-btn--full {
+  margin-top: var(--sp-2);
+}
+
+.om-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  margin-top: var(--sp-2);
+}
+
+/* Play / pause: the view's one filled button, outlined during a set, when
+   "Set done" takes the fill. At the end "Log to my week" stands in its place. */
+.om-play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border: 2px solid var(--text-1);
+  border-radius: var(--r-full);
+  background: var(--text-1);
+  color: var(--on-ink);
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.om-play:active {
+  transform: scale(0.94);
+}
+
+.om-play--outline {
+  background: transparent;
+  color: var(--text-1);
+}
+
+.om-board__end {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  width: 100%;
+  text-align: center;
+}
+
+.om-presets-wrap .k-section-label {
+  margin-top: 0;
+}
+
+.om-presets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-2);
+}
+
+.om-preset {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: var(--sp-3);
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--text-1);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.om-preset.is-on {
+  border-color: var(--text-1);
+  box-shadow: inset 0 0 0 1px var(--text-1);
+}
+
+.om-preset__name {
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  font-weight: 600;
+}
+
+.om-preset__sub {
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  color: var(--text-2);
+}
+
+.om-dose {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-xs);
+  background: var(--elevated);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+.om-dose p {
+  margin: 0;
+}
+
+.om-tweaks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3) var(--sp-6);
+}
+
+/* ─── The settings sheet ── */
+
+.om-settings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-6);
+  padding-bottom: var(--sp-6);
+}
+
+.om-settings__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.om-settings__title {
+  margin: 0;
+  font-size: var(--fs-title);
+  line-height: var(--lh-title);
+  font-weight: 600;
+}
+
+.om-slot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+  margin: 0;
+  padding: var(--sp-3) var(--sp-4) var(--sp-4);
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: var(--surface);
+}
+
+.om-slot__legend {
+  padding: 0 var(--sp-1);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.om-time {
+  width: 100%;
+  min-width: 0;
+}
+
+/* ─── The Progress view ── */
+
+.om-prog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-6);
+}
+
+.om-view-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+/* Stat tiles: proportional figures (a lone number), never the tabular ones. */
+.om-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-2);
+  margin: 0;
+}
+
+.om-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 0;
+  padding: var(--sp-3);
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: var(--surface);
+}
+
+.om-tile dt {
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  color: var(--text-2);
+}
+
+.om-tile dd {
+  margin: 0;
+  font-size: var(--fs-heading);
+  line-height: var(--lh-heading);
+  font-weight: 600;
+}
+
+.om-tile dd small,
+.om-ind__value small {
+  font-size: var(--fs-small);
+  font-weight: 400;
+  color: var(--text-2);
+}
+
+.om-card__aside {
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  color: var(--text-2);
+  text-align: end;
+}
+
+/* The chart: hairline grid, thin bars of one hue, the mean as a 2 px line. */
+.om-chart {
+  margin: 0;
+}
+
+/* The chart's one focus stop takes the global :focus-visible ring. */
+.om-chart__plot {
+  border-radius: var(--r-xs);
+}
+
+.om-chart svg {
+  display: block;
+  overflow: visible;
+}
+
+.om-chart text {
+  font-size: var(--fs-caption);
+  fill: var(--text-3);
+}
+
+.om-chart__grid {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.om-chart__base {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+
+.om-chart__col {
+  fill: var(--om-col);
+}
+
+.om-chart__bar rect {
+  fill: var(--om-bar);
+}
+
+.om-chart__line {
+  stroke: var(--text-2);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.om-chart__dot {
+  fill: var(--text-2);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+.om-chart__flag circle {
+  fill: var(--warning);
+}
+
+.om-chart text.om-chart__flag-text,
+.om-chart__flag text {
+  fill: var(--on-warning);
+  font-weight: 600;
+}
+
+.om-chart text.om-chart__end {
+  fill: var(--text-1);
+  font-weight: 600;
+}
+
+.om-chart text.om-chart__x.is-current {
+  fill: var(--text-1);
+  font-weight: 600;
+}
+
+.om-chart__hit {
+  fill: transparent;
+}
+
+.om-chart__readout {
+  min-height: calc(var(--lh-small) * 2);
+  margin: var(--sp-2) 0 0;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-2);
+}
+
+.om-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  color: var(--text-2);
+}
+
+.om-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.om-legend__bar {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--om-bar);
+}
+
+.om-legend__line {
+  width: 16px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--text-2);
+}
+
+.om-legend__flag {
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--r-full);
+  background: var(--warning);
+  color: var(--on-warning);
+  font-weight: 600;
+}
+
+/* Indicators */
+.om-inds-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.om-inds {
+  display: grid;
+  gap: var(--sp-3);
+}
+
+@media (min-width: 700px) {
+  .om-inds {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+.om-ind {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+  padding: var(--sp-4);
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: var(--surface);
+}
+
+.om-ind__top,
+.om-ind__mid {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+
+.om-ind__top {
+  align-items: flex-start;
+}
+
+.om-ind__mid {
+  align-items: flex-end;
+}
+
+.om-ind__name {
+  margin: 0;
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  font-weight: 600;
+}
+
+.om-ind__how,
+.om-ind__target {
+  margin: 0;
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  color: var(--text-2);
+}
+
+.om-ind__target strong {
+  color: var(--text-1);
+}
+
+.om-ind__value {
+  margin: 0;
+  font-size: var(--fs-heading);
+  line-height: var(--lh-heading);
+  font-weight: 600;
+}
+
+.om-spark {
+  flex: none;
+}
+
+.om-spark__line {
+  fill: none;
+  stroke: var(--om-bar);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.om-spark__dot {
+  fill: var(--om-bar);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+/* Tables of numbers: the figures tabular and right-aligned (the names keep
+   their own spacing: Inter's tabular forms also space the hyphens). */
+.om-table--data td,
+.om-table--data th {
+  white-space: nowrap;
+}
+
+.om-table--data td {
+  font-variant-numeric: tabular-nums;
+}
+
+.om-table--data td {
+  text-align: end;
+}
+
+.om-table--data thead th:not(:first-child) {
+  text-align: end;
+}
+
+.om-table-wrap {
+  overflow-x: auto;
+}
+
+.om-more summary {
+  padding: var(--sp-2) 0;
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  font-weight: 600;
+  color: var(--text-1);
+  cursor: pointer;
+}
+
+.om-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+}
+
+.om-empty__title {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* ─── The Compete view ── */
+
+.om-comp {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+/* What this week is, in the countdown's own card. */
+.om-cd__week {
+  display: grid;
+  gap: var(--sp-1);
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+}
+
+.om-cd__week > p {
+  margin: 0;
+}
+
+.om-cd__weekhead {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+  font-weight: 600;
+}
+
+/* A card, or a card's part, that folds (kit Disclosure). */
+.om-fold {
+  outline-offset: 4px;
+}
+
+.k-card.om-fold,
+.om-ref__list {
+  padding-block: var(--sp-1);
+}
+
+.om-fold .k-disc__head {
+  min-height: 56px;
+  font-size: var(--fs-title);
+  line-height: var(--lh-title);
+}
+
+.om-ref__list .k-disc__head {
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+}
+
+.om-ref__list > .om-fold + .om-fold {
+  border-top: 1px solid var(--border);
+}
+
+.om-fold__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.om-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.om-form__actions,
+.om-cd__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.om-date {
+  width: 100%;
+  min-width: 0;
+}
+
+/* The event: four radio cards (a select would not fit the copy's names). */
+.om-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-2);
+}
+
+.om-choice {
+  min-height: var(--touch);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--text-1);
+  font: inherit;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+
+.om-choice.is-on {
+  border-color: var(--text-1);
+  box-shadow: inset 0 0 0 1px var(--text-1);
+}
+
+/* The countdown: the view's one display moment. */
+.om-cd__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--sp-2) var(--sp-4);
+}
+
+.om-cd__days {
+  margin: 0;
+  font-size: var(--fs-numeral);
+  line-height: var(--lh-numeral);
+  font-weight: 600;
+  letter-spacing: var(--ls-tight);
+}
+
+.om-cd__info {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 0;
+  padding-bottom: var(--sp-1);
+}
+
+.om-track {
+  display: block;
+  overflow: visible;
+}
+
+.om-track__seg {
+  fill: var(--elevated);
+}
+
+.om-track__seg.is-past {
+  fill: var(--border-strong);
+}
+
+.om-track__seg.is-on {
+  fill: var(--om-bar);
+}
+
+.om-track text {
+  font-size: var(--fs-caption);
+  fill: var(--text-3);
+}
+
+.om-track__now line {
+  stroke: var(--text-1);
+  stroke-width: 2;
+}
+
+.om-track .om-track__now text {
+  fill: var(--text-1);
+  font-weight: 600;
+}
+
+.om-phases {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin: 0;
+}
+
+.om-phase {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-xs);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+.om-phase.is-now {
+  background: var(--elevated);
+}
+
+.om-phase dt {
+  font-weight: 600;
+}
+
+.om-phase dd {
+  margin: 0;
+  color: var(--text-2);
+}
+
+.om-acc {
+  border-top: 1px solid var(--border);
+}
+
+.om-acc summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  min-height: var(--touch);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.om-acc__title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.om-acc__count {
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.om-checks,
+.om-others,
+.om-past,
+.om-weights {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.om-check-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--sp-3);
+  padding: var(--sp-2) 0;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+.om-check-item label {
+  padding-top: 2px;
+  cursor: pointer;
+}
+
+.om-others__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-1) 0;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+.om-routine {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: 0;
+  padding-inline-start: 1.3em;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+.om-weights__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-1) var(--sp-3);
+  padding: var(--sp-3) 0;
+  border-top: 1px solid var(--border);
+}
+
+.om-weights__row:first-child {
+  border-top: 0;
+}
+
+.om-weights__name {
+  font-weight: 600;
+}
+
+.om-weights__advice {
+  flex-basis: 100%;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-2);
+}
+
+.om-rule {
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-2);
+}
+
+.om-rule strong {
+  color: var(--text-1);
+}
+
+.om-rule a {
+  color: var(--text-1);
+}
+
+.om-weighin {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.om-weighin dl {
+  display: grid;
+  grid-template-columns: minmax(5.5rem, auto) minmax(0, 1fr);
+  gap: var(--sp-2) var(--sp-3);
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+.om-weighin dl > div {
+  display: contents;
+}
+
+.om-weighin dt {
+  font-weight: 600;
+}
+
+.om-weighin dd {
+  margin: 0;
+}
+
+.om-past li {
+  padding: var(--sp-2) 0;
+  border-top: 1px solid var(--border);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+.om-past li:first-child {
+  border-top: 0;
+}
+
+.om-past__result {
+  display: block;
+  color: var(--text-2);
+}

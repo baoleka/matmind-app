@@ -1,0 +1,1703 @@
+/* ═════════════════════════════════════════════════════════════════════════
+ * Graph screen (SPEC §7) — the map: stations, the stops of an open one, and
+ * the lines between them; then the screen's chrome. Rules are token-only
+ * (tokens.css, no raw colours). The runtime channels the graph writes per
+ * frame / per node (--zoom, --alpha, --hue, --ring, --dim, --lv, --g-line,
+ * --g-rim, --dur-chain, --g-fade) are not design tokens, but their defaults sit
+ * in tokens.css under "Graph v2 runtime channels", because f4-design asserts
+ * every custom property a var() under src reads is declared there.
+ *
+ * The overlays style themselves: graph-nav.css, graph-learn.css.
+ *
+ * Root classes on `.react-flow` (GraphCanvas): .is-recall .is-lens
+ * .is-focus-mode .is-tour .is-quiz .is-preview (.is-tour ⇔ a tour runs,
+ * .is-preview ⇔ a path preview is up — together "a route is on screen").
+ * Attributes: data-tier (map / region / detail) and data-far (0–2, how far
+ * out), both the TierController's.
+ *
+ * Channel ownership, so nothing dims twice:
+ *   station: opaque, always — it covers its lines. `--dim` mixes its rim and
+ *            its fill with the map and fades its words;
+ *   stop:    the rim and the ground under it are opaque too; `--alpha`
+ *            (retrievability, the 0.15 dim floor included, capped by `--dim`)
+ *            is the opacity of the INSIDE, `.n-disc`, × the emergence on
+ *            `.n-tech-move` × the tier on `.n-tech-inner`: one owner each;
+ *   line:    `--lv` is how much of its colour it keeps over the map, so its
+ *            opacity is free for coming and going.
+ * ════════════════════════════════════════════════════════════════════════ */
+
+/* ── Stage / root ─────────────────────────────────────────────────────── */
+
+.react-flow {
+  background: var(--map);
+}
+
+/* Reduced-motion camera: a cut plus one short crossfade (plan §4.7), and the
+   same for a mode change on a map too full for per-node fades (motion/fade.ts).
+   --g-fade, never --dur-fast: reduced motion collapses --dur-fast to 0ms, and
+   the fade would be dead exactly when it is used. */
+.g-crossfade .react-flow__nodes,
+.g-crossfade .g-lines,
+.react-flow[data-fade='group'] .react-flow__nodes,
+.react-flow[data-fade='group'] .g-lines {
+  animation: g-crossfade var(--g-fade) var(--ease-out);
+}
+
+@keyframes g-crossfade {
+  from {
+    opacity: 0.6;
+  }
+}
+
+/* Shared <defs> carrier: it must be in the DOM but occupy nothing. */
+.g-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* Pressing the map turns the pane's cursor from an open hand to a closed one,
+   and `cursor` is inherited: with one of its own here, what stands on the map
+   is not restyled at each press and each release. It is never seen: the
+   viewport takes no pointer, and whatever does in it has its own. */
+.react-flow__viewport {
+  cursor: default;
+}
+
+/* OverlayLayer's screen-fixed `hud` Panel. Scoped to the Panel itself: the
+   Phase 2 learning HUD row (graph-learn.css) is also a `.g-hud`, and an
+   unscoped column rule stacked its buttons (P2-T7). */
+.react-flow__panel.g-hud {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+/* ── Lines (lines/LinesLayer.tsx) ─────────────────────────────────────────
+ * Between the canvas and the stations. A line is its category's colour, with
+ * a rim of map colour under it: where two cross, the upper one is a bridge.
+ * Close up it is drawn at one width of the map; on the overview it is
+ * thickened in three steps (`data-far`), so it keeps about one width on
+ * screen and nothing is drawn again while the fingers pinch. */
+
+.g-lines {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.g-lines-svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  fill: none;
+  stroke-linejoin: round;
+}
+
+.react-flow[data-tier='map'] {
+  --g-line: 8px;
+  --g-rim: 13px;
+}
+
+.react-flow[data-tier='map'][data-far='1'] {
+  --g-line: 11px;
+  --g-rim: 17px;
+}
+
+.react-flow[data-tier='map'][data-far='2'] {
+  --g-line: 14px;
+  --g-rim: 21px;
+}
+
+.g-rim {
+  stroke: var(--map);
+  stroke-width: var(--g-rim);
+}
+
+.g-line {
+  stroke: color-mix(in oklab, var(--tone) calc(var(--lv) * 100%), var(--map));
+  stroke-width: var(--g-line);
+}
+
+/* A line comes in by fading; one that leaves an open strip runs out of it. */
+.g-rim,
+.g-line {
+  transition:
+    opacity var(--g-fade) var(--ease-out),
+    stroke var(--dur-fast) var(--ease-out);
+  animation: g-line-in 200ms var(--ease-out) 80ms backwards;
+}
+
+@keyframes g-line-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.g-line--open {
+  animation: g-line-out 260ms var(--ease-out) 120ms backwards;
+}
+
+/* The dash is the animation's alone: at rest the line is one whole stroke. */
+@keyframes g-line-out {
+  from {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+
+  to {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+  }
+}
+
+.g-rim.is-away,
+.g-line.is-away {
+  opacity: 0;
+}
+
+/* ── An open strip's ground and tracks ─────────────────────────────────── */
+
+.g-strip-at {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+/* The map's own colour, with soft edges: what runs under an open station goes
+   out of sight under its names. */
+.g-plate {
+  position: absolute;
+  top: 46px;
+  left: 0;
+  translate: -50% 0;
+  border-radius: 20px;
+  background: var(--map);
+  box-shadow: 0 0 14px 14px var(--map);
+}
+
+/* On the overview the names are away: the plate is the tracks' width. */
+.react-flow[data-tier='map'] .g-plate {
+  scale: 0.36 1;
+}
+
+.g-strip .g-rim,
+.g-strip .g-line,
+.g-route .g-rim,
+.g-route .g-line {
+  animation: none;
+}
+
+.g-end {
+  fill: color-mix(in oklab, var(--tone) calc(var(--lv) * 100%), var(--map));
+}
+
+/* The stops themselves are nodes; on the overview, where those are away, a
+   strip keeps its beads. */
+.g-stops {
+  display: none;
+  fill: var(--station);
+  stroke-width: 5;
+}
+
+.g-stops > circle {
+  stroke: color-mix(in oklab, var(--tone) calc(var(--lv) * 100%), var(--map));
+}
+
+/* The technique in hand, as an open station is: all ink. */
+.g-stops > .is-mark {
+  fill: var(--text-1);
+  stroke: var(--map);
+}
+
+.react-flow[data-tier='map'] :is(.g-stops, .g-route-stop) {
+  display: inline;
+}
+
+/* ── The route of a rehearsal (owner decision O5) ─────────────────────────
+ * The route alone wears the accent: your next step. It is drawn step by step
+ * (motion/pathDraw.ts), then light runs along it. A quiz's answer is the
+ * line itself, coming into sight. */
+
+.g-route .g-line {
+  stroke: var(--accent);
+  stroke-width: calc(var(--g-line) + 1px);
+}
+
+.g-route--answer .g-line {
+  stroke: var(--tone);
+  stroke-width: var(--g-line);
+}
+
+.g-route-stop {
+  display: none;
+  fill: var(--station);
+  stroke: var(--accent);
+  stroke-width: 6;
+}
+
+.g-route--answer .g-route-stop {
+  stroke: var(--tone);
+  stroke-width: 5;
+}
+
+.g-route-flow {
+  stroke: var(--on-accent);
+  stroke-width: calc(var(--g-line) * 0.36);
+  stroke-dasharray: 2 18;
+  stroke-linecap: round;
+  animation: g-particles var(--dur-chain) linear infinite;
+}
+
+/* One dash period (2 + 18), so the loop is seamless. */
+@keyframes g-particles {
+  from {
+    stroke-dashoffset: 20;
+  }
+}
+
+/* ── Fill = how well it is known (SPEC §8) ────────────────────────────────
+ * The level reads from the fill HEIGHT alone (--level-0…3, the same code as
+ * every stop of the app). A technique fills with its own line's colour, at
+ * 45 % over the map until it is mastered, so its glyph and the next line stay
+ * legible; mastered is the solid stop. A station fills with ink at 22 %,
+ * because its name is written on it (≥ 4.5:1 in both themes); an open or a
+ * selected one is all ink.
+ *
+ * Fill MORPH (plan §4.7 "Mastery fill change | fill morph | 300ms", §4.6 "the
+ * graded node's fill morphs immediately"): a gradient is a background-IMAGE,
+ * which browsers swap discretely, so the levels differ ONLY in interpolable
+ * values. The fill colour is the layer's `background-color`; the part above
+ * the fill is one gradient of `--fill-base` whose stop is the registered
+ * `--fill-h` (pulled 2 % past the top, or a full one keeps a hairline of it
+ * there). The fill layers (`.n-disc`, `.n-station-shape`) transition both
+ * over a literal 300 ms — a colour / height change kept under reduced motion,
+ * like the rest of the rule sheet's colour rows.
+ * Where @property is unsupported the stop simply jumps (the pre-morph look).
+ */
+@property --fill-h {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+
+.n-station.m-1 .n-station-shape,
+.n-stop.m-1 .n-disc {
+  --fill-h: var(--level-1);
+}
+
+.n-station.m-2 .n-station-shape,
+.n-stop.m-2 .n-disc {
+  --fill-h: var(--level-2);
+}
+
+.n-station.m-3 .n-station-shape,
+.n-stop.m-3 .n-disc {
+  --fill-h: var(--level-3);
+}
+
+.n-stop.m-3 .n-disc {
+  background-color: var(--hue);
+  color: var(--on-cat);
+}
+
+/* ── Station (nodes/PositionNode.tsx) ─────────────────────────────────────
+ * A 120×56 pill with its name in it; on the overview a 92×56 capsule with the
+ * name beside it. Everything is in the one button, so every part of it is the
+ * same target. */
+
+.n-pos-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+/* A move stacks its own paint: the rings go behind the pill, inside this. */
+.n-pos-move {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+}
+
+.n-station {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-1);
+  font-family: inherit;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* The target's pad (≥ 44 px from zoom 0.61 up; below, a tap beside a station
+   is a tap on it — GraphCanvas `onPaneClick`), and the ring of a mode. */
+.n-station::before {
+  content: '';
+  position: absolute;
+  inset: -8px;
+  z-index: -1;
+  border: 3px solid transparent;
+  border-radius: 36px;
+}
+
+.n-station-shape {
+  position: absolute;
+  inset: 0;
+  border: 3.5px solid color-mix(in oklab, var(--text-1) calc(var(--dim) * 100%), var(--map));
+  border-radius: 28px;
+  /* The fill layer (above): m-0 = no fill. */
+  --fill-h: 0%;
+  --fill-base: var(--station);
+  background-color: color-mix(in oklab, var(--text-1) calc(var(--dim) * 22%), var(--station));
+  background-image: linear-gradient(
+    to bottom,
+    var(--fill-base) 0 calc((100% - var(--fill-h)) * 1.02 - 2%),
+    transparent 0
+  );
+  /* Literal 300 ms, not --dur-slow: the rule sheet keeps colour changes under
+     reduced motion. */
+  transition:
+    background-color 300ms var(--ease-out),
+    --fill-h 300ms var(--ease-out);
+}
+
+/* Open or selected: ink, rising as the fill does. */
+.n-pos-inner.is-expanded .n-station-shape,
+.n-pos-inner.is-selected .n-station-shape {
+  --fill-h: 100%;
+  background-color: color-mix(in oklab, var(--text-1) calc(var(--dim) * 100%), var(--map));
+}
+
+/* A position named by a technique, with no page yet. */
+.n-pos-inner.is-implicit .n-station-shape {
+  border-style: dashed;
+  border-color: color-mix(in oklab, var(--text-3) calc(var(--dim) * 100%), var(--map));
+}
+
+.n-station-label {
+  position: relative;
+  max-width: 102px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  line-height: 1.15;
+  text-align: center;
+  text-wrap: balance;
+  transition: color var(--dur-fast) var(--ease-out);
+}
+
+.n-pos-inner.is-long .n-station-label {
+  font-size: 12px;
+  line-height: 1.12;
+}
+
+.n-pos-inner.is-expanded .n-station-label,
+.n-pos-inner.is-selected .n-station-label {
+  color: var(--on-ink);
+}
+
+/* The overview's name: one size on screen whatever the zoom, on the side the
+   plan of the map found free (lines/names.ts `NAME`, `nameBox`). */
+.n-name {
+  position: absolute;
+  top: calc(100% + 4px / var(--zoom));
+  left: 50%;
+  display: none;
+  width: max-content;
+  max-width: calc(97px / var(--zoom));
+  translate: -50% 0;
+  font-size: calc(12px / var(--zoom));
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  text-wrap: balance;
+  text-shadow:
+    0 0 calc(3px / var(--zoom)) var(--map),
+    0 0 calc(3px / var(--zoom)) var(--map),
+    0 0 calc(3px / var(--zoom)) var(--map),
+    0 0 calc(5px / var(--zoom)) var(--map);
+}
+
+.g-screen--panel .n-name {
+  font-size: calc(13px / var(--zoom));
+}
+
+.n-pos-inner[data-side='t'] .n-name {
+  top: auto;
+  bottom: calc(100% + 4px / var(--zoom));
+}
+
+.n-pos-inner[data-side='r'] .n-name {
+  top: 50%;
+  left: calc(100% - 14px + 4px / var(--zoom));
+  translate: 0 -50%;
+  text-align: left;
+}
+
+.n-pos-inner[data-side='l'] .n-name {
+  top: 50%;
+  right: calc(100% - 14px + 4px / var(--zoom));
+  left: auto;
+  translate: 0 -50%;
+  text-align: right;
+}
+
+/* A ring takes 4 px more round its station: the name stands off it. */
+.n-pos-inner:is(.is-hint, .is-focus, .is-here, .is-answer, [data-pick]) .n-name {
+  margin-block: calc(4px / var(--zoom));
+}
+
+.n-pos-inner:is(.is-hint, .is-focus, .is-here, .is-answer, [data-pick]):is(
+    [data-side='r'],
+    [data-side='l']
+  )
+  .n-name {
+  margin: 0 calc(4px / var(--zoom));
+}
+
+/* How many wait there. On the overview it keeps its size on screen, on the
+   corner away from the name. */
+.n-due {
+  position: absolute;
+  right: -5px;
+  bottom: calc(100% - 13px);
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: var(--r-full);
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--map);
+  color: var(--on-accent);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 22px;
+  text-align: center;
+}
+
+/* ── Stop (nodes/TechniqueNode.tsx) ───────────────────────────────────────
+ * The row of an open strip: a 28 px disc on its line, the whole name on the
+ * outer side and where it leads under it (layout/strip.ts has the same
+ * numbers). */
+
+.n-tech-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transition:
+    opacity var(--g-fade) var(--ease-out),
+    visibility 0s linear 0s;
+}
+
+/* It grows out of its place on the line. */
+.n-tech-move {
+  position: absolute;
+  inset: 0;
+  transform-origin: 18px 50%;
+}
+
+.n-tech-inner[data-side='l'] .n-tech-move {
+  transform-origin: calc(100% - 18px) 50%;
+}
+
+.n-stop {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: var(--text-1);
+  font-family: inherit;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.n-stop:focus-visible,
+.n-station:focus-visible {
+  outline: 2px solid var(--outline);
+  outline-offset: 2px;
+}
+
+.n-station:focus-visible {
+  border-radius: 28px;
+}
+
+/* The rim, and the ground that keeps the line from showing through: both at
+   full strength, whatever the inside says. */
+.n-mark {
+  position: absolute;
+  top: 50%;
+  left: 4px;
+  width: 28px;
+  height: 28px;
+  margin-top: -14px;
+  border: 3px solid color-mix(in oklab, var(--hue) calc(var(--dim) * 100%), var(--map));
+  border-radius: 50%;
+  background: var(--station);
+}
+
+.n-tech-inner[data-side='l'] .n-mark {
+  right: 4px;
+  left: auto;
+}
+
+/* The inside: how well it is known, and how fresh that still is. */
+.n-disc {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  --fill-h: 0%;
+  --fill-base: var(--station);
+  background-color: color-mix(in oklab, var(--hue) 45%, var(--station));
+  background-image: linear-gradient(
+    to bottom,
+    var(--fill-base) 0 calc((100% - var(--fill-h)) * 1.02 - 2%),
+    transparent 0
+  );
+  color: var(--text-1);
+  opacity: var(--alpha);
+  /* Fill morph: literal 300 ms so it survives reduced motion (colour and
+     fill height only — the disc itself never moves). */
+  transition:
+    background-color 300ms var(--ease-out),
+    --fill-h 300ms var(--ease-out);
+}
+
+.n-disc > svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.2;
+}
+
+.n-tech-inner.is-selected .n-mark {
+  box-shadow:
+    0 0 0 2px var(--map),
+    0 0 0 4.5px var(--text-1);
+}
+
+/* Ring = ease factor, Detail tier only; a selection's ink goes outside it. */
+.react-flow[data-tier='detail'] .n-mark {
+  box-shadow: 0 0 0 calc(var(--ring) * 1px) color-mix(in oklab, var(--hue) 45%, var(--map));
+}
+
+.react-flow[data-tier='detail'] .n-tech-inner.is-selected .n-mark {
+  box-shadow:
+    0 0 0 calc(var(--ring) * 1px) color-mix(in oklab, var(--hue) 45%, var(--map)),
+    0 0 0 calc(var(--ring) * 1px + 2px) var(--map),
+    0 0 0 calc(var(--ring) * 1px + 4px) var(--text-1);
+}
+
+.n-badges {
+  position: absolute;
+  right: -8px;
+  bottom: -7px;
+  display: none;
+  align-items: center;
+  gap: 1px;
+  height: 11px;
+  padding: 0 2px;
+  border-radius: var(--r-full);
+  background: var(--map);
+  color: var(--text-2);
+}
+
+.react-flow[data-tier='detail'] .n-badges {
+  display: flex;
+}
+
+.n-badges > svg {
+  width: 9px;
+  height: 9px;
+}
+
+.n-badge-gi {
+  font-size: 8px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+/* Due: the only idle motion on the map. */
+.n-due-dot {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--map);
+}
+
+.n-due-pulse {
+  animation: g-due-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes g-due-pulse {
+  0%,
+  100% {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+.n-label {
+  position: absolute;
+  top: 50%;
+  left: 38px;
+  display: flex;
+  flex-direction: column;
+  width: 132px;
+  translate: 0 -50%;
+  text-align: left;
+  pointer-events: none;
+}
+
+.n-tech-inner[data-side='l'] .n-label {
+  right: 38px;
+  left: auto;
+  align-items: flex-end;
+  text-align: right;
+}
+
+.n-label-text {
+  display: inline-block;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.16;
+  text-wrap: balance;
+}
+
+/* The last word holds on to its star. */
+.n-label-end {
+  white-space: nowrap;
+}
+
+.n-star {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-left: 4px;
+  vertical-align: 0;
+  fill: currentColor;
+}
+
+.n-to {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 1px;
+  font-size: 12px;
+  line-height: 1.2;
+  color: var(--text-2);
+}
+
+.n-to > svg {
+  flex: none;
+  width: 11px;
+  height: 11px;
+}
+
+/* The selected one's trigger (Detail tier), at caption size on screen. */
+.n-when {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: calc(2px / var(--zoom));
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: calc(12px / var(--zoom));
+  line-height: 1.25;
+  color: var(--warning);
+}
+
+/* ── Pointer and press ─────────────────────────────────────────────────── */
+
+.n-station:active .n-station-shape {
+  scale: 0.97;
+}
+
+.n-stop:active .n-mark {
+  scale: 0.92;
+}
+
+@media (hover: hover) {
+  .n-station:hover .n-station-shape {
+    --fill-base: color-mix(in oklab, var(--text-1) 8%, var(--station));
+  }
+
+  /* Its name, as a link: a block behind the row would lie on the lines. */
+  .n-stop:hover .n-label-text {
+    text-decoration: underline 1px;
+    text-underline-offset: 3px;
+  }
+}
+
+/* ── Tiers (150ms crossfade, keyed on the TierController's data-tier) ─── */
+
+/* Map: the pill is a capsule, its words are beside it, at one size on screen. */
+.react-flow[data-tier='map'] .n-station-shape {
+  inset: 0 14px;
+  border-width: calc(2.6px / var(--zoom));
+}
+
+.react-flow[data-tier='map'] .n-station::before {
+  inset: calc(-4px / var(--zoom)) calc(14px - 4px / var(--zoom));
+  border-width: calc(2.5px / var(--zoom));
+  border-radius: calc(28px + 4px / var(--zoom));
+}
+
+.react-flow[data-tier='map'] .n-station-label {
+  visibility: hidden;
+}
+
+.react-flow[data-tier='map'] .n-name {
+  display: block;
+}
+
+/* From its corner of the capsule, up and away (lines/names.ts `badgeBox`). */
+.react-flow[data-tier='map'] .n-due {
+  right: auto;
+  bottom: 100%;
+  left: calc(100% - 14px);
+  translate: calc(-8px / var(--zoom)) calc(8px / var(--zoom));
+  scale: calc(1 / var(--zoom));
+  transform-origin: 0 100%;
+}
+
+.react-flow[data-tier='map'] .n-pos-inner[data-side='r'] .n-due {
+  right: calc(100% - 14px);
+  left: auto;
+  translate: calc(8px / var(--zoom)) calc(8px / var(--zoom));
+  transform-origin: 100% 100%;
+}
+
+.react-flow[data-tier='map'] .n-pos-inner[data-side='t'] .n-due {
+  top: 100%;
+  bottom: auto;
+  translate: calc(-8px / var(--zoom)) calc(-8px / var(--zoom));
+  transform-origin: 0 0;
+}
+
+/* Techniques stay MOUNTED at Map but invisible and inert (C8): mounting them
+   on the way in would cost the frames the camera needs. `visibility` also
+   takes their buttons out of the Tab order (plan §4.5 "below Map tier
+   techniques are not tappable"); it flips only AFTER the 150 ms fade on the
+   way out (and at once on the way back), so the crossfade survives. Up to
+   MAP_MOUNT_MAX (80) mounted techniques; past it the model emits none at
+   Map at all (useGraphModel, plan §5.3). */
+.react-flow[data-tier='map'] .n-tech-inner {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--g-fade) var(--ease-out),
+    visibility 0s linear var(--g-fade);
+}
+
+/* …and "inert" has to be said on React Flow's own node WRAPPER, not on our
+   inner div. NodeWrapper writes `pointer-events: all` as an INLINE style
+   whenever any of isSelectable / isDraggable / onClick / onMouseEnter /
+   onMouseMove / onMouseLeave is set, and spec §5.1 puts `onNodeClick` on
+   <ReactFlow>, so `onClick` is always truthy and every technique wrapper is
+   hit-testable. With pointer-events:none on the child only, the hit test
+   skips the child and lands on the wrapper that carries RF's click handler:
+   tapping an invisible row of a mounted strip would select a technique, open
+   its sheet and force the camera up to REGION_ENTRY_ZOOM (G10), and it would
+   swallow the tap meant for the station under it. `!important` is the fix —
+   an author !important declaration is the only thing that outranks an inline
+   one (a per-node `style` would also work, since NodeWrapper spreads
+   `...node.style` after pointerEvents, but the tier is a DOM attribute and
+   must not force a model recompute). */
+.react-flow[data-tier='map'] .react-flow__node-technique {
+  pointer-events: none !important;
+}
+
+/* ── Dim channel (filters / search, and every mode) ───────────────────────
+ * ONE level per node and line (learn/dim.ts): nodes 0.15, lines 0.10, a tour
+ * branch choice 0.5, written inline as `--dim` / `--lv`. A station and a
+ * stop's rim mix with the map at it (above); the rest is here. A disc CAPS its
+ * retrievability with it — min(), never a product: a filtered disc's --alpha
+ * already carries the 0.15 floor, and a product would square it.
+ *
+ * A filter animates nothing (plan §4.7): a mode change fades through
+ * `data-fade`, below. */
+
+.n-pos-inner.is-dim .n-station-label,
+.n-pos-inner.is-dim .n-name,
+.n-pos-inner.is-dim .n-due,
+.n-tech-inner.is-dim .n-label,
+.n-tech-inner.is-dim .n-badges,
+.n-tech-inner.is-dim .n-due-dot {
+  opacity: var(--dim);
+  animation: none;
+}
+
+.n-tech-inner.is-dim .n-disc {
+  opacity: min(var(--alpha), var(--dim));
+}
+
+/* A tour branch choice is dimmed to 0.5 but stays readable: it is a choice. */
+.n-tech-inner.is-dim.is-alt .n-label {
+  opacity: 1;
+}
+
+.is-dim,
+.is-dim .n-label,
+.is-dim .n-station-shape {
+  transition: none;
+}
+
+/* ── Fade (motion/fade.ts) ───────────────────────────────────────────────
+ * A mode change (focus, preview, tour, quiz, lens, recall off) puts
+ * data-fade on the root for one transition. ≤ 40 rendered nodes: every
+ * painted part glides to its new level in 200 ms, and the mastery lens's own
+ * channels (REQ-lens-5: the hue, the glyph, the badges) over --dur-fast,
+ * which collapses to 0 under both reduced-motion switches. Beyond the cap,
+ * and under reduced motion, the two layers crossfade once (top of the file). */
+
+.react-flow[data-fade='nodes'] .n-station-shape {
+  transition:
+    border-color 200ms var(--ease-out),
+    background-color 300ms var(--ease-out),
+    --fill-h 300ms var(--ease-out);
+}
+
+.react-flow[data-fade='nodes'] .n-station-label,
+.react-flow[data-fade='nodes'] .n-name,
+.react-flow[data-fade='nodes'] .n-due,
+.react-flow[data-fade='nodes'] .n-label,
+.react-flow[data-fade='nodes'] .n-due-dot {
+  transition: opacity 200ms var(--ease-out);
+}
+
+.react-flow[data-fade='nodes'] .g-line {
+  transition:
+    opacity 200ms var(--ease-out),
+    stroke 200ms var(--ease-out);
+}
+
+.react-flow[data-fade='nodes'] .n-mark {
+  transition: border-color 200ms var(--ease-out);
+}
+
+.react-flow[data-fade='nodes'] .n-disc {
+  transition:
+    opacity 200ms var(--ease-out),
+    background-color 300ms var(--ease-out),
+    --fill-h 300ms var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.react-flow[data-fade='nodes'] .n-disc > svg,
+.react-flow[data-fade='nodes'] .n-badges {
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+
+/* ── Recall mask + the tour's ask step (spec §3.6 / §3.8) ────────────────
+ * The kit's mask recipe (tokens.css `.k-reveal`: 14 px blur + contrast
+ * crush) on the label TEXT, so the label's own opacity channel stays
+ * untouched. --reveal-blur is declared on `.k-reveal`, not on :root, so
+ * outside a Reveal the fallback carries the same 14 px (pinned equal by
+ * tests/graph-nodes.test.tsx). Unmasking transitions only while recall or a
+ * tour is on (the destination rule); re-masking, and recall off (one group
+ * fade), are instant. */
+
+.react-flow.is-recall .n-tech-inner:not(.is-masked) .n-label-text,
+.react-flow.is-tour .n-tech-inner:not(.is-masked) .n-label-text {
+  transition:
+    filter var(--dur-base) var(--ease-decel),
+    opacity var(--dur-base) var(--ease-decel);
+}
+
+.n-tech-inner.is-masked .n-label-text {
+  filter: blur(var(--reveal-blur, 14px)) contrast(0.6);
+  opacity: 0.6;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* The tour's step technique is a ghost until revealed — on its PAINTED parts
+   only: the disc caps its own channel at 0.6 (min(), as the dim channel does),
+   its rim mixes to the same, and the masked name drops to the mask's 0.6 ×
+   0.6. The selection and focus rings stay opaque (WCAG 1.4.11 / 2.4.7). While
+   a tour runs the disc's opacity glides over --g-fade, so the reveal fades in
+   (0.6 → its level; --g-fade survives reduced motion). */
+.n-tech-inner.is-ghost .n-mark {
+  border-color: color-mix(in oklab, var(--hue) 60%, var(--map));
+}
+
+.n-tech-inner.is-ghost .n-disc {
+  opacity: min(var(--alpha), 0.6);
+}
+
+.n-tech-inner.is-ghost.is-dim .n-disc {
+  opacity: min(var(--alpha), var(--dim), 0.6);
+}
+
+.n-tech-inner.is-ghost .n-label-text {
+  opacity: 0.36;
+}
+
+.react-flow.is-tour .n-disc {
+  transition:
+    opacity var(--g-fade) var(--ease-out),
+    background-color 300ms var(--ease-out),
+    --fill-h 300ms var(--ease-out);
+}
+
+/* ── Rings (where the selected technique or the "Leads to" chip under the
+ * mouse goes, focus, tour you-are-here, quiz question / answer / pick) —
+ * around the station, around the disc. Nothing animates but the pick, which
+ * fades in. */
+
+.n-pos-inner.is-hint .n-station::before {
+  border-color: color-mix(in oklab, var(--text-1) 45%, transparent);
+}
+
+.n-pos-inner.is-focus .n-station::before {
+  border-color: var(--text-1);
+}
+
+/* You are here. */
+.n-pos-inner.is-here .n-station::before {
+  border-color: var(--accent);
+}
+
+.n-pos-inner.is-answer .n-station::before,
+.n-pos-inner[data-pick='ok'] .n-station::before {
+  border-color: var(--positive);
+}
+
+.n-pos-inner[data-pick='bad'] .n-station::before {
+  border-color: var(--danger);
+}
+
+/* The quiz pick: the ring fades in over 300 ms — no shake, and it keeps its
+   (opacity-only) fade under reduced motion. */
+.n-pos-inner[data-pick] .n-station::before {
+  animation: g-ring-in 300ms var(--ease-out);
+}
+
+@keyframes g-ring-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* A technique tagged with a selected concept wears a DASHED ring (plan §4.6,
+   REQ-concept-2): the dash, not the hue, tells it from the solid ones, so it
+   reads without colour vision. A mode's dim fades it with the disc. */
+.n-tech-inner.is-focus .n-mark::after,
+.n-tech-inner.is-question .n-mark::after,
+.n-tech-inner.is-concept .n-mark::after {
+  content: '';
+  position: absolute;
+  inset: -7px;
+  border: 2px dashed var(--text-1);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.n-tech-inner.is-focus .n-mark::after,
+.n-tech-inner.is-question .n-mark::after {
+  border-style: solid;
+}
+
+.n-tech-inner.is-question .n-mark::after {
+  border-color: var(--accent);
+}
+
+.n-tech-inner.is-concept.is-dim .n-mark::after {
+  opacity: var(--dim);
+}
+
+/* ── Grade ripple (motion/ripple.ts, spec §3.10) ─────────────────────────
+ * A ring behind the station or the disc: transform (scale 1 → 1.45) +
+ * opacity (.5 → 0), 260 ms, delayed 60 ms per hop, then held invisible until
+ * the driver takes the class off. Only a rippling node has the
+ * pseudo-element. */
+
+.n-pos-inner.k-ripple .n-station::after,
+.n-tech-inner.k-ripple .n-mark::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 28px;
+  background: var(--ripple);
+  opacity: 0;
+  pointer-events: none;
+  animation: g-ripple 260ms var(--ease-out) calc(var(--hop) * 60ms) forwards;
+}
+
+.n-tech-inner.k-ripple .n-mark::before {
+  inset: -3px;
+}
+
+/* A hit is green, a miss neutral: failure is never punished (DEC-16). */
+.k-ripple.tone-hit {
+  --ripple: var(--positive);
+}
+
+.k-ripple.tone-miss {
+  --ripple: var(--text-3);
+}
+
+@keyframes g-ripple {
+  from {
+    opacity: 0.5;
+    transform: scale(1);
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(1.45);
+  }
+}
+
+/* A rehearsal and a quiz keep the accent for what they ask (owner decision
+   O5): what is due waits until they are over. */
+.react-flow.is-tour :is(.n-due, .n-due-dot),
+.react-flow.is-quiz :is(.n-due, .n-due-dot) {
+  visibility: hidden;
+}
+
+/* ── Mastery lens (spec §3.9, REQ-lens-2) ────────────────────────────────
+ * The map by mastery alone: every hue goes grey and every line recedes but a
+ * route and a quiz's answer, the glyphs and badges go, while the fill,
+ * retrievability, the ease ring and the due dot stay. Colour and opacity only;
+ * the toggle is one group fade. */
+
+.react-flow.is-lens .n-mark,
+.react-flow.is-lens .n-disc {
+  --hue: var(--text-3);
+}
+
+.react-flow.is-lens .n-disc > svg,
+.react-flow.is-lens .n-badges {
+  opacity: 0;
+}
+
+.react-flow.is-lens .g-line,
+.react-flow.is-lens .g-stops > circle {
+  stroke: color-mix(in oklab, var(--text-3) 25%, var(--map));
+}
+
+.react-flow.is-lens .g-end {
+  fill: color-mix(in oklab, var(--text-3) 25%, var(--map));
+}
+
+.react-flow.is-lens .g-route .g-line {
+  stroke: var(--accent);
+}
+
+.react-flow.is-lens .g-route--answer .g-line {
+  stroke: var(--tone);
+}
+
+/* ── Reduced motion (both switches: the OS media query and the in-app
+ * <html data-reduced-motion> toggle) ──────────────────────────────────────
+ * tokens.css collapses the shared duration tokens; these are the map's own.
+ * Loops stop (the route's light, the due dot), the ripple is off, a line
+ * fades instead of running out of its strip, and an unmask drops its blur at
+ * once and fades. Dim fades, the fill morph and the pick ring keep animating:
+ * they are opacity / colour. --g-fade is the deliberate exception and is NOT
+ * collapsed: the reduced-motion camera has nothing but that fade. */
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-chain: 0s;
+  }
+
+  .n-due-pulse,
+  .g-route-flow,
+  .n-pos-inner.k-ripple .n-station::after,
+  .n-tech-inner.k-ripple .n-mark::before {
+    animation: none;
+  }
+
+  .g-line--open {
+    animation: g-line-in 200ms var(--ease-out) backwards;
+  }
+
+  .g-route-flow {
+    visibility: hidden;
+  }
+
+  .react-flow.is-recall .n-tech-inner:not(.is-masked) .n-label-text,
+  .react-flow.is-tour .n-tech-inner:not(.is-masked) .n-label-text {
+    transition: opacity var(--g-fade) var(--ease-out);
+  }
+}
+
+:root[data-reduced-motion] {
+  --dur-chain: 0s;
+}
+
+:root[data-reduced-motion] .n-due-pulse,
+:root[data-reduced-motion] .g-route-flow,
+:root[data-reduced-motion] .n-pos-inner.k-ripple .n-station::after,
+:root[data-reduced-motion] .n-tech-inner.k-ripple .n-mark::before {
+  animation: none;
+}
+
+:root[data-reduced-motion] .g-line--open {
+  animation: g-line-in 200ms var(--ease-out) backwards;
+}
+
+:root[data-reduced-motion] .g-route-flow {
+  visibility: hidden;
+}
+
+:root[data-reduced-motion] .react-flow.is-recall .n-tech-inner:not(.is-masked) .n-label-text,
+:root[data-reduced-motion] .react-flow.is-tour .n-tech-inner:not(.is-masked) .n-label-text {
+  transition: opacity var(--g-fade) var(--ease-out);
+}
+
+/* ── Screen chrome (SPEC §7) ─────────────────────────────────────────────
+ * What floats over the map floats on --pop with the one shadow (light only):
+ * no borders, no blur, no tint of its own. */
+
+/* `position: fixed` makes this its own stacking context, which the tab bar
+   (fixed, root level) paints over: the non-modal sheet inside therefore
+   stops at the stage's bottom edge (`bottomInset`, measured in GraphShell)
+   instead of sliding under the tab bar (checklist F4). */
+.g-screen {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: var(--bar-h);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+
+/* The keyboard traversal's polite announcement: read, never drawn. */
+.g-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Data gate: spinner / empty state instead of a map. */
+.g-screen--gate {
+  align-items: center;
+  justify-content: center;
+  padding: var(--sp-4);
+}
+
+/* error004: the flow host needs a real size; `min-height: 0` lets the flex
+   child shrink instead of overflowing the screen. */
+.g-stage {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* ── The band: search, filters, tools ─────────────────────────────────── */
+
+/* It floats OVER the map (plan §4.8), so the gaps between its controls must not
+   eat taps — the camera keeps nodes out from under it (`freeRect.topPx`). */
+.g-toolbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: calc(var(--safe-t) + var(--sp-2)) var(--sp-3) var(--sp-2);
+  pointer-events: none;
+}
+
+.g-toolbar > * {
+  pointer-events: auto;
+}
+
+.g-toolbar__find {
+  flex: 1;
+  min-width: 0;
+}
+
+.g-toolbar .k-search__input {
+  border-radius: var(--r-full);
+  background: var(--pop);
+  box-shadow: var(--shadow-float);
+}
+
+.g-toolbar .k-search__input:not(:focus) {
+  border-color: transparent;
+}
+
+/* Off says why, in the field's own hint. */
+.g-toolbar .k-search__input:disabled {
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.g-tool {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--touch);
+  height: var(--touch);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--pop);
+  box-shadow: var(--shadow-float);
+  color: var(--text-1);
+  font-family: inherit;
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    transform var(--dur-fast) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.g-tool--word {
+  width: auto;
+  padding: 0 var(--sp-4);
+}
+
+/* On (filters applied, the tools open) = ink, the kit's selected chip. */
+.g-tool.is-on {
+  background: var(--text-1);
+  color: var(--on-ink);
+}
+
+.g-tool:active {
+  transform: scale(0.96);
+}
+
+/* The filter count: information, not an alarm. It shows only on the ink button,
+   so it is the map's surface ringed in that ink. */
+.g-tool__count {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: var(--r-full);
+  background: var(--pop);
+  box-shadow: 0 0 0 1.5px var(--text-1);
+  color: var(--text-1);
+  font-size: var(--fs-caption);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 20px;
+  text-align: center;
+}
+
+/* ── What the words find (MapSearch.tsx) ──────────────────────────────────
+ * Under the field, over the map, as tall as it needs up to where a phone's
+ * keyboard starts. The rows are the kit's, the lines under a name search.css's. */
+
+.g-find {
+  position: absolute;
+  top: 100%;
+  left: var(--sp-3);
+  right: var(--sp-3);
+  max-height: min(26rem, 46dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--sp-1) var(--sp-4) var(--sp-2);
+  border-radius: var(--r-md);
+  --ground: var(--pop);
+  --raise: var(--pop-raise);
+  background: var(--pop);
+  box-shadow: var(--shadow-float);
+}
+
+.g-find__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  min-height: var(--touch);
+  color: var(--text-2);
+  font-size: var(--fs-label);
+}
+
+.g-find__head p {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.g-find .k-section-label {
+  margin-top: var(--sp-2);
+}
+
+/* ── Tools (MapTools.tsx) ─────────────────────────────────────────────── */
+
+/* A desktop's, under their button. */
+.g-toolpop {
+  position: absolute;
+  top: 100%;
+  right: var(--sp-3);
+  width: 360px;
+  max-height: calc(100dvh - 100% - var(--sp-4));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--sp-2) var(--sp-4) var(--sp-4);
+  border-radius: var(--r-md);
+  --ground: var(--pop);
+  --raise: var(--pop-raise);
+  background: var(--pop);
+  box-shadow: var(--shadow-float);
+}
+
+/* Right under the title. */
+.g-tools > .k-section-label:first-child {
+  margin-top: 0;
+}
+
+/* Under its button the list has a laptop's height, and a mouse's aim. */
+.g-toolpop .k-section-label {
+  margin: var(--sp-3) 0 0;
+}
+
+.g-toolpop .g-toolrow {
+  min-height: 52px;
+  padding-block: 6px;
+}
+
+.g-toolrow {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  min-height: var(--row-h);
+  padding: var(--sp-2) 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-1);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.g-toolrow > svg {
+  flex: none;
+}
+
+.g-toolrow:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.g-toolrow__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.g-toolrow__name {
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  font-weight: 600;
+}
+
+.g-toolrow__hint {
+  color: var(--text-2);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+}
+
+.g-toolrow.is-armed .g-toolrow__hint {
+  color: var(--danger);
+}
+
+.g-toolrow__on {
+  flex: none;
+  padding: 2px var(--sp-3);
+  border-radius: var(--r-full);
+  background: var(--text-1);
+  color: var(--on-ink);
+  font-size: var(--fs-label);
+  font-weight: 600;
+}
+
+/* ── Long-press menu on a position ────────────────────────────────────── */
+
+/* <NodeToolbar> places (and un-scales) the surface. */
+.g-menu {
+  display: flex;
+  flex-direction: column;
+  padding: var(--sp-1);
+  border-radius: var(--r-md);
+  --ground: var(--pop);
+  --raise: var(--pop-raise);
+  background: var(--pop);
+  box-shadow: var(--shadow-float);
+  pointer-events: auto;
+}
+
+.g-menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--sp-3);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text-1);
+  font-family: inherit;
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.g-menu-item:active {
+  background: var(--raise);
+}
+
+/* ── The pills: Overview, Lists (overlays/MapPills.tsx) ───────────────────
+ * Inside the one bottom band the camera keeps clear (`CHROME_BOTTOM_PX` in
+ * motion/camera.ts), over a phone's sheet at peek (`--g-sheet-lift`). */
+
+.g-pills {
+  position: absolute;
+  left: var(--sp-3);
+  right: var(--sp-3);
+  bottom: calc(14px + var(--g-sheet-lift));
+  z-index: 11;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  pointer-events: none;
+}
+
+.g-pill,
+.g-pill-pair {
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--pop);
+  box-shadow: var(--shadow-float);
+  color: var(--text-1);
+  pointer-events: auto;
+}
+
+.g-pill {
+  gap: var(--sp-2);
+  min-height: var(--touch);
+  padding: 0 var(--sp-4) 0 14px;
+  font-family: inherit;
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.g-pill:active {
+  transform: scale(0.96);
+}
+
+.g-pill--end {
+  margin-left: auto;
+}
+
+.g-pill-pair button {
+  display: grid;
+  place-items: center;
+  width: var(--touch);
+  height: var(--touch);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-full);
+  background: transparent;
+  color: var(--text-1);
+  cursor: pointer;
+}
+
+.g-pill-pair button:active {
+  background: var(--pop-raise);
+}
+
+/* ── Desktop side panel (≥ 1024px) ────────────────────────────────────────
+ * Always mounted on desktop, whatever is in hand: `freeRect` subtracts PANEL_PX
+ * unconditionally when `isDesktop` (spec §6), so a panel that came and went
+ * would make the camera's free rect wrong half the time. 400px === PANEL_PX.
+ */
+
+.g-panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 400px;
+  z-index: 14;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--border);
+  /* What stands in it stands as in a sheet (tokens.css `.k-sheet`). */
+  --ground: var(--surface);
+  --raise: var(--elevated);
+  --card: var(--elevated);
+  --card-raise: var(--overlay);
+  background: var(--surface);
+}
+
+/* The panel runs the full height of the screen and sits above the map's chrome,
+   so everything that floats over the map stops at its left edge: the same free
+   rect the camera gets from `freeRect` (width minus PANEL_PX, top minus the
+   band). `.g-screen--panel` is set exactly while `.g-panel` is mounted
+   (GraphScreen), never from a media query. */
+.g-screen--panel > .g-toolbar {
+  right: 400px;
+}
+
+.g-screen--panel .g-pills {
+  right: calc(400px + var(--sp-3));
+}
+
+/* The answers are read, not stretched: a column as wide as a phone. */
+.g-screen--panel .g-find {
+  right: auto;
+  width: min(480px, calc(100% - 2 * var(--sp-3)));
+  max-height: min(36rem, 70dvh);
+}
+
+.g-panel-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--sp-4);
+}
+
+.k-sheet__header + .g-panel-body {
+  padding-top: 0;
+}
+
+@media (hover: hover) {
+  .g-tool:hover:not(.is-on),
+  .g-pill:hover,
+  .g-pill-pair button:hover {
+    background: var(--pop-raise);
+  }
+
+  .g-menu-item:hover,
+  .g-toolrow:hover:not(:disabled) {
+    background: var(--raise);
+  }
+}
+
+/* An empty list's line (QuickNav, FilterSheet). */
+.g-no-notes {
+  color: var(--text-2);
+  font-size: var(--fs-label);
+}
+
+/* ── Filter sheet ─────────────────────────────────────────────────────── */
+
+.g-filter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding-bottom: var(--sp-4);
+}
+
+.g-filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-2);
+}
+
+/* A type's chip wears its bullet (kit CategoryAvatar) before its word. */
+.g-filter-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-height: 40px;
+  padding: 0 var(--sp-3);
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--raise);
+  color: var(--text-1);
+  font-family: inherit;
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* 44 px hit area around the 40 px chip (plan §3.2): the pad reaches into the
+   row gap, never into a neighbour. */
+.g-filter-chip::before {
+  content: '';
+  position: absolute;
+  inset: -2px 0;
+}
+
+/* Selected = the kit's inverted neutral (`.k-chip--selected`), never the
+   accent (plan §3.1). A position kind's sign is drawn in ink, so on this
+   ink fill it takes the fill's own ink, as the count does. */
+.g-filter-chip.is-active {
+  background: var(--text-1);
+  color: var(--on-ink);
+}
+
+.g-filter-chip.is-active .g-filter-count,
+.g-filter-chip.is-active .k-catav[data-tone='position'] {
+  color: var(--on-ink);
+}
+
+.g-filter-count {
+  color: var(--text-3);
+  font-size: var(--fs-caption);
+  font-weight: 600;
+}
+
+/* ── Position sheet (PositionSheet.tsx) ───────────────────────────────── */
+
+/* The body is kit layout (Stack, SheetHeader, SectionLabel); this is the one
+   line it draws itself (follow-up A7). */
+.g-possheet-missing {
+  color: var(--text-2);
+}

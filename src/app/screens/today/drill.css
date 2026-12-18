@@ -1,0 +1,54 @@
+/* The drill card (DrillCard.tsx; SPEC §7), shared by Today and Review's
+   summary, so it has its own stylesheet. The name is the card's sign, in ink:
+   its colour is the bullet's. */
+
+.td-drill {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: var(--touch);
+  /* The target is taller than the line: the card keeps its rhythm. */
+  margin-block: calc(var(--sp-2) * -1);
+  color: var(--text-1);
+  text-decoration: none;
+}
+
+.td-drill__name {
+  min-width: 0;
+  font-size: var(--fs-heading);
+  line-height: var(--lh-heading);
+  font-weight: var(--fw-sign);
+  letter-spacing: var(--ls-sign);
+  overflow-wrap: anywhere;
+}
+
+/* Needs you now: the one word in the accent, and it is a word. */
+.td-drill__due {
+  display: inline-block;
+  margin-left: var(--sp-1);
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--accent-text);
+}
+
+.td-drill__go {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-5);
+}
+
+@media (hover: hover) {
+  .td-drill__name {
+    text-decoration: underline;
+    text-decoration-color: transparent;
+    text-underline-offset: 0.2em;
+    transition: text-decoration-color var(--dur-fast) var(--ease-out);
+  }
+
+  .td-drill:hover .td-drill__name {
+    text-decoration-color: currentColor;
+  }
+}

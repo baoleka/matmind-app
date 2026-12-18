@@ -1,0 +1,195 @@
+/* ─── Find duplicates, the deck check (screens/dedup/DeckCheckSheet.tsx; SPEC §7) ─
+   `dk-*` BEM on the v2 tokens only (tokens.css declares every custom property
+   read here — tests/f4-design.test.ts). Each pair is a card on the sheet;
+   only an open question carries a hue (the kit's --info tint, as in the
+   Inbox). Text stays --text-1 on every tint; nothing is dimmed. */
+
+/* ── The body ── */
+
+.dk-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.dk-progress {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-4) 0;
+}
+
+.dk-progress__text {
+  margin: 0;
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  color: var(--text-1);
+}
+
+/* What it found is the sheet's first word. */
+.dk-body > .dd-summary {
+  font-weight: 600;
+}
+
+/* Why the check looked at less (offline, the AI failed): words, an icon, a way on. */
+.dk-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  padding: var(--sp-3) 14px;
+  border-radius: var(--r-sm);
+}
+
+.dk-note__icon {
+  flex: none;
+  color: var(--text-2);
+}
+
+.dk-note__text {
+  flex: 1 1 14rem;
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-1);
+}
+
+/* ── The pairs ── */
+
+.dk-items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dk-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  border-radius: var(--r-md);
+}
+
+.dk-item--ask {
+  --box: color-mix(in oklab, var(--info) 12%, var(--surface));
+}
+
+.dk-item__title {
+  margin: 0;
+  font-size: var(--fs-title);
+  line-height: var(--lh-ui);
+  font-weight: 600;
+  color: var(--text-1);
+  overflow-wrap: anywhere;
+}
+
+.dk-item__meta {
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-2);
+}
+
+.dk-item__reason {
+  margin: 0;
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  color: var(--text-1);
+}
+
+.dk-item__why {
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-1);
+}
+
+.dk-item__error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.dk-item__error-icon {
+  flex: none;
+  color: var(--danger);
+}
+
+/* Side by side while each keeps 12rem; stacked at larger text or long names. */
+.dk-item__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  width: 100%;
+}
+
+.dk-item--ask .dk-item__actions > .k-btn {
+  flex: 1 1 12rem;
+}
+
+/* ── Recently merged (this device) ── */
+
+.dk-recent {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.dk-recent__list {
+  margin: 0;
+  padding-top: var(--sp-1);
+  padding-bottom: var(--sp-1);
+  list-style: none;
+}
+
+.dk-recent__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2) var(--sp-3);
+  padding: var(--sp-2) 0;
+}
+
+.dk-recent__row + .dk-recent__row {
+  border-top: 1px solid var(--border);
+}
+
+.dk-recent__text {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.dk-recent__title {
+  margin: 0;
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  color: var(--text-1);
+  overflow-wrap: anywhere;
+}
+
+.dk-recent__when {
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-2);
+}
+
+.dk-recent__undone {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-height: var(--touch);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--text-2);
+}

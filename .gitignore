@@ -1,0 +1,17 @@
+node_modules/
+dist/
+dev-dist/
+.wrangler/
+.dev.vars
+worker-configuration.d.ts
+*.tsbuildinfo
+*.local
+seed.sql
+seed.json
+legacy-db.json
+migration-report.json
+.DS_Store
+# Harness artefacts (Phase 5 spec §2.8): the last perf run and failure shots.
+scripts/perf/last-run.json
+scripts/perf-failure.png
+scripts/smoke-failure.png

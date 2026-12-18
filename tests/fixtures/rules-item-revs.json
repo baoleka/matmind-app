@@ -1,0 +1,1378 @@
+{
+  "adcc.clock.ai": {
+    "rev": 1,
+    "hash": "f21cd8d1"
+  },
+  "adcc.clock.beg": {
+    "rev": 1,
+    "hash": "ebc5bcbc"
+  },
+  "adcc.foul.disengage": {
+    "rev": 1,
+    "hash": "e95a5a10"
+  },
+  "adcc.foul.guard_pull": {
+    "rev": 1,
+    "hash": "e95a5a10"
+  },
+  "adcc.foul.stalling": {
+    "rev": 1,
+    "hash": "4f96f4b5"
+  },
+  "adcc.legal.bicep_slicer.ai": {
+    "rev": 1,
+    "hash": "fae49b2f"
+  },
+  "adcc.legal.bicep_slicer.beg": {
+    "rev": 1,
+    "hash": "34c15f98"
+  },
+  "adcc.legal.calf_slicer.ai": {
+    "rev": 1,
+    "hash": "fae49b2f"
+  },
+  "adcc.legal.calf_slicer.beg": {
+    "rev": 1,
+    "hash": "34c15f98"
+  },
+  "adcc.legal.can_opener.ai": {
+    "rev": 1,
+    "hash": "34c15f98"
+  },
+  "adcc.legal.can_opener.beg": {
+    "rev": 1,
+    "hash": "34c15f98"
+  },
+  "adcc.legal.crossface.ai": {
+    "rev": 1,
+    "hash": "34c15f98"
+  },
+  "adcc.legal.crossface.beg": {
+    "rev": 1,
+    "hash": "34c15f98"
+  },
+  "adcc.legal.crucifix.ai": {
+    "rev": 1,
+    "hash": "34c15f98"
+  },
+  "adcc.legal.crucifix.beg": {
+    "rev": 1,
+    "hash": "34c15f98"
+  },
+  "adcc.legal.heel_hook.ai": {
+    "rev": 1,
+    "hash": "34c15f98"
+  },
+  "adcc.legal.heel_hook.beg": {
+    "rev": 1,
+    "hash": "34c15f98"
+  },
+  "adcc.legal.jumping_closed_guard.ai": {
+    "rev": 1,
+    "hash": "fae49b2f"
+  },
+  "adcc.legal.jumping_closed_guard.beg": {
+    "rev": 1,
+    "hash": "fae49b2f"
+  },
+  "adcc.legal.kidney_squeeze.ai": {
+    "rev": 1,
+    "hash": "fae49b2f"
+  },
+  "adcc.legal.kidney_squeeze.beg": {
+    "rev": 1,
+    "hash": "fae49b2f"
+  },
+  "adcc.legal.knee_bar.ai": {
+    "rev": 1,
+    "hash": "fae49b2f"
+  },
+  "adcc.legal.knee_bar.beg": {
+    "rev": 1,
+    "hash": "34c15f98"
+  },
+  "adcc.legal.knee_reaping.ai": {
+    "rev": 1,
+    "hash": "fae49b2f"
+  },
+  "adcc.legal.knee_reaping.beg": {
+    "rev": 1,
+    "hash": "fae49b2f"
+  },
+  "adcc.legal.knee_twisting_lock.ai": {
+    "rev": 1,
+    "hash": "34c15f98"
+  },
+  "adcc.legal.knee_twisting_lock.beg": {
+    "rev": 1,
+    "hash": "34c15f98"
+  },
+  "adcc.legal.neck_crank.ai": {
+    "rev": 1,
+    "hash": "34c15f98"
+  },
+  "adcc.legal.neck_crank.beg": {
+    "rev": 1,
+    "hash": "34c15f98"
+  },
+  "adcc.legal.scissor_takedown.ai": {
+    "rev": 1,
+    "hash": "fae49b2f"
+  },
+  "adcc.legal.scissor_takedown.beg": {
+    "rev": 1,
+    "hash": "fae49b2f"
+  },
+  "adcc.legal.slam.ai": {
+    "rev": 1,
+    "hash": "34c15f98"
+  },
+  "adcc.legal.slam.beg": {
+    "rev": 1,
+    "hash": "34c15f98"
+  },
+  "adcc.legal.small_joint.ai": {
+    "rev": 1,
+    "hash": "34c15f98"
+  },
+  "adcc.legal.small_joint.beg": {
+    "rev": 1,
+    "hash": "34c15f98"
+  },
+  "adcc.legal.spiking.ai": {
+    "rev": 1,
+    "hash": "34c15f98"
+  },
+  "adcc.legal.spiking.beg": {
+    "rev": 1,
+    "hash": "34c15f98"
+  },
+  "adcc.legal.spinal_lock.beg": {
+    "rev": 1,
+    "hash": "34c15f98"
+  },
+  "adcc.legal.straight_ankle_lock.ai": {
+    "rev": 1,
+    "hash": "fae49b2f"
+  },
+  "adcc.legal.straight_ankle_lock.beg": {
+    "rev": 1,
+    "hash": "fae49b2f"
+  },
+  "adcc.legal.throat_attack.ai": {
+    "rev": 1,
+    "hash": "34c15f98"
+  },
+  "adcc.legal.throat_attack.beg": {
+    "rev": 1,
+    "hash": "34c15f98"
+  },
+  "adcc.legal.toe_hold.beg": {
+    "rev": 1,
+    "hash": "34c15f98"
+  },
+  "adcc.legal.wrist_lock.ai": {
+    "rev": 1,
+    "hash": "fae49b2f"
+  },
+  "adcc.legal.wrist_lock.beg": {
+    "rev": 1,
+    "hash": "fae49b2f"
+  },
+  "adcc.points.back": {
+    "rev": 1,
+    "hash": "1e178b75"
+  },
+  "adcc.points.guard_pass": {
+    "rev": 1,
+    "hash": "1e178b75"
+  },
+  "adcc.points.knee_on_belly": {
+    "rev": 1,
+    "hash": "4e3abf8c"
+  },
+  "adcc.points.mount": {
+    "rev": 1,
+    "hash": "4e3abf8c"
+  },
+  "adcc.points.sweep": {
+    "rev": 1,
+    "hash": "4e3abf8c"
+  },
+  "adcc.points.sweep_clean": {
+    "rev": 1,
+    "hash": "2b427c06"
+  },
+  "adcc.points.takedown": {
+    "rev": 1,
+    "hash": "4e3abf8c"
+  },
+  "adcc.points.takedown_clean": {
+    "rev": 1,
+    "hash": "2b427c06"
+  },
+  "adcc.scn.back_switch": {
+    "rev": 1,
+    "hash": "252b0e2d"
+  },
+  "adcc.scn.clean_takedown_unpinned": {
+    "rev": 1,
+    "hash": "1f022ccc"
+  },
+  "adcc.scn.judging_first": {
+    "rev": 1,
+    "hash": "90297faa"
+  },
+  "adcc.scn.pass_then_mount": {
+    "rev": 1,
+    "hash": "24e866b1"
+  },
+  "adcc.scn.passivity_warnings": {
+    "rev": 1,
+    "hash": "14a8ddc0"
+  },
+  "adcc.scn.points_before_called": {
+    "rev": 1,
+    "hash": "252b0e2d"
+  },
+  "adcc.scn.pull_final_first_half": {
+    "rev": 1,
+    "hash": "486eed30"
+  },
+  "adcc.scn.pull_first_half": {
+    "rev": 1,
+    "hash": "d3c14a87"
+  },
+  "contrast.advantages": {
+    "rev": 1,
+    "hash": "fa80d97f"
+  },
+  "contrast.back_three": {
+    "rev": 1,
+    "hash": "354700db"
+  },
+  "contrast.body_triangle_advantage": {
+    "rev": 1,
+    "hash": "fa80d97f"
+  },
+  "contrast.body_triangle_nothing": {
+    "rev": 1,
+    "hash": "648925d4"
+  },
+  "contrast.body_triangle_points": {
+    "rev": 1,
+    "hash": "354700db"
+  },
+  "contrast.clean_takedown": {
+    "rev": 1,
+    "hash": "354700db"
+  },
+  "contrast.minus_points": {
+    "rev": 1,
+    "hash": "354700db"
+  },
+  "contrast.mount_two": {
+    "rev": 1,
+    "hash": "354700db"
+  },
+  "contrast.overtime": {
+    "rev": 1,
+    "hash": "354700db"
+  },
+  "explain.adcc_flow": {
+    "rev": 1,
+    "hash": "e70f4cf3"
+  },
+  "explain.advantages": {
+    "rev": 1,
+    "hash": "e70f4cf3"
+  },
+  "explain.back_control": {
+    "rev": 1,
+    "hash": "e70f4cf3"
+  },
+  "explain.guard_pull": {
+    "rev": 1,
+    "hash": "e70f4cf3"
+  },
+  "explain.leg_locks": {
+    "rev": 1,
+    "hash": "e70f4cf3"
+  },
+  "explain.points": {
+    "rev": 1,
+    "hash": "e70f4cf3"
+  },
+  "explain.reaping": {
+    "rev": 1,
+    "hash": "e70f4cf3"
+  },
+  "explain.stalling": {
+    "rev": 1,
+    "hash": "e70f4cf3"
+  },
+  "grappling.clock.adult": {
+    "rev": 1,
+    "hash": "ebc5bcbc"
+  },
+  "grappling.foul.disengage": {
+    "rev": 1,
+    "hash": "cd89211b"
+  },
+  "grappling.foul.flee_position": {
+    "rev": 1,
+    "hash": "cd89211b"
+  },
+  "grappling.foul.flee_submission": {
+    "rev": 1,
+    "hash": "41789b7d"
+  },
+  "grappling.foul.grip_inside_gi": {
+    "rev": 1,
+    "hash": "cd89211b"
+  },
+  "grappling.foul.grip_nogi_clothing": {
+    "rev": 1,
+    "hash": "cd89211b"
+  },
+  "grappling.foul.guard_pull_no_grip": {
+    "rev": 1,
+    "hash": "cd89211b"
+  },
+  "grappling.foul.stalling": {
+    "rev": 1,
+    "hash": "cd89211b"
+  },
+  "grappling.graded.knee_reaping.second_reap.c2": {
+    "rev": 1,
+    "hash": "ca0599d5"
+  },
+  "grappling.graded.knee_reaping.with_submission.c2": {
+    "rev": 1,
+    "hash": "ca0599d5"
+  },
+  "grappling.ladder.1": {
+    "rev": 1,
+    "hash": "c80c3a43"
+  },
+  "grappling.ladder.2": {
+    "rev": 1,
+    "hash": "ea699065"
+  },
+  "grappling.ladder.3": {
+    "rev": 1,
+    "hash": "e3c60310"
+  },
+  "grappling.legal.ankle_lock_turning.c2": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.ankle_lock_turning.c3": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.ankle_lock_turning.c4_gi": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.ankle_lock_turning.c4_nogi": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.bicep_slicer.c2": {
+    "rev": 1,
+    "hash": "1047926c"
+  },
+  "grappling.legal.bicep_slicer.c3": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.bicep_slicer.c4_gi": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.bicep_slicer.c4_nogi": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.calf_slicer.c2": {
+    "rev": 1,
+    "hash": "1047926c"
+  },
+  "grappling.legal.calf_slicer.c3": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.calf_slicer.c4_gi": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.calf_slicer.c4_nogi": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.can_opener.c2": {
+    "rev": 1,
+    "hash": "1047926c"
+  },
+  "grappling.legal.can_opener.c3": {
+    "rev": 1,
+    "hash": "1047926c"
+  },
+  "grappling.legal.can_opener.c4_gi": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.can_opener.c4_nogi": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.head_outside_single.c2": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.head_outside_single.c3": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.head_outside_single.c4_gi": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.head_outside_single.c4_nogi": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.heel_hook.c2": {
+    "rev": 1,
+    "hash": "1047926c"
+  },
+  "grappling.legal.heel_hook.c3": {
+    "rev": 1,
+    "hash": "1047926c"
+  },
+  "grappling.legal.heel_hook.c4_gi": {
+    "rev": 1,
+    "hash": "1047926c"
+  },
+  "grappling.legal.heel_hook.c4_nogi": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.jumping_closed_guard.c2": {
+    "rev": 1,
+    "hash": "1047926c"
+  },
+  "grappling.legal.jumping_closed_guard.c3": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.jumping_closed_guard.c4_gi": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.jumping_closed_guard.c4_nogi": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.kidney_squeeze.c2": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.kidney_squeeze.c3": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.kidney_squeeze.c4_gi": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.kidney_squeeze.c4_nogi": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.knee_bar.c2": {
+    "rev": 1,
+    "hash": "1047926c"
+  },
+  "grappling.legal.knee_bar.c3": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.knee_bar.c4_gi": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.knee_bar.c4_nogi": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.knee_reaping.c2": {
+    "rev": 1,
+    "hash": "6f04803d"
+  },
+  "grappling.legal.knee_reaping.c3": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.knee_reaping.c4_gi": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.knee_reaping.c4_nogi": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.knee_twisting_lock.c2": {
+    "rev": 1,
+    "hash": "1047926c"
+  },
+  "grappling.legal.knee_twisting_lock.c3": {
+    "rev": 1,
+    "hash": "1047926c"
+  },
+  "grappling.legal.knee_twisting_lock.c4_gi": {
+    "rev": 1,
+    "hash": "1047926c"
+  },
+  "grappling.legal.knee_twisting_lock.c4_nogi": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.neck_crank.c2": {
+    "rev": 1,
+    "hash": "1047926c"
+  },
+  "grappling.legal.neck_crank.c3": {
+    "rev": 1,
+    "hash": "1047926c"
+  },
+  "grappling.legal.neck_crank.c4_gi": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.neck_crank.c4_nogi": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.scissor_takedown.c2": {
+    "rev": 1,
+    "hash": "1047926c"
+  },
+  "grappling.legal.scissor_takedown.c3": {
+    "rev": 1,
+    "hash": "1047926c"
+  },
+  "grappling.legal.scissor_takedown.c4_gi": {
+    "rev": 1,
+    "hash": "1047926c"
+  },
+  "grappling.legal.scissor_takedown.c4_nogi": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.slam.c2": {
+    "rev": 1,
+    "hash": "1047926c"
+  },
+  "grappling.legal.slam.c3": {
+    "rev": 1,
+    "hash": "1047926c"
+  },
+  "grappling.legal.slam.c4_gi": {
+    "rev": 1,
+    "hash": "1047926c"
+  },
+  "grappling.legal.slam.c4_nogi": {
+    "rev": 1,
+    "hash": "1047926c"
+  },
+  "grappling.legal.spiking.c2": {
+    "rev": 1,
+    "hash": "1047926c"
+  },
+  "grappling.legal.spiking.c3": {
+    "rev": 1,
+    "hash": "1047926c"
+  },
+  "grappling.legal.spiking.c4_gi": {
+    "rev": 1,
+    "hash": "1047926c"
+  },
+  "grappling.legal.spiking.c4_nogi": {
+    "rev": 1,
+    "hash": "1047926c"
+  },
+  "grappling.legal.spinal_lock.c2": {
+    "rev": 1,
+    "hash": "1047926c"
+  },
+  "grappling.legal.spinal_lock.c3": {
+    "rev": 1,
+    "hash": "1047926c"
+  },
+  "grappling.legal.spinal_lock.c4_gi": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.spinal_lock.c4_nogi": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.straight_ankle_lock.c2": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.straight_ankle_lock.c3": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.straight_ankle_lock.c4_gi": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.straight_ankle_lock.c4_nogi": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.throat_attack.c2": {
+    "rev": 1,
+    "hash": "1047926c"
+  },
+  "grappling.legal.throat_attack.c3": {
+    "rev": 1,
+    "hash": "1047926c"
+  },
+  "grappling.legal.throat_attack.c4_gi": {
+    "rev": 1,
+    "hash": "1047926c"
+  },
+  "grappling.legal.throat_attack.c4_nogi": {
+    "rev": 1,
+    "hash": "1047926c"
+  },
+  "grappling.legal.toe_hold.c2": {
+    "rev": 1,
+    "hash": "1047926c"
+  },
+  "grappling.legal.toe_hold.c3": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.toe_hold.c4_gi": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.toe_hold.c4_nogi": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.toe_hold_outward.c2": {
+    "rev": 1,
+    "hash": "1047926c"
+  },
+  "grappling.legal.toe_hold_outward.c3": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.toe_hold_outward.c4_gi": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.toe_hold_outward.c4_nogi": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.wrist_lock.c2": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.wrist_lock.c3": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.wrist_lock.c4_gi": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.legal.wrist_lock.c4_nogi": {
+    "rev": 1,
+    "hash": "6f4a71de"
+  },
+  "grappling.points.back": {
+    "rev": 1,
+    "hash": "2b427c06"
+  },
+  "grappling.points.guard_pass": {
+    "rev": 1,
+    "hash": "1e178b75"
+  },
+  "grappling.points.knee_on_belly": {
+    "rev": 1,
+    "hash": "4e3abf8c"
+  },
+  "grappling.points.mount": {
+    "rev": 1,
+    "hash": "2b427c06"
+  },
+  "grappling.points.oob_submission": {
+    "rev": 1,
+    "hash": "4e3abf8c"
+  },
+  "grappling.points.sweep": {
+    "rev": 1,
+    "hash": "4e3abf8c"
+  },
+  "grappling.points.takedown": {
+    "rev": 1,
+    "hash": "4e3abf8c"
+  },
+  "grappling.scn.back_both_arms": {
+    "rev": 1,
+    "hash": "1f022ccc"
+  },
+  "grappling.scn.disengage_steps": {
+    "rev": 1,
+    "hash": "24e866b1"
+  },
+  "grappling.scn.mount_belly_down": {
+    "rev": 1,
+    "hash": "38a69580"
+  },
+  "grappling.scn.pull_no_grip_restart": {
+    "rev": 1,
+    "hash": "c18ca471"
+  },
+  "grappling.scn.stalling_count": {
+    "rev": 1,
+    "hash": "c6e11b24"
+  },
+  "grappling.scn.sweep_5050": {
+    "rev": 1,
+    "hash": "e703d775"
+  },
+  "grappling.scn.tie_first": {
+    "rev": 1,
+    "hash": "b4960c47"
+  },
+  "grappling.scn.turtle_blocks_pass": {
+    "rev": 1,
+    "hash": "34f60ba7"
+  },
+  "ibjjf.clock.adult_black": {
+    "rev": 1,
+    "hash": "c2fbeaa4"
+  },
+  "ibjjf.clock.adult_blue": {
+    "rev": 1,
+    "hash": "f896dd65"
+  },
+  "ibjjf.clock.adult_brown": {
+    "rev": 1,
+    "hash": "6033777b"
+  },
+  "ibjjf.clock.adult_purple": {
+    "rev": 1,
+    "hash": "cc885788"
+  },
+  "ibjjf.clock.adult_white": {
+    "rev": 1,
+    "hash": "f051ba2a"
+  },
+  "ibjjf.clock.master1_black": {
+    "rev": 1,
+    "hash": "f896dd65"
+  },
+  "ibjjf.clock.master1_blue": {
+    "rev": 1,
+    "hash": "f051ba2a"
+  },
+  "ibjjf.clock.master1_brown": {
+    "rev": 1,
+    "hash": "f896dd65"
+  },
+  "ibjjf.clock.master1_purple": {
+    "rev": 1,
+    "hash": "f896dd65"
+  },
+  "ibjjf.clock.master1_white": {
+    "rev": 1,
+    "hash": "f051ba2a"
+  },
+  "ibjjf.clock.masters2plus": {
+    "rev": 1,
+    "hash": "f051ba2a"
+  },
+  "ibjjf.foul.disengage": {
+    "rev": 1,
+    "hash": "8f68b9ea"
+  },
+  "ibjjf.foul.double_guard_pull": {
+    "rev": 1,
+    "hash": "8f68b9ea"
+  },
+  "ibjjf.foul.flee_position": {
+    "rev": 1,
+    "hash": "0f44ce7e"
+  },
+  "ibjjf.foul.flee_submission": {
+    "rev": 1,
+    "hash": "24c4afd8"
+  },
+  "ibjjf.foul.grip_inside_gi": {
+    "rev": 1,
+    "hash": "8f68b9ea"
+  },
+  "ibjjf.foul.grip_nogi_clothing": {
+    "rev": 1,
+    "hash": "8f68b9ea"
+  },
+  "ibjjf.foul.guard_pull_no_grip": {
+    "rev": 1,
+    "hash": "8f68b9ea"
+  },
+  "ibjjf.foul.stalling": {
+    "rev": 1,
+    "hash": "8f68b9ea"
+  },
+  "ibjjf.graded.knee_reaping.foot_past_body_limit.c3": {
+    "rev": 1,
+    "hash": "c01d957a"
+  },
+  "ibjjf.graded.knee_reaping.foot_past_body_limit.c4": {
+    "rev": 1,
+    "hash": "c01d957a"
+  },
+  "ibjjf.graded.knee_reaping.foot_past_body_limit.c5": {
+    "rev": 1,
+    "hash": "c01d957a"
+  },
+  "ibjjf.graded.knee_reaping.foot_past_midline.c3": {
+    "rev": 1,
+    "hash": "b00a1efc"
+  },
+  "ibjjf.graded.knee_reaping.foot_past_midline.c4": {
+    "rev": 1,
+    "hash": "b00a1efc"
+  },
+  "ibjjf.graded.knee_reaping.foot_past_midline.c5": {
+    "rev": 1,
+    "hash": "b00a1efc"
+  },
+  "ibjjf.graded.knee_reaping.foot_short_of_midline.c3": {
+    "rev": 1,
+    "hash": "647cbdd8"
+  },
+  "ibjjf.graded.knee_reaping.foot_short_of_midline.c4": {
+    "rev": 1,
+    "hash": "647cbdd8"
+  },
+  "ibjjf.graded.knee_reaping.foot_short_of_midline.c5": {
+    "rev": 1,
+    "hash": "647cbdd8"
+  },
+  "ibjjf.graded.knee_reaping.inside_turn_5050.c3": {
+    "rev": 1,
+    "hash": "c01d957a"
+  },
+  "ibjjf.graded.knee_reaping.inside_turn_5050.c4": {
+    "rev": 1,
+    "hash": "c01d957a"
+  },
+  "ibjjf.graded.knee_reaping.inside_turn_5050.c5": {
+    "rev": 1,
+    "hash": "c01d957a"
+  },
+  "ibjjf.graded.knee_reaping.opponent_stands_up.c3": {
+    "rev": 1,
+    "hash": "1f81cd1a"
+  },
+  "ibjjf.graded.knee_reaping.opponent_stands_up.c4": {
+    "rev": 1,
+    "hash": "1f81cd1a"
+  },
+  "ibjjf.graded.knee_reaping.opponent_stands_up.c5": {
+    "rev": 1,
+    "hash": "647cbdd8"
+  },
+  "ibjjf.graded.knee_reaping.with_submission.c3": {
+    "rev": 1,
+    "hash": "c01d957a"
+  },
+  "ibjjf.graded.knee_reaping.with_submission.c4": {
+    "rev": 1,
+    "hash": "c01d957a"
+  },
+  "ibjjf.graded.knee_reaping.with_submission.c5": {
+    "rev": 1,
+    "hash": "c01d957a"
+  },
+  "ibjjf.ladder.1": {
+    "rev": 1,
+    "hash": "e0330bf8"
+  },
+  "ibjjf.ladder.2": {
+    "rev": 1,
+    "hash": "663a218b"
+  },
+  "ibjjf.ladder.3": {
+    "rev": 1,
+    "hash": "45f98bfe"
+  },
+  "ibjjf.ladder.4": {
+    "rev": 1,
+    "hash": "61f99259"
+  },
+  "ibjjf.legal.ankle_lock_turning.c3": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.ankle_lock_turning.c4": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.ankle_lock_turning.c5": {
+    "rev": 1,
+    "hash": "456b1c09"
+  },
+  "ibjjf.legal.ankle_lock_turning.c6": {
+    "rev": 1,
+    "hash": "456b1c09"
+  },
+  "ibjjf.legal.bicep_slicer.c3": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.bicep_slicer.c4": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.bicep_slicer.c5": {
+    "rev": 1,
+    "hash": "456b1c09"
+  },
+  "ibjjf.legal.bicep_slicer.c6": {
+    "rev": 1,
+    "hash": "456b1c09"
+  },
+  "ibjjf.legal.calf_slicer.c3": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.calf_slicer.c4": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.calf_slicer.c5": {
+    "rev": 1,
+    "hash": "456b1c09"
+  },
+  "ibjjf.legal.calf_slicer.c6": {
+    "rev": 1,
+    "hash": "456b1c09"
+  },
+  "ibjjf.legal.can_opener.c3": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.can_opener.c4": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.can_opener.c5": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.can_opener.c6": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.head_outside_single.c3": {
+    "rev": 1,
+    "hash": "d4666e4c"
+  },
+  "ibjjf.legal.head_outside_single.c4": {
+    "rev": 1,
+    "hash": "456b1c09"
+  },
+  "ibjjf.legal.head_outside_single.c5": {
+    "rev": 1,
+    "hash": "456b1c09"
+  },
+  "ibjjf.legal.head_outside_single.c6": {
+    "rev": 1,
+    "hash": "456b1c09"
+  },
+  "ibjjf.legal.heel_hook.c3": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.heel_hook.c4": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.heel_hook.c5": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.heel_hook.c6": {
+    "rev": 1,
+    "hash": "456b1c09"
+  },
+  "ibjjf.legal.jumping_closed_guard.c3": {
+    "rev": 1,
+    "hash": "15d20595"
+  },
+  "ibjjf.legal.jumping_closed_guard.c4": {
+    "rev": 1,
+    "hash": "456b1c09"
+  },
+  "ibjjf.legal.jumping_closed_guard.c5": {
+    "rev": 1,
+    "hash": "456b1c09"
+  },
+  "ibjjf.legal.jumping_closed_guard.c6": {
+    "rev": 1,
+    "hash": "456b1c09"
+  },
+  "ibjjf.legal.kidney_squeeze.c3": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.kidney_squeeze.c4": {
+    "rev": 1,
+    "hash": "456b1c09"
+  },
+  "ibjjf.legal.kidney_squeeze.c5": {
+    "rev": 1,
+    "hash": "456b1c09"
+  },
+  "ibjjf.legal.kidney_squeeze.c6": {
+    "rev": 1,
+    "hash": "456b1c09"
+  },
+  "ibjjf.legal.knee_bar.c3": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.knee_bar.c4": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.knee_bar.c5": {
+    "rev": 1,
+    "hash": "456b1c09"
+  },
+  "ibjjf.legal.knee_bar.c6": {
+    "rev": 1,
+    "hash": "456b1c09"
+  },
+  "ibjjf.legal.knee_reaping.c3": {
+    "rev": 1,
+    "hash": "15d20595"
+  },
+  "ibjjf.legal.knee_reaping.c4": {
+    "rev": 1,
+    "hash": "15d20595"
+  },
+  "ibjjf.legal.knee_reaping.c5": {
+    "rev": 1,
+    "hash": "15d20595"
+  },
+  "ibjjf.legal.knee_reaping.c6": {
+    "rev": 1,
+    "hash": "456b1c09"
+  },
+  "ibjjf.legal.knee_twisting_lock.c3": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.knee_twisting_lock.c4": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.knee_twisting_lock.c5": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.knee_twisting_lock.c6": {
+    "rev": 1,
+    "hash": "456b1c09"
+  },
+  "ibjjf.legal.neck_crank.c3": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.neck_crank.c4": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.neck_crank.c5": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.neck_crank.c6": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.scissor_takedown.c3": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.scissor_takedown.c4": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.scissor_takedown.c5": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.scissor_takedown.c6": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.slam.c3": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.slam.c4": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.slam.c5": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.slam.c6": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.small_joint.c3": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.small_joint.c4": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.small_joint.c5": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.small_joint.c6": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.spiking.c3": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.spiking.c4": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.spiking.c5": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.spiking.c6": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.spinal_lock.c3": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.spinal_lock.c4": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.spinal_lock.c5": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.spinal_lock.c6": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.straight_ankle_lock.c3": {
+    "rev": 1,
+    "hash": "456b1c09"
+  },
+  "ibjjf.legal.straight_ankle_lock.c4": {
+    "rev": 1,
+    "hash": "456b1c09"
+  },
+  "ibjjf.legal.straight_ankle_lock.c5": {
+    "rev": 1,
+    "hash": "456b1c09"
+  },
+  "ibjjf.legal.straight_ankle_lock.c6": {
+    "rev": 1,
+    "hash": "456b1c09"
+  },
+  "ibjjf.legal.throat_attack.c3": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.throat_attack.c4": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.throat_attack.c5": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.throat_attack.c6": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.toe_hold.c3": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.toe_hold.c4": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.toe_hold.c5": {
+    "rev": 1,
+    "hash": "456b1c09"
+  },
+  "ibjjf.legal.toe_hold.c6": {
+    "rev": 1,
+    "hash": "456b1c09"
+  },
+  "ibjjf.legal.toe_hold_outward.c3": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.toe_hold_outward.c4": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.toe_hold_outward.c5": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.toe_hold_outward.c6": {
+    "rev": 1,
+    "hash": "456b1c09"
+  },
+  "ibjjf.legal.wrist_lock.c3": {
+    "rev": 1,
+    "hash": "a14fc6df"
+  },
+  "ibjjf.legal.wrist_lock.c4": {
+    "rev": 1,
+    "hash": "456b1c09"
+  },
+  "ibjjf.legal.wrist_lock.c5": {
+    "rev": 1,
+    "hash": "456b1c09"
+  },
+  "ibjjf.legal.wrist_lock.c6": {
+    "rev": 1,
+    "hash": "456b1c09"
+  },
+  "ibjjf.points.back": {
+    "rev": 1,
+    "hash": "2b427c06"
+  },
+  "ibjjf.points.guard_pass": {
+    "rev": 1,
+    "hash": "1e178b75"
+  },
+  "ibjjf.points.knee_on_belly": {
+    "rev": 1,
+    "hash": "4e3abf8c"
+  },
+  "ibjjf.points.mount": {
+    "rev": 1,
+    "hash": "2b427c06"
+  },
+  "ibjjf.points.oob_submission": {
+    "rev": 1,
+    "hash": "4e3abf8c"
+  },
+  "ibjjf.points.sweep": {
+    "rev": 1,
+    "hash": "4e3abf8c"
+  },
+  "ibjjf.points.takedown": {
+    "rev": 1,
+    "hash": "4e3abf8c"
+  },
+  "ibjjf.scn.back_crossed_feet": {
+    "rev": 1,
+    "hash": "873a0825"
+  },
+  "ibjjf.scn.back_one_heel": {
+    "rev": 1,
+    "hash": "873a0825"
+  },
+  "ibjjf.scn.defending_bottom": {
+    "rev": 1,
+    "hash": "ddcffb6c"
+  },
+  "ibjjf.scn.double_pull_count": {
+    "rev": 1,
+    "hash": "c6e11b24"
+  },
+  "ibjjf.scn.double_pull_first_top": {
+    "rev": 1,
+    "hash": "1f128b9b"
+  },
+  "ibjjf.scn.exit_sub_defence": {
+    "rev": 1,
+    "hash": "4ccb2fdd"
+  },
+  "ibjjf.scn.half_guard_not_from_pass": {
+    "rev": 1,
+    "hash": "0f7461da"
+  },
+  "ibjjf.scn.jump_guard_defending": {
+    "rev": 1,
+    "hash": "4ccb2fdd"
+  },
+  "ibjjf.scn.kob_knee_down": {
+    "rev": 1,
+    "hash": "fe861b8b"
+  },
+  "ibjjf.scn.mount_both_arms": {
+    "rev": 1,
+    "hash": "873a0825"
+  },
+  "ibjjf.scn.pants_grip_pull": {
+    "rev": 1,
+    "hash": "4ccb2fdd"
+  },
+  "ibjjf.scn.pass_then_mount": {
+    "rev": 1,
+    "hash": "6c6c5d71"
+  },
+  "ibjjf.scn.position_in_submission": {
+    "rev": 1,
+    "hash": "32d05398"
+  },
+  "ibjjf.scn.stalling_5050_lapel": {
+    "rev": 1,
+    "hash": "c6e11b24"
+  },
+  "ibjjf.scn.stalling_count": {
+    "rev": 1,
+    "hash": "c6e11b24"
+  },
+  "ibjjf.scn.sweep_5050": {
+    "rev": 1,
+    "hash": "0053fee3"
+  },
+  "ibjjf.scn.takedown_after_pull": {
+    "rev": 1,
+    "hash": "84961533"
+  },
+  "ibjjf.scn.takedown_before_pull": {
+    "rev": 1,
+    "hash": "4ccb2fdd"
+  }
+}

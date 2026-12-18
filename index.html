@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- interactive-widget=resizes-content: the on-screen keyboard shrinks the
+         layout viewport, so sticky bars (Capture's Save) ride above it. -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
+    />
+    <!-- Pre-JS browser chrome colour per OS scheme (tokens.css --bg); theme.ts
+         prepends a managed meta once it runs. Keep in sync with vite.config.ts. -->
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#eff1f4" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a111e" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- Self-hosted Inter latin subset (src/app/ui/fonts.css); crossorigin is
+         mandatory for font preloads or the fetch is made twice. -->
+    <link
+      rel="preload"
+      href="/fonts/inter-latin-opsz.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <title>MatMind</title>
+    <script>
+      // Theme before first paint (plan §3.1) — mirrors src/app/ui/theme.ts.
+      try {
+        var matmindTheme = localStorage.getItem('matmind.theme');
+        if (matmindTheme === 'dark' || matmindTheme === 'light') {
+          document.documentElement.setAttribute('data-theme', matmindTheme);
+        }
+      } catch (e) {
+        // Storage blocked — fall through to the system scheme.
+      }
+      // Text size before first paint — mirrors screens/settings/textSizeStore.ts
+      // (only sm / lg / xl set the attribute; md is the default, no attribute).
+      try {
+        var matmindTextSize = localStorage.getItem('matmind.text-size');
+        if (matmindTextSize === 'sm' || matmindTextSize === 'lg' || matmindTextSize === 'xl') {
+          document.documentElement.setAttribute('data-text-size', matmindTextSize);
+        }
+      } catch (e) {
+        // Storage blocked — the default size.
+      }
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/app/main.tsx"></script>
+  </body>
+</html>

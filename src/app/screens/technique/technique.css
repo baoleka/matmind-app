@@ -1,0 +1,573 @@
+/*
+ * [F6b] Technique detail styles (SPEC §7) — consumes tokens.css variables
+ * only. The head is the kit's (SheetHeader, ActionBar, Situation, Cue). What
+ * is drawn here is the technique as the map draws it: its notes are the stops
+ * of one line in its category's colour (--tone, set by [data-tone] in
+ * tokens.css), its Flow tab that line with its stations. Words stay ink; the
+ * one amber is a branch's condition.
+ */
+
+/* ─── Detail scaffold ─────────────────────────────────────────────────── */
+
+.t-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+}
+
+/* The status in the head: the word is the fact, the rest explains it. */
+.t-srs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 6px;
+}
+
+.t-srs strong {
+  color: var(--text-1);
+}
+
+.t-tabbody {
+  min-height: 0;
+  padding-bottom: var(--sp-4);
+}
+
+/* The competition line (SPEC §7 "Rules"): only on a name that maps to a
+   rule; its room is held while its chunk and the profile load. */
+.t-competition {
+  padding-bottom: var(--sp-4);
+}
+
+.t-competition__placeholder {
+  /* About the line with a division (four rows and its link): the footer stays put. */
+  min-height: calc(var(--touch) * 3.5);
+}
+
+/* ─── Notes: the stops of one line (SPEC §7 Steps, §8, §10) ───────────── */
+
+/* A technique's notes read as a sequence to learn (shared/notesLayout.ts):
+   each `### subhead` or `**Label:**` line opens a section (the kit
+   SectionLabel and its step count), each top-level bullet is a numbered stop
+   on the line, its details sit under it in --text-2, and a decision branch
+   forks off the line as a condition chip with its answer underneath.
+   The line, its stops and its forks are the card's category colour; the
+   number inside a stop is ink on the ground the notes stand on (--ground), so
+   it reads on the page, a card and a sheet alike. Amber is the branch
+   condition and nothing else in the notes; "Otherwise" is the quiet chip. A
+   stop is one line tall (1.5 × --fs-ui, the notes' line height), so it sits
+   on the step's first line at every text size. */
+
+.t-notes {
+  /* The line's width, and where it runs: under the middle of the stops. */
+  --line: 5px;
+  --stop: calc(var(--fs-ui) * 1.5);
+  --line-x: calc(var(--stop) / 2 - var(--line) / 2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+  font-size: var(--fs-ui);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.t-notes code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  background: var(--raise);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+
+.t-para {
+  margin: 0;
+}
+
+.t-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.t-section__flow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+/* A section title: the kit SectionLabel's look (small / 600 / --text-2
+   caps) with the notes' rhythm; a condition label is its amber chip. */
+.t-subhead,
+.t-tree-label {
+  margin: 0;
+}
+
+.t-tree-label--condition {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+/* "· 5 steps" beside a title: quiet. */
+.t-section__count {
+  font-weight: 500;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.t-steps,
+.t-fork,
+.t-details {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.t-steps {
+  gap: var(--sp-3);
+}
+
+.t-fork {
+  gap: var(--sp-2);
+}
+
+.t-step,
+.t-fork > .t-branch {
+  position: relative;
+  min-height: var(--stop);
+  padding-left: calc(var(--stop) + var(--sp-3));
+}
+
+.t-step__num {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--stop);
+  height: var(--stop);
+  border-radius: var(--r-full);
+  background: var(--ground);
+  box-shadow: inset 0 0 0 3.5px var(--tone);
+  color: var(--text-1);
+  font-size: var(--fs-caption);
+  line-height: 1;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Unnumbered (notes to read): a category dot where the stop would be. */
+.t-step__dot {
+  position: absolute;
+  left: calc(var(--stop) / 2 - 3.5px);
+  top: calc(var(--stop) / 2 - 3.5px);
+  width: 7px;
+  height: 7px;
+  border-radius: var(--r-full);
+  background: var(--tone);
+}
+
+.t-step__text {
+  color: var(--text-1);
+}
+
+.t-details {
+  gap: var(--sp-1);
+  margin-top: var(--sp-1);
+  color: var(--text-2);
+}
+
+/* The line: from under one stop to the top of the next; into a fork that
+   follows, it runs on to the fork's first branch. */
+.t-steps--timeline > .t-step:not(:last-child)::after,
+.t-steps--timeline:has(+ .t-fork) > .t-step:last-child::after {
+  content: '';
+  position: absolute;
+  left: var(--line-x);
+  top: calc(var(--stop) - 1px);
+  bottom: calc(-1px - var(--sp-3));
+  width: var(--line);
+  background: var(--tone);
+}
+
+/* The fork: the line itself branches — down the branches (├ … └), a spur
+   into each chip. It hangs from the line when steps lead into it, from its
+   own top otherwise. */
+.t-fork > .t-branch::before,
+.t-fork > .t-branch::after {
+  content: '';
+  position: absolute;
+  left: var(--line-x);
+  background: var(--tone);
+}
+
+.t-fork > .t-branch::before {
+  top: 0;
+  bottom: calc(-1 * var(--sp-2));
+  width: var(--line);
+}
+
+/* The last branch ends at its chip (└)… */
+.t-fork > .t-branch:last-child::before {
+  bottom: calc(100% - var(--stop) / 2 - var(--line) / 2);
+  border-bottom-left-radius: var(--line);
+}
+
+/* …unless the steps go on after the fork (├ on to the next stop). */
+.t-fork:has(+ .t-steps--timeline) > .t-branch:last-child::before {
+  bottom: calc(-1px - var(--sp-3));
+  border-bottom-left-radius: 0;
+}
+
+.t-fork > .t-branch::after {
+  top: calc(var(--stop) / 2 - var(--line) / 2);
+  width: calc(var(--stop) / 2 + var(--sp-2) + 2px);
+  height: var(--line);
+  border-radius: 0 var(--line) var(--line) var(--line);
+}
+
+/* A branch: its condition chip on its own line, its answer under it. */
+.t-branch {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.t-branch__condition {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: var(--stop);
+  padding: 0 var(--sp-2);
+  border-radius: var(--r-xs);
+  background: color-mix(in oklab, var(--warning) 14%, var(--surface));
+  color: var(--warning);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  font-weight: 600;
+}
+
+.t-branch--neutral > .t-branch__condition {
+  background: var(--raise);
+  color: var(--text-2);
+}
+
+.t-branch__answer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin-top: var(--sp-1);
+  align-self: stretch;
+}
+
+.t-branch__response {
+  color: var(--text-1);
+}
+
+.t-branch__children {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding-left: var(--sp-3);
+  border-left: 2px solid var(--border-strong);
+}
+
+/* A branch inside an answer: the chip and its own answer, no fork lines. */
+.t-branch--nested {
+  margin-top: var(--sp-1);
+}
+
+/* A bullet (a step's detail, a sub-step, a loose note): a quiet dot. */
+.t-bullet {
+  position: relative;
+  padding-left: var(--sp-4);
+}
+
+.t-bullet::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 0.62em;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--text-3);
+}
+
+/* An arrow in a step ("→", "->"): a quiet glyph between the moves. */
+.t-arrow {
+  padding: 0 0.15em;
+  color: var(--text-3);
+  font-weight: 400;
+}
+
+.t-no-notes {
+  color: var(--text-3);
+  font-style: italic;
+  margin: var(--sp-2) 0;
+}
+
+/* ─── Self-test (§7: kit Reveal per block, cue hint, kit GradeRow) ─────── */
+
+.t-selftest-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+}
+
+/* What a self-test shows in the clear: the cue as the recall hint, and, on a
+   technique with no notes to veil, its trigger (kit Cue / Situation). */
+.t-selftest-hints {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-4);
+}
+
+/* One kit Reveal per thing to recall while testing (phase3 spec S-1, owner
+   decision 2026-10-28 "hide answers, keep cues"; compact = a 56 px floor
+   while hidden): a step's text and details beside its disc, a branch's
+   answer under its condition chip, a loose note. The kit owns the mask, the
+   veil and the reveal motion; here only the plate: a hidden unit sits on a
+   quiet plate with the notes' own radius, so consecutive steps read as
+   separate taps. Revealed, the plate goes and the unit lands exactly where
+   the plain notes render it. */
+.t-reveal.k-reveal--hidden {
+  border-radius: var(--r-sm);
+  background: var(--raise);
+}
+
+/* The rating block: the label, then the kit GradeRow (its own grid). A rule
+   above instead of a padded card, so the six buttons get the full content
+   width, as on the Review card (at 390 px a card's side padding left each
+   button about 46 px and "Blackout" ran past its border). */
+.t-rate {
+  margin-top: var(--sp-4);
+  padding-top: var(--sp-4);
+  border-top: 1px solid var(--border);
+}
+
+.t-rate__label {
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  margin-bottom: var(--sp-3);
+}
+
+/* ─── Why tab: the ideas behind the move ──────────────────────────────── */
+
+.t-concepts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.t-concept {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 14px var(--sp-4);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: var(--raise);
+  color: inherit;
+  font: inherit;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+
+.t-concept--tappable {
+  cursor: pointer;
+}
+
+.t-concept--tappable:active {
+  background: var(--overlay);
+}
+
+.t-concept__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+
+.t-concept__name {
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  font-weight: 600;
+}
+
+.t-concept__desc {
+  display: block;
+  margin-top: var(--sp-1);
+  font-size: var(--fs-label);
+  color: var(--text-2);
+  line-height: var(--lh-label);
+}
+
+/* ─── Flow tab: the line of this technique ────────────────────────────── */
+
+.t-flow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+}
+
+/* Station, stop, station: the line runs behind the marks, drawn by each item
+   but the last, from its own mark to the next one's. */
+.t-line {
+  --line: 6px;
+  --mark: 36px;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.t-line__item {
+  position: relative;
+}
+
+.t-line__item:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: calc(var(--mark) / 2 - var(--line) / 2);
+  top: 50%;
+  height: 100%;
+  width: var(--line);
+  background: var(--tone);
+}
+
+.t-line__stop {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--mark) minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--sp-3);
+  width: 100%;
+  min-height: 60px;
+  padding: var(--sp-1) 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-1);
+  font: inherit;
+  text-align: left;
+}
+
+.t-line__stop > * {
+  justify-self: center;
+}
+
+.t-line__stop--tap {
+  cursor: pointer;
+}
+
+/* A station is the map's: a rounded sign in ink, hollow. */
+.t-line__station {
+  width: 34px;
+  height: 18px;
+  border: 3px solid var(--text-1);
+  border-radius: var(--r-full);
+  background: var(--ground);
+}
+
+/* "You are here": the stop, ringed by the ground it stands on and by ink. */
+.t-line__here {
+  box-shadow:
+    0 0 0 2px var(--ground),
+    0 0 0 4px var(--text-1);
+}
+
+/* The end of the line. */
+.t-line__end {
+  width: 22px;
+  height: var(--line);
+  border-radius: 2px;
+  background: var(--tone);
+}
+
+.t-line__text {
+  display: flex;
+  flex-direction: column;
+  justify-self: stretch;
+  min-width: 0;
+}
+
+.t-line__caption {
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+.t-line__name {
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* ─── Video tab ───────────────────────────────────────────────────────── */
+
+.t-videotab {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+/* ─── Hover (pointer devices only — plan §6 Phase 4, H-1 / H-2 / H-8) ─── */
+
+/* A tap on Android / iOS would leave a hover state stuck, so every :hover
+   rule lives in (hover: hover). Every change rides --dur-fast, which both
+   reduced-motion switches zero. One step up from the ground it stands on,
+   the same step as its press. This block sits above the inline-style purge,
+   which stays last (tests/style-purge.test.ts). */
+@media (hover: hover) {
+  .t-concept--tappable:hover {
+    background: var(--overlay);
+  }
+
+  .t-line__stop--tap .t-line__name {
+    text-decoration: underline;
+    text-decoration-color: transparent;
+    text-underline-offset: 0.2em;
+    transition: text-decoration-color var(--dur-fast) var(--ease-out);
+  }
+
+  .t-line__stop--tap:hover .t-line__name {
+    text-decoration-color: currentColor;
+  }
+}
+
+/* ─── Inline-style purge (phase4 spec §5, P4-T7) ──────────────────────── */
+
+/* What DecisionTree used to paint inline, as rules keyed on a data attribute
+   (zero style={{ in the file): bullets indent 14 px a nesting level (the
+   legacy inline depth * 14), one rule per level up to BULLET_DEPTH_MAX (6);
+   depth 0 has none. */
+.t-bullet[data-depth='1'] {
+  margin-left: 14px;
+}
+
+.t-bullet[data-depth='2'] {
+  margin-left: 28px;
+}
+
+.t-bullet[data-depth='3'] {
+  margin-left: 42px;
+}
+
+.t-bullet[data-depth='4'] {
+  margin-left: 56px;
+}
+
+.t-bullet[data-depth='5'] {
+  margin-left: 70px;
+}
+
+.t-bullet[data-depth='6'] {
+  margin-left: 84px;
+}

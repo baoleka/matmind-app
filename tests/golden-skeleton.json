@@ -1,0 +1,278 @@
+{
+  "generator": "scripts/gen-golden-skeleton.ts",
+  "source": "tests/fixtures/test-deck.json",
+  "skeleton": {
+    "rankdir": "TB",
+    "ranker": "network-simplex",
+    "nodesep": 56,
+    "ranksep": 136,
+    "edgesep": 24,
+    "marginx": 16,
+    "marginy": 16,
+    "positionW": 120,
+    "positionH": 56
+  },
+  "input": {
+    "nodes": [
+      {
+        "id": "standing",
+        "width": 120,
+        "height": 56
+      },
+      {
+        "id": "side_control_top",
+        "width": 120,
+        "height": 56
+      },
+      {
+        "id": "closed_guard",
+        "width": 120,
+        "height": 56
+      },
+      {
+        "id": "mount",
+        "width": 120,
+        "height": 56
+      },
+      {
+        "id": "half_guard_bottom",
+        "width": 120,
+        "height": 56
+      },
+      {
+        "id": "back_control",
+        "width": 120,
+        "height": 56
+      },
+      {
+        "id": "single_leg_x",
+        "width": 120,
+        "height": 56
+      },
+      {
+        "id": "butterfly_guard",
+        "width": 120,
+        "height": 56
+      },
+      {
+        "id": "half_guard_top",
+        "width": 120,
+        "height": 56
+      },
+      {
+        "id": "de_la_riva",
+        "width": 120,
+        "height": 56
+      },
+      {
+        "id": "headquarters",
+        "width": 120,
+        "height": 56
+      },
+      {
+        "id": "north_south",
+        "width": 120,
+        "height": 56
+      },
+      {
+        "id": "turtle_attack",
+        "width": 120,
+        "height": 56
+      }
+    ],
+    "edges": [
+      {
+        "source": "standing",
+        "target": "side_control_top",
+        "weight": 3
+      },
+      {
+        "source": "standing",
+        "target": "closed_guard",
+        "weight": 3
+      },
+      {
+        "source": "closed_guard",
+        "target": "mount",
+        "weight": 3
+      },
+      {
+        "source": "half_guard_bottom",
+        "target": "closed_guard",
+        "weight": 1
+      },
+      {
+        "source": "half_guard_bottom",
+        "target": "side_control_top",
+        "weight": 3
+      },
+      {
+        "source": "half_guard_bottom",
+        "target": "back_control",
+        "weight": 3
+      },
+      {
+        "source": "half_guard_bottom",
+        "target": "single_leg_x",
+        "weight": 1
+      },
+      {
+        "source": "butterfly_guard",
+        "target": "half_guard_top",
+        "weight": 3
+      },
+      {
+        "source": "butterfly_guard",
+        "target": "back_control",
+        "weight": 3
+      },
+      {
+        "source": "de_la_riva",
+        "target": "single_leg_x",
+        "weight": 3
+      },
+      {
+        "source": "de_la_riva",
+        "target": "back_control",
+        "weight": 3
+      },
+      {
+        "source": "single_leg_x",
+        "target": "half_guard_top",
+        "weight": 3
+      },
+      {
+        "source": "single_leg_x",
+        "target": "side_control_top",
+        "weight": 3
+      },
+      {
+        "source": "single_leg_x",
+        "target": "back_control",
+        "weight": 3
+      },
+      {
+        "source": "single_leg_x",
+        "target": "standing",
+        "weight": 1
+      },
+      {
+        "source": "half_guard_top",
+        "target": "side_control_top",
+        "weight": 3
+      },
+      {
+        "source": "headquarters",
+        "target": "side_control_top",
+        "weight": 3
+      },
+      {
+        "source": "headquarters",
+        "target": "mount",
+        "weight": 3
+      },
+      {
+        "source": "side_control_top",
+        "target": "mount",
+        "weight": 3
+      },
+      {
+        "source": "side_control_top",
+        "target": "back_control",
+        "weight": 3
+      },
+      {
+        "source": "side_control_top",
+        "target": "north_south",
+        "weight": 1
+      },
+      {
+        "source": "mount",
+        "target": "back_control",
+        "weight": 3
+      },
+      {
+        "source": "turtle_attack",
+        "target": "back_control",
+        "weight": 3
+      }
+    ]
+  },
+  "result": {
+    "ids": [
+      "back_control",
+      "butterfly_guard",
+      "closed_guard",
+      "de_la_riva",
+      "half_guard_bottom",
+      "half_guard_top",
+      "headquarters",
+      "mount",
+      "north_south",
+      "side_control_top",
+      "single_leg_x",
+      "standing",
+      "turtle_attack"
+    ],
+    "xy": [
+      788, 1004, 766, 236, 1152, 620, 1228, 44, 852, 44, 564, 428, 814, 428, 978, 812, 252, 812,
+      628, 620, 590, 236, 990, 428, 76, 812
+    ],
+    "width": 1304,
+    "height": 1048
+  },
+  "positions": {
+    "back_control": {
+      "x": 788,
+      "y": 1004
+    },
+    "butterfly_guard": {
+      "x": 766,
+      "y": 236
+    },
+    "closed_guard": {
+      "x": 1152,
+      "y": 620
+    },
+    "de_la_riva": {
+      "x": 1228,
+      "y": 44
+    },
+    "half_guard_bottom": {
+      "x": 852,
+      "y": 44
+    },
+    "half_guard_top": {
+      "x": 564,
+      "y": 428
+    },
+    "headquarters": {
+      "x": 814,
+      "y": 428
+    },
+    "mount": {
+      "x": 978,
+      "y": 812
+    },
+    "north_south": {
+      "x": 252,
+      "y": 812
+    },
+    "side_control_top": {
+      "x": 628,
+      "y": 620
+    },
+    "single_leg_x": {
+      "x": 590,
+      "y": 236
+    },
+    "standing": {
+      "x": 990,
+      "y": 428
+    },
+    "turtle_attack": {
+      "x": 76,
+      "y": 812
+    }
+  }
+}

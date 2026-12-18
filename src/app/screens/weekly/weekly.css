@@ -1,0 +1,90 @@
+/* ─── Weekly theme picker (SPEC §7 "Weekly theme") ─────────────────────────
+   wt-* BEM on the v2 tokens only. The rows are the kit's .k-row (a
+   role="checkbox" button), so they keep its height, separators and pressed
+   state; only the check box is new, in ink like every other choice. The
+   footer's "Set theme" is the sheet's one main action. */
+
+.wt-picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.wt-intro,
+.wt-hint,
+.wt-empty,
+.wt-error {
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+.wt-intro,
+.wt-hint,
+.wt-empty {
+  color: var(--text-2);
+}
+
+.wt-error {
+  color: var(--danger);
+}
+
+.wt-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.wt-list {
+  padding: 0;
+  overflow: hidden;
+}
+
+.wt-row {
+  padding-inline: var(--sp-4);
+}
+
+/* The kit row's text column is a <div> in ListRow; here it sits inside a
+   button, so the parts are spans laid out as blocks. */
+.wt-row .k-row__body,
+.wt-row .k-row__primary,
+.wt-row .k-row__secondary {
+  display: block;
+}
+
+.wt-row:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.wt-check {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--r-xs);
+  color: var(--on-ink);
+}
+
+.wt-row.is-checked .wt-check {
+  border-color: var(--text-1);
+  background: var(--text-1);
+}
+
+/* Always reachable under a long list: the sheet body scrolls, the footer
+   sticks to its bottom edge over the sheet's own background. The body's
+   bottom padding (.k-sheet__content: --sp-8 + the safe area) lies outside
+   the sticky area, so the footer sticks that far lower — down to the edge —
+   and pads its own bottom instead: no row peeks out under the button. */
+.wt-footer {
+  position: sticky;
+  bottom: calc(-1 * (var(--sp-8) + var(--safe-b)));
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3) 0 calc(var(--sp-3) + var(--safe-b));
+  background: var(--ground);
+}

@@ -1,0 +1,27 @@
+[
+  {
+    "name": "half-guard Dogfight: inline conditions take their bold",
+    "input": "- If no grip on the far leg: drop the knee and drive through to come up on top\n- Otherwise: lift the near leg and come up on the open side",
+    "output": "- **If no grip on the far leg:** drop the knee and drive through to come up on top\n- **Otherwise:** lift the near leg and come up on the open side"
+  },
+  {
+    "name": "standing Single Leg: a label line and an inline condition",
+    "input": "### Single Leg, Outside Step\n\nIf he steps the leg to the outside:\n- Shoot the double (head on the inside) / push forward while lifting the far knee\n- If he grabs the wrist: circle the hand free → hook his heel and drive the forearm across his chest → when he lands, settle the hips and pass",
+    "output": "### Single Leg, Outside Step\n\n**If he steps the leg to the outside:**\n- Shoot the double (head on the inside) / push forward while lifting the far knee\n- **If he grabs the wrist:** circle the hand free → hook his heel and drive the forearm across his chest → when he lands, settle the hips and pass"
+  },
+  {
+    "name": "butterfly Back Take: nested details keep their nesting",
+    "input": "Goal: get the seatbelt and pull him onto you so the hooks slide in\n\n- Seatbelt first, then lean back and bring him with you\n   - Leaning in: grip the far hip\n   - Sitting back: grip the collar/shoulder\n- If the hooks do not go in: cross your feet over his hips, stretch him out, then turn back in for the second hook",
+    "output": "Goal: get the seatbelt and pull him onto you so the hooks slide in\n\n- Seatbelt first, then lean back and bring him with you\n  - Leaning in: grip the far hip\n  - Sitting back: grip the collar/shoulder\n- **If the hooks do not go in:** cross your feet over his hips, stretch him out, then turn back in for the second hook"
+  },
+  {
+    "name": "a pasted note: CRLF, stars, trailing spaces, ## sections",
+    "input": "## Setup\r\n* Knee in  \r\n* Elbow tight\r\n## Finish\r\n* Come up on the underhook\r\n",
+    "output": "### Setup\n- Knee in\n- Elbow tight\n\n### Finish\n- Come up on the underhook"
+  },
+  {
+    "name": "already in the house format: unchanged",
+    "input": "### Standing Entry (Collar and Knee)\n\n- Square up holding the collar and knee\n- **If he posts:** frame\n\n---\n*Added from inbox 2026-10-01*",
+    "output": "### Standing Entry (Collar and Knee)\n\n- Square up holding the collar and knee\n- **If he posts:** frame\n\n---\n*Added from inbox 2026-10-01*"
+  }
+]

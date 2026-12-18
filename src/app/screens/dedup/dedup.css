@@ -1,0 +1,196 @@
+/* ─── Dedup check (screens/dedup; SPEC §3 "One card per move per position", §7) ─
+   `dd-*` BEM on the v2 tokens only (tokens.css declares every custom property
+   read here — tests/f4-design.test.ts). What the app settled by itself is
+   NEUTRAL; only an open question stands on a tinted ground (its card's,
+   inbox.css), and only a repeat that blocks a save takes the warning tint.
+   Text stays at full --text-1 / --text-2 contrast on every tint; nothing is
+   dimmed. */
+
+/* ── The plan's summary line ── */
+
+.dd-summary {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  margin: 0;
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  color: var(--text-1);
+}
+
+.dd-summary__icon {
+  flex: none;
+  color: var(--text-2);
+}
+
+/* The lines left out, under a kit Disclosure that counts them. */
+.dd-covered__lines {
+  margin: 0;
+  padding-left: var(--sp-5);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-2);
+}
+
+/* ── The question of an entry: never a filled button ── */
+
+.dd-ask {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-3);
+}
+
+.dd-ask__title {
+  margin: 0;
+  font-size: var(--fs-title);
+  line-height: var(--lh-ui);
+  font-weight: 600;
+  color: var(--text-1);
+  overflow-wrap: anywhere;
+}
+
+.dd-ask__reason {
+  margin: 0;
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  color: var(--text-1);
+}
+
+/* Two answers side by side while each keeps 10rem; stacked at larger text. */
+.dd-ask__answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  width: 100%;
+}
+
+.dd-ask__answers > .k-btn {
+  flex: 1 1 10rem;
+}
+
+/* Side by side while each side keeps 14rem (a rem floor: a larger text size
+   stacks them), never more than two tracks. */
+.dd-compare {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(max(14rem, calc((100% - var(--sp-3)) / 2)), 1fr));
+  gap: var(--sp-3);
+  width: 100%;
+}
+
+.dd-compare__side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 0;
+  padding: var(--sp-3);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+}
+
+.dd-compare__label {
+  margin: 0;
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.dd-compare__name {
+  margin: 0;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  font-weight: 600;
+  color: var(--text-1);
+  overflow-wrap: anywhere;
+}
+
+.dd-compare__meta {
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-2);
+}
+
+.dd-compare__side > .k-when {
+  margin-block: var(--sp-1);
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+}
+
+.dd-compare__lines {
+  margin: 0;
+  padding-left: var(--sp-5);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-1);
+  overflow-wrap: anywhere;
+}
+
+/* ── The repeat line under a name field ── */
+
+.dd-repeat {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-top: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-sm);
+}
+
+.dd-repeat--warning {
+  --box: color-mix(in oklab, var(--warning) 14%, var(--surface));
+}
+
+.dd-repeat__icon {
+  flex: none;
+  color: var(--text-2);
+}
+
+.dd-repeat--warning .dd-repeat__icon {
+  color: var(--warning);
+}
+
+.dd-repeat__text {
+  flex: 1 1 12rem;
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-1);
+  overflow-wrap: anywhere;
+}
+
+/* The editor's note after "Add to": what was added, saved only on Save. */
+.dd-status {
+  margin: 0;
+  padding: var(--sp-3) 14px;
+  border-radius: var(--r-sm);
+  background: var(--raise);
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  color: var(--text-1);
+}
+
+/* ── The Apply gate: why Apply waits, and the way to it ── */
+
+.dd-gate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+/* The button's words stand on the dock's edges: its sides are only room to press. */
+.dd-gate > .k-btn {
+  margin-inline: calc(var(--sp-3) * -1);
+  padding-inline: var(--sp-3);
+}
+
+.dd-gate__text {
+  flex: 1 1 12rem;
+  margin: 0;
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  color: var(--text-1);
+}

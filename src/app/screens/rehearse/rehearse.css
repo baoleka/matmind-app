@@ -1,0 +1,396 @@
+/* ─── Rehearse (Phase 3 spec §3.4 / §4; P3-T6) ─────────────────────────────
+   rh-* BEM on the v2 tokens only (no compat alias). The stage reads ONE
+   runtime channel, --rh-phase-color (declared in tokens.css, set inline on
+   main.rh-session from the phase), for the countdown arc and the intro's
+   stop: shapes, never words. Accent: the setup's "Start session" and the done
+   screen's "Journal insights" are each state's one filled button; the stage
+   has none — its one moment is the clock turning --accent-text for the last
+   five seconds. Motion: transform/opacity/colour only; the countdown arc is
+   a 1 s linear sweep per whole second (--dur-tick, 0ms under reduced
+   motion, where the arc steps once a second). */
+
+/* ── Setup ── */
+
+.rh-setup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.rh-phases {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+/* The phase's session colour on its chip. Mirrors rehearseLogic's
+   LEGACY_COLOR_VARS (pinned by tests/f9-rehearse-screen.test.tsx) — a class
+   per legacy colour instead of an inline style. */
+.rh-dot {
+  flex: none;
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-3);
+}
+
+.rh-dot[data-color='cyan'] {
+  background: var(--phase-cyan);
+}
+
+.rh-dot[data-color='green'] {
+  background: var(--phase-green);
+}
+
+.rh-dot[data-color='red'] {
+  background: var(--phase-red);
+}
+
+.rh-dot[data-color='yellow'] {
+  background: var(--phase-yellow);
+}
+
+/* B22: a selected chip is inverted (--text-1 fill, --bg ink), so the
+   page-theme phase colour sits on the opposite luminance — the dark theme's
+   yellow on the near-white fill, the light theme's blue on the near-black
+   one, under 3:1. The dot is ringed in the chip's own ink, which reads on
+   the fill and around every phase colour (tests/f4-design.test.ts): an
+   outline, as an in-flow control casts no shadow. */
+.k-chip--selected .rh-dot {
+  outline: 1.5px solid currentColor;
+}
+
+.rh-total {
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+  color: var(--text-2);
+}
+
+.rh-nophase {
+  margin: 0;
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+  color: var(--text-2);
+  text-align: center;
+}
+
+/* ── The sheet: what to rehearse ── */
+
+.rh-list {
+  margin-top: var(--sp-2);
+}
+
+.rh-found {
+  margin: var(--sp-3) 0 0;
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+  color: var(--text-2);
+}
+
+/* The line that says why a name is in the list. */
+.rh-line {
+  display: block;
+}
+
+.rh-row__end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.rh-check {
+  flex: none;
+  color: var(--text-1);
+}
+
+/* ── Session stage ── */
+
+.rh-session {
+  max-width: var(--content-max);
+  margin: 0 auto;
+  /* Exactly one screen tall: the tab bar has stepped aside (session mode),
+     what is left of it is --bar-h. */
+  min-height: calc(100dvh - var(--bar-h));
+  display: flex;
+  flex-direction: column;
+  padding: 0 var(--gutter) calc(var(--sp-4) + var(--below));
+}
+
+/* The stage is the pause layer's box: the button fills it BEHIND the
+   content (z 0), the content sits above it (z 1) but lets taps through, so
+   "tap anywhere" still pauses while the prompts stay plain text for AT.
+   It is ONE grid cell that the body and the paused region share (B21), so
+   the region is the body's own box, never the whole stage: centred on the
+   stage — which centres ring + prompts — the words sat below the ring's
+   centre and crossed its lower arc. */
+.rh-stage {
+  position: relative;
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  padding: var(--sp-4) 0;
+}
+
+.rh-pause {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: var(--r-lg);
+  color: inherit;
+  cursor: pointer;
+}
+
+.rh-body {
+  position: relative;
+  z-index: 1;
+  grid-area: 1 / 1;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-5);
+  width: 100%;
+  transition: opacity var(--dur-base) var(--ease-out);
+}
+
+.rh-body--paused {
+  opacity: 0.3;
+}
+
+/* The body's box (the same grid cell, painted after it): during the lead-in
+   and the intro card the words sit centred on that whole body (the lead-in's
+   digit, title and note together), dimmed under them. */
+.rh-paused {
+  position: relative;
+  z-index: 1;
+  grid-area: 1 / 1;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  text-align: center;
+}
+
+/* The countdown: the ring is the body's first item, so the words go to the
+   body's end — over the prompt box (96px or more, plus the ring's 20px gap:
+   room for the title and the hint even at text size XL), never the ring. */
+.rh-stage:has(.rh-ring) > .rh-paused {
+  justify-content: flex-end;
+}
+
+.rh-paused__title {
+  margin: 0;
+  font-size: var(--fs-display);
+  line-height: var(--lh-display);
+  font-weight: var(--fw-sign);
+  letter-spacing: var(--ls-sign);
+}
+
+.rh-paused__hint {
+  margin: 0;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  color: var(--text-2);
+}
+
+.rh-end {
+  position: relative;
+  z-index: 2;
+}
+
+/* ── Prepare (lead-in): the full countdown token, H-4 ── */
+
+.rh-prepare {
+  color: var(--text-1);
+}
+
+.rh-title {
+  margin: 0;
+  text-align: center;
+  font-size: var(--fs-heading);
+  line-height: var(--lh-heading);
+  font-weight: 600;
+}
+
+.rh-note {
+  margin: 0;
+  text-align: center;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  font-style: italic;
+  color: var(--text-2);
+}
+
+/* ── Phase intro card (H-5) ── */
+
+.rh-intro {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  text-align: center;
+}
+
+/* The phase's stop, in its colour: the dot of its chip, arrived at. */
+.rh-intro__stop {
+  width: 56px;
+  height: 56px;
+  margin-bottom: var(--sp-2);
+  border: 12px solid var(--rh-phase-color);
+  border-radius: var(--r-full);
+}
+
+/* The stage's one moment while it shows: the next phase's name, on a sign. */
+.rh-intro__name {
+  margin: 0;
+  font-size: var(--fs-sign);
+  line-height: var(--lh-sign);
+  font-weight: var(--fw-sign);
+  letter-spacing: var(--ls-sign);
+}
+
+.rh-intro__meta {
+  margin: 0;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  color: var(--text-2);
+}
+
+/* ── Countdown ring (H-6, D14) ── */
+
+/* One whole second per state change, swept linearly over the next second:
+   the browser interpolates the arc at the display's own rate (120 Hz-safe),
+   React only commits once a second. Each target is where the time will be
+   when that second ends (A8, RehearseScreen), so the sweep follows the time
+   left and ends empty at zero. Paused, the target is the time left itself,
+   so the still ring matches its stopped clock. */
+.rh-ring .k-ring__arc {
+  transition: stroke-dashoffset var(--dur-tick, 1000ms) linear;
+}
+
+/* A8: a countdown's ring enters FULL and sweeps to its first target over
+   the first second (a fresh element has no previous value to transition
+   from). Under reduced motion --dur-tick is 0ms, so nothing sweeps. */
+@starting-style {
+  .rh-ring .k-ring__arc {
+    stroke-dashoffset: 0;
+  }
+}
+
+.rh-ringlabel {
+  line-height: 1;
+}
+
+/* Capped inside the 280 px ring (OQ-10); .k-countdown keeps the tabular,
+   ss01 display cut. The last five seconds are the screen's one accent. */
+.k-countdown.rh-clock {
+  display: block;
+  font-size: min(var(--fs-countdown), 96px);
+  color: var(--text-1);
+  transition: color var(--dur-base) var(--ease-out);
+}
+
+.k-countdown.rh-clock[data-tone='accent'] {
+  color: var(--accent-text);
+}
+
+/* ── Prompts (H-7) ── */
+
+.rh-prompts {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  width: 100%;
+  min-height: 96px;
+}
+
+/* Room for the imagery line too, so the ring does not shift as it appears. */
+.rh-prompts--imagery {
+  min-height: 136px;
+}
+
+.rh-prompt {
+  margin: 0;
+  max-width: 420px;
+  text-align: center;
+  font-size: var(--fs-heading);
+  line-height: 1.35;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.rh-prompt__line {
+  display: block;
+}
+
+.rh-prompt__imagery {
+  margin: 0;
+  max-width: 420px;
+  text-align: center;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  color: var(--text-2);
+}
+
+/* ── Done (H-10) ── */
+
+.rh-done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-5);
+  padding-top: var(--sp-5);
+  text-align: center;
+}
+
+.rh-done__title {
+  margin: 0;
+  font-size: var(--fs-heading);
+  line-height: var(--lh-heading);
+  font-weight: 600;
+}
+
+.rh-done__sub {
+  margin: var(--sp-2) 0 0;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  color: var(--text-2);
+}
+
+.rh-cue {
+  width: 100%;
+  gap: var(--sp-2);
+}
+
+.rh-cue__text {
+  margin: 0;
+  font-size: var(--fs-heading);
+  line-height: var(--lh-heading);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.rh-cue__name {
+  margin: 0;
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+  color: var(--text-2);
+}
+
+/* The other two ways on share a line: the dock leaves the page its room. */
+.rh-done__more {
+  display: flex;
+  gap: var(--sp-2);
+}

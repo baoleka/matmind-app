@@ -1,0 +1,70 @@
+/* ─── Search (src/app/search; SPEC §7 "Search") ──────────────────────────────
+   `se-*` BEM, tokens only. The field, the rows, the labels and the sheet are
+   the kit's; this sheet lays out what only a result has: the line that says
+   why it is here, a concept's definition, the glyph of a thing with no place
+   on the map. */
+
+.se-field {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The field is the head: the first group stands right under it. */
+.se-results > section:first-child > .k-section-label {
+  margin-top: var(--sp-2);
+}
+
+.se-list .k-row {
+  --row-sep-inset: calc(var(--row-pad-x) + var(--row-avatar) + var(--sp-3));
+}
+
+/* A name is what you look for: `.k-list--wrap` wraps it whole, never cut. */
+
+.se-where,
+.se-line {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.se-mark {
+  background: none;
+  color: var(--text-1);
+  font-weight: 600;
+}
+
+.se-near {
+  margin: var(--sp-2) 0 0;
+  color: var(--text-2);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+}
+
+/* The definition hangs under its concept's name, closed by the row's hairline. */
+.se-def {
+  position: relative;
+  padding: 0 var(--row-pad-x) var(--sp-2) calc(var(--row-pad-x) + var(--row-avatar) + var(--sp-3));
+}
+
+.se-def:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: calc(var(--row-pad-x) + var(--row-avatar) + var(--sp-3));
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: var(--border);
+}
+
+.se-def__line {
+  margin: 0 0 var(--sp-2);
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+}
+
+.se-def__none {
+  margin: 0 0 var(--sp-2);
+  color: var(--text-2);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+}

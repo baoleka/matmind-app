@@ -1,0 +1,54 @@
+/* Rules (SPEC §7 "Rules") — the technique page's competition line (lazy:
+   loads with CompetitionLine only). The verdict badges are rules.css's
+   `.ru-verdict` look, restated here so this chunk stands alone. */
+
+.ru-line {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-2);
+}
+
+.ru-line__head,
+.ru-line__ask {
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-2);
+}
+
+.ru-line__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ru-line__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.ru-line__org {
+  min-width: 7.5em;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.ru-line__attire {
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-2);
+}
+
+.ru-line .ru-verdict {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+}

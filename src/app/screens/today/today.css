@@ -1,0 +1,298 @@
+/* ─── Today (SPEC §7) ───────────────────────────────────────────────────────
+   td-* BEM. The week's sign is the screen's one moment (--fs-sign); every
+   other card opens on its own title (kit TitledCard), so they stack with the
+   same small air between them and no heading in it. The accent is nowhere but
+   on the drill's "due" (drill.css). Motion: the page's own entrance, the
+   week's line, the links' underline. */
+
+/* ── The cards: one column in the order of the day, two on a desktop ── */
+
+.td-cols,
+.td-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.td-col .td-quiet {
+  margin: 0;
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  color: var(--text-2);
+}
+
+/* The ways on keep the same air as the cards around them. */
+.td-col > .k-linkcards {
+  gap: var(--sp-3);
+}
+
+/* ── The week's sign ── */
+
+.td-week {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.td-week__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+
+.td-week .k-section-label {
+  margin: 0;
+}
+
+/* Change ends where the sign's text does; its target is taller than the line. */
+.td-week__head .k-btn {
+  margin: calc(var(--sp-3) * -1);
+  padding-inline: var(--sp-3);
+}
+
+.td-week__pick {
+  margin: var(--sp-1) 0 0;
+  font-size: var(--fs-display);
+  line-height: var(--lh-display);
+  font-weight: var(--fw-sign);
+  letter-spacing: var(--ls-sign);
+  text-wrap: balance;
+}
+
+.td-week__line {
+  margin: 0;
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  color: var(--text-2);
+}
+
+.td-week__nums {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--sp-3);
+  margin: var(--sp-2) 0 0;
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  color: var(--text-2);
+}
+
+.td-week__nums strong {
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.td-week__all {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.td-week > .k-btn {
+  margin-top: var(--sp-2);
+}
+
+/* A new week asks one thing: the same theme, or another. */
+.td-week__keep {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
+}
+
+.td-week__keep .td-week__line {
+  margin-right: var(--sp-2);
+}
+
+/* ── The theme: one line per position, each a link ── */
+
+/* The names together are the screen's one moment, so their size is the list's. */
+.td-theme {
+  margin: calc(var(--sp-1) * -1) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-sign);
+  line-height: var(--lh-sign);
+  font-weight: var(--fw-sign);
+  letter-spacing: var(--ls-sign);
+}
+
+/* More names than the sign holds at its own size: a list, a step smaller. */
+.td-theme--many {
+  font-size: var(--fs-title);
+  line-height: var(--lh-title);
+  letter-spacing: var(--ls-tight);
+}
+
+.td-theme__stop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--sp-3);
+  padding-block: 2px;
+  color: var(--text-1);
+  text-decoration: none;
+}
+
+.td-theme__name {
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+
+.td-theme__due {
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+  font-weight: 400;
+  letter-spacing: normal;
+  color: var(--text-2);
+}
+
+/* ── Card pieces ── */
+
+.td-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+/* ── What's fading: the name and its score, then the counts and a way on ── */
+
+.td-fading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.td-fade {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px var(--sp-3);
+}
+
+/* The whole row answers for the name; the rescue, drawn after it, for itself. */
+.td-fade__name::after {
+  content: '';
+  position: absolute;
+  inset: calc(var(--sp-1) * -1) 0;
+}
+
+.td-fade__name {
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  font-weight: 600;
+  color: var(--text-1);
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+.td-fade__score {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  color: var(--text-2);
+}
+
+.td-fade__counts {
+  align-self: start;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-2);
+}
+
+.td-fade__rescue {
+  position: relative;
+  justify-self: end;
+  margin-block: calc(var(--sp-3) * -1);
+}
+
+/* ── Off the mat (SPEC §7): the planner's card, secondary actions only ── */
+
+/* The title is the way to the week: a section's title that goes somewhere. */
+.td-offmat__week {
+  margin-block: calc(var(--sp-4) * -1);
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.td-offmat .om-belt {
+  flex: 0 1 148px;
+}
+
+.td-offmat__headline,
+.td-offmat__detail,
+.td-offmat__context {
+  margin: 0;
+}
+
+.td-offmat__headline {
+  font-size: var(--fs-title);
+  line-height: var(--lh-title);
+  font-weight: 600;
+  letter-spacing: var(--ls-tight);
+}
+
+.td-offmat__detail,
+.td-offmat__context {
+  margin-top: var(--sp-1);
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+}
+
+.td-offmat__detail {
+  color: var(--text-2);
+}
+
+/* ── Hover (pointer devices only) ── */
+
+/* The names are links: each underlines in its own ink, laid out at rest. */
+@media (hover: hover) {
+  .td-theme__name {
+    text-decoration: underline;
+    text-decoration-color: transparent;
+    text-underline-offset: 0.2em;
+    transition: text-decoration-color var(--dur-fast) var(--ease-out);
+  }
+
+  .td-fade__name {
+    text-decoration: underline;
+    text-decoration-color: transparent;
+    text-underline-offset: 0.2em;
+    transition: text-decoration-color var(--dur-fast) var(--ease-out);
+  }
+
+  .td-theme__stop:hover .td-theme__name,
+  .td-fade__name:hover {
+    text-decoration-color: currentColor;
+  }
+}
+
+/* ── Two columns: the week and its drill, then the rest of the day ── */
+
+@media (min-width: 1024px) {
+  .td-cols {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: var(--sp-4);
+  }
+
+  .td-col {
+    flex: 1 1 0;
+  }
+
+  .td-col:first-child {
+    flex-grow: 1.12;
+  }
+}

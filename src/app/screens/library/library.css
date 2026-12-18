@@ -1,0 +1,398 @@
+/* ─── Library (screens/library; phase4 spec §3.1, §3.2, §4.3 D-3/D-4, §5) ─────
+   `lb-*` BEM, v2 tokens only (tokens.css declares every custom property read
+   here — tests/f4-design.test.ts). The rows, avatars, separators, flush card
+   and `k-list--virtual` are the kit's (the "phase 4 kit" block); this sheet
+   lays out the list's toolbar, the two panes, the position pane's header,
+   the editors and the concept picker. Every hover rule sits in
+   @media (hover: hover). */
+
+/* ── The list ── */
+
+.lb-places,
+.lb-results {
+  margin-top: var(--sp-3);
+}
+
+/* A section's name, and for the first one the order at the end of its line:
+   the choice is as tall as a finger, the line as tall as its words. */
+.lb-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  margin: var(--sp-6) 0 var(--sp-2);
+}
+
+.lb-head > .k-section-label {
+  margin: 0;
+  white-space: nowrap;
+}
+
+.lb-head > .k-inselect,
+.lb-head > .k-link {
+  flex: none;
+  /* On a line of its own (XL text at 320 px) it stays at the end: never read as the next heading. */
+  margin-inline-start: auto;
+  margin-block: calc(var(--sp-3) * -1);
+}
+
+/* How well the cards are known, on the name's line; how many are due, on the
+   line under it. */
+.lb-row__end {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  align-self: flex-start;
+}
+
+.lb-row__end > .k-marks,
+.lb-row__end > .k-mastery {
+  height: var(--lh-ui);
+}
+
+.lb-row__due {
+  margin-top: 1px;
+  color: var(--accent-text);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Two panes at ≥ 840px (D-3 / D-4; the markup exists only there) ── */
+
+.lb-split {
+  display: grid;
+  grid-template-columns: var(--pane-list-w) minmax(0, 1fr);
+  gap: var(--sp-5);
+  align-items: start;
+}
+
+.lb-split__list {
+  min-width: 0;
+}
+
+/* The detail sticks under the top edge and scrolls on its own, so the list
+   never scrolls out from under it. */
+.lb-split__detail {
+  position: sticky;
+  top: calc(var(--safe-t) + var(--sp-4));
+  min-width: 0;
+  max-height: calc(100dvh - var(--sp-8));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding-left: var(--sp-5);
+  border-left: 1px solid var(--border);
+}
+
+/* ── Position pane (LibraryPositionView variant="pane") ── */
+
+/* The actions stay beside the heading while the name fits on ONE line next
+   to them; otherwise the head wraps and they drop under it, still at the
+   right edge. The heading's flex basis is its max-content width, so a name
+   wraps only once it is wider than the whole pane. Beside the labelled
+   "New technique" (follow-up A5) a 840–870px pane left the title ~112px,
+   and `overflow-wrap: anywhere` split "Competition & Progression" mid-word
+   (smoke: "desktop 840…"). */
+.lb-pane__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  min-height: var(--touch);
+}
+
+.lb-pane__heading {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-top: var(--sp-1);
+}
+
+.lb-pane__title {
+  margin: 0;
+  font-size: var(--fs-heading);
+  line-height: var(--lh-heading);
+  font-weight: 600;
+  letter-spacing: var(--ls-tight);
+  overflow-wrap: anywhere;
+}
+
+.lb-pane__subtitle {
+  margin: 2px 0 0;
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  color: var(--text-2);
+}
+
+.lb-pane__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-left: auto;
+}
+
+/* ── A position's page: its techniques (R-4..R-6), then notes and videos ── */
+
+/* When to do it, up to two lines: the technique's page has all of it. */
+.lb-techlist .k-row__secondary {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+/* One stop, level with the disc and the pencil. */
+.lb-techlist .lb-row__end {
+  align-items: center;
+  align-self: center;
+}
+
+/* The pencil is beside every row: it waits, it does not call. */
+.lb-techlist .k-row__action > .k-iconbtn {
+  color: var(--text-3);
+}
+
+/* Where "Notes and videos" lands: their first heading stays clear of the edge. */
+.lb-after {
+  scroll-margin-top: var(--safe-t);
+}
+
+.lb-after:focus {
+  outline: none;
+}
+
+/* `k-list--virtual` rows carry paint containment, which would clip a focus
+   ring drawn outside them: draw it inside. */
+.lb-techlist .k-row__main:focus-visible,
+.lb-techlist .k-row__action .k-iconbtn:focus-visible {
+  outline-offset: -2px;
+}
+
+/* ── Editors (EditorSheet, PositionEditor, TechniqueEditor) ── */
+
+/* An editor's name sits between its two ways out, Cancel and Save; with large
+   text on a small phone it takes a second line rather than lose its end. */
+.lb-sheet__title {
+  /* Between Cancel and Save: its longest word fits at 320 px with the largest text. */
+  font-size: min(var(--fs-title), 6.4vw);
+  overflow: visible;
+  text-align: center;
+  text-wrap: balance;
+  white-space: normal;
+}
+
+.lb-sheet__discard {
+  margin-bottom: var(--sp-4);
+}
+
+/* The groups of fields: space sets one apart from the next. */
+.lb-ed {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-8);
+}
+
+.lb-ed__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  min-width: 0;
+}
+
+.lb-ed__title {
+  margin: 0;
+  font-size: var(--fs-title);
+  line-height: var(--lh-title);
+  font-weight: 600;
+  letter-spacing: var(--ls-tight);
+}
+
+.lb-ed .k-field {
+  min-width: 0;
+  margin: 0;
+}
+
+.lb-ed__fields,
+.lb-ed__notes,
+.lb-ed__pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-4);
+}
+
+.lb-ed__pair {
+  gap: var(--sp-8);
+}
+
+/* What a control would say, where there is nothing to choose. */
+.lb-ed__fixed {
+  display: flex;
+  align-items: center;
+  min-height: var(--touch);
+  margin: 0;
+  color: var(--text-2);
+}
+
+.lb-ed__hint,
+.lb-ed__missing {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+.lb-ed__missing {
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+}
+
+.lb-ed__write {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+/* The card as it will read, on its own ground. */
+.lb-ed__read {
+  align-self: start;
+  min-width: 0;
+  padding: var(--sp-3) var(--sp-4) var(--sp-4);
+  border-radius: var(--r-md);
+}
+
+.lb-ed__tag {
+  margin: 0 0 var(--sp-2);
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  font-weight: 600;
+}
+
+.lb-ed__danger {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+/* Short fields in pairs, the notes beside their preview: the box is then as
+   long as its text, so the two sides stay level. */
+@media (min-width: 840px) {
+  .lb-ed__fields,
+  .lb-ed__notes,
+  .lb-ed__pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--sp-6);
+  }
+
+  .lb-ed__notes .k-textarea {
+    max-height: none;
+  }
+}
+
+/* NotesPreview's placeholder while the notes are blank. */
+.lb-notes__empty {
+  margin: 0;
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  color: var(--text-3);
+}
+
+/* VideoManager: the remove control once armed (a second tap removes). */
+.k-iconbtn.lb-video-remove--armed,
+.k-iconbtn.lb-video-remove--armed:active:not(:disabled) {
+  color: var(--danger);
+}
+
+/* ── Concept picker (ConceptPicker) ── */
+
+.lb-cp,
+.lb-cp__ai {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.lb-cp__group {
+  padding-bottom: var(--sp-3);
+}
+
+.lb-cp__layer {
+  margin: 0 0 var(--sp-2);
+}
+
+.lb-cp__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+/* Each layer group is a `k-list--virtual` child, so its paint containment
+   would clip the 2px-offset ring of a chip that starts or ends a line: draw
+   it inside the pill (over its 1px hairline), like the technique rows. */
+.lb-cp__group .k-chip:focus-visible {
+  outline-offset: -2px;
+}
+
+/* ── Hover (pointer devices only — §4.4 H-1 / H-9) ── */
+
+@media (hover: hover) {
+  /* The armed remove stays danger under the kit's icon-button hover. */
+  .k-iconbtn.lb-video-remove--armed:hover:not(:disabled) {
+    color: var(--danger);
+  }
+}
+
+/* ── The AI's ideas of concepts (SuggestionList.tsx) ── */
+
+.lb-sugg {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lb-sugg__row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  padding-block: var(--sp-3);
+}
+
+.lb-sugg__row:not(:last-child) {
+  border-bottom: 1px solid var(--border);
+}
+
+.lb-sugg__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.lb-sugg__name,
+.lb-sugg__meta,
+.lb-sugg__why {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.lb-sugg__name {
+  color: var(--text-1);
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  font-weight: 600;
+}
+
+.lb-sugg__meta,
+.lb-sugg__why {
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+.lb-sugg__why {
+  margin-top: var(--sp-1);
+  color: var(--text-1);
+}
