@@ -6084,6 +6084,21 @@ installed the live app and opened it offline. The gates on 9992d50: lint, check,
 53/53, a11y 588 scans / 0 blocking / 0 warnings, the graph's load path 286 239 B (481 B to spare).
 Both devices confirmed on 9992d50 (owner, 2026-12-17).
 
+**Belt release (no migration).** The belt is picked in Settings, white to black, and drawn on Today
+and Off the mat (§3, §7 Today, Settings and Rules); white stands in until one is. "For your game" in
+the Rules holds for every belt, and the Ask prompt names none. Code only: the belt is the synced
+input the Rules already read, so an older version reads it as before.
+
+Released 2026-12-23 (the agent deployed on the owner's "push both repos and deploy once the checks
+pass"). The D1 bookmark before the deploy:
+`000001ba-00000002-0000514a-563985f4878a4e32fff08d11410c1d5a`; `migrations/` is unchanged since
+9992d50. `npm run deploy` of 7cd4d01 → Worker `fffb74e9-724e-40bf-a8a4-bf0b049cd6d0` at 100 % (it
+replaced `76aa91d5`, 9992d50's code with the AI key renewed on 2026-12-18 — the rollback point). `/`
+answers 200, `/api/health` 401, all 188 files of the offline list are the build's byte for byte, with
+its service worker, and the Settings chunk carries 7cd4d01. The gates on 7cd4d01: lint, check, 6 272
+tests, smoke 54/54, a11y 588 scans / 0 blocking / 0 warnings, the graph's load path 286 151 B (569 B
+to spare).
+
 ## 15. Legacy feature checklist (must-have in v1)
 
 Progressive disclosure graph · meta-edges with counts · chain player with trigger+cue
