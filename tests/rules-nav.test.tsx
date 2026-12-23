@@ -429,4 +429,71 @@ describe('"Set your division" starts on the belt picked for "Can I…?" (review 
     expect(rows?.find((r) => r.key === 'belt')?.value).toBe('brown');
     await m.unmount();
   });
+
+  /** The form alone, re-rendered as the live query would. Born 2000: no masters to offer in 2026. */
+  async function form() {
+    if (dom === null) throw new Error('no fake DOM');
+    const offmat = await import('../src/app/db/offmat');
+    const save = offmat.setOffmatEntries as unknown as ReturnType<typeof vi.fn>;
+    save.mockClear();
+    const { DivisionForm } = await import('../src/app/screens/rules/DivisionForm');
+    const { createRoot } = await import('react-dom/client');
+    const container = dom.document.createElement('div');
+    const root = createRoot(container as unknown as Element);
+    const stored = (profile: RulesProfile | null) =>
+      act(async () => root.render(<DivisionForm profile={profile} year={2026} />));
+    const el = (tag: string): FakeElement => {
+      const found = [...container.walk()].find((e) => e.localName === tag);
+      if (found === undefined) throw new Error(`no <${tag}>`);
+      return found;
+    };
+    const change = (tag: string, value: string) =>
+      act(async () => {
+        (reactProps(el(tag)).onChange as (e: unknown) => void)({ target: { value } });
+      });
+    await stored(null);
+    return {
+      stored,
+      belt: () => reactProps(el('select')).value,
+      tapBelt: (belt: string) => change('select', belt),
+      typeBorn: (year: string) => change('input', year),
+      saved: async () => {
+        await act(async () => {
+          (reactProps(el('form')).onSubmit as (e: unknown) => void)({ preventDefault() {} });
+          await Promise.resolve();
+        });
+        return save.mock.calls[0]?.[0] as unknown;
+      },
+      unmount: () => act(async () => root.unmount()),
+    };
+  }
+
+  it('a belt that arrives while the sheet is open shows there, and a Save of the year leaves it', async () => {
+    const f = await form();
+    expect(f.belt()).toBe('white');
+    await f.typeBorn('2000');
+    await f.stored({ belt: 'purple', born: null, masters: false });
+    expect(f.belt()).toBe('purple');
+    expect(await f.saved()).toEqual([{ scope: 'profile', key: 'born', value: 2000 }]);
+    await f.unmount();
+  });
+
+  it('a belt tapped in the sheet is the last word, whatever arrives meanwhile', async () => {
+    const f = await form();
+    await f.tapBelt('brown');
+    await f.stored({ belt: 'purple', born: null, masters: false });
+    expect(f.belt()).toBe('brown');
+    expect(await f.saved()).toEqual([{ scope: 'profile', key: 'belt', value: 'brown' }]);
+    await f.unmount();
+  });
+
+  it('no belt anywhere: a Save stores the one the sheet shows', async () => {
+    const f = await form();
+    await f.typeBorn('2000');
+    expect(await f.saved()).toEqual([
+      { scope: 'profile', key: 'belt', value: 'white' },
+      { scope: 'profile', key: 'born', value: 2000 },
+    ]);
+    await f.unmount();
+  });
 });

@@ -10,7 +10,7 @@ import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { compScope } from '../src/shared/offmatEntry';
 import { foldOffmat } from '../src/shared/offmatWeek';
-import type { RulesProfile } from '../src/shared/rules/types';
+import type { Belt, RulesProfile } from '../src/shared/rules/types';
 import { CAN_I_PARAM, rulesCanIPath } from '../src/app/nav';
 
 vi.mock('../src/app/db/offmat', () => ({
@@ -25,7 +25,7 @@ const { RulesHub, divisionLine } = await import('../src/app/screens/rules/RulesH
 const { FederationPage } = await import('../src/app/screens/rules/FederationPage');
 const { ComparePage, compareRows, differs } = await import('../src/app/screens/rules/ComparePage');
 const { viewOf } = await import('../src/app/screens/rules/RulesScreen');
-const { parseBorn } = await import('../src/app/screens/rules/DivisionForm');
+const { DivisionForm, parseBorn } = await import('../src/app/screens/rules/DivisionForm');
 
 const TODAY = '2026-10-27';
 const YEAR = 2026;
@@ -152,7 +152,10 @@ describe('the screen', () => {
     expect(divisionLine({ belt: 'purple', born: 1990, masters: true }, YEAR)).toBe(
       'Purple · Masters · born 1990',
     );
-    expect(divisionLine({ belt: 'brown', born: null, masters: true }, YEAR)).toBe('Brown · Adult');
+    // A belt from Settings alone: "Adult" is only what it takes you for, so it says why.
+    expect(divisionLine({ belt: 'brown', born: null, masters: false }, YEAR)).toBe(
+      'Brown · Adult · year of birth not set',
+    );
   });
 });
 
@@ -178,13 +181,23 @@ describe('the hub', () => {
     const html = hub('Heel hook (inside or outside)');
     expect(html).toContain('Can I…?');
     expect(html).toMatch(/<select class="k-inselect__native" aria-label="Belt"/);
-    expect(html).toMatch(/<option value="blue" selected="">Blue<\/option>/);
+    // Nobody's belt is assumed: it starts where everybody does.
+    expect(html).toMatch(/<option value="white" selected="">White<\/option>/);
     expect(html.match(/class="ru-cani__name"/g)).toHaveLength(1);
     expect(html).toContain('DQ');
     // The way to a real division, and the drill, are there too: one filled button.
     expect(html).toContain('Set your division');
     expect(html).toContain('Start · 5 questions');
     expect(html.match(/k-btn--primary/g)?.length ?? 0).toBe(1);
+  });
+
+  it('the division sheet starts on the belt picked there, and on white when none was', () => {
+    const start = (picked?: Belt) =>
+      /<option value="(\w+)" selected="">/.exec(
+        render(<DivisionForm profile={null} picked={picked} year={YEAR} />),
+      )?.[1];
+    expect(start('brown')).toBe('brown');
+    expect(start()).toBe('white');
   });
 
   it('nothing typed: what is asked often, and the whole list folded', () => {

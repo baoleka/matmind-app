@@ -97,6 +97,14 @@ export type CompPlanId = (typeof COMP_PLAN_IDS)[number];
 export const PROFILE_BELTS = ['white', 'blue', 'purple', 'brown', 'black'] as const;
 export type ProfileBelt = (typeof PROFILE_BELTS)[number];
 
+/**
+ * What stands in until the athlete picks a belt (owner decision 2026-12-23): the
+ * one everybody starts on. The drawn belt and the Rules read it. Nothing stores
+ * it by itself, so "not set" stays not set; a Save of the Rules' division sheet
+ * stores the belt that sheet shows, this one included.
+ */
+export const DEFAULT_BELT: ProfileBelt = 'white';
+
 /** Year of birth bounds (adult and masters divisions). */
 export const BORN_MIN = 1930;
 export const BORN_MAX = 2015;

@@ -186,7 +186,7 @@ The week's conditioning around the club, from the planner's research report: two
 a **HIIT 20/10** and two bodyweight **strength circuits**, placed on your free days (never a
 4×4 the day before the big sparring session). The week opens on the **next session**, ready to
 start, with its steps at this week's dose and "Why this exercise"; once ticked, it opens on its
-log: the day, the RPE, the distances and heart rates, the rounds or the reps. A blue **belt** tapes
+log: the day, the RPE, the distances and heart rates, the rounds or the reps. Your **belt** tapes
 a stripe for each one done. **Guided timers** have the screen to themselves, beep 3-2-1 before each
 step and vibrate on each change, keeping the screen on, and "Log to my week" ticks the session.
 **Progress** charts twelve weeks, and **Compete** counts down to your next competition: what this
@@ -243,7 +243,8 @@ across all 12 layers — with AI suggestions you approve per concept.
 
 ### ⚙️ Settings
 
-What you change most comes first: the weekly target, then the theme (System / Dark / Light),
+What you change most comes first: your **belt**, white to black (Today and Off the mat draw it,
+Rules answers for it), the weekly target, then the theme (System / Dark / Light),
 **Text size** (S / M / L / XL: every text scales, while tap targets and spacing stay put), Reduce
 motion and **Haptics**, one switch for every vibration (greyed out where the browser cannot
 vibrate), then the AI toggle. Under them, in plain words, where the sync stands, a one-tap backup,
@@ -289,10 +290,10 @@ between them, and cut instantly with reduced motion.
 Full contract in [**SPEC.md**](SPEC.md) — including the sync protocol rules and the
 migration algorithm, each traceable to an adversarial-review finding.
 
-**Verification**: 6,232 unit tests (incl. golden SM-2 parity against the legacy implementation,
+**Verification**: 6,272 unit tests (incl. golden SM-2 parity against the legacy implementation,
 a golden layout for the graph skeleton, and docs contracts that check the SPEC, this guide and
 the README against the code), a migration verifier with 25 assertions against the real legacy
-data, and a 53-step headless browser smoke (the review card's reveal and grade row, the
+data, and a 54-step headless browser smoke (the review card's reveal and grade row, the
 graph's taps, names, search, tools, sheet, history and deep links, its learning modes and the
 grades they write, the desktop side panel and the Library's two-pane head, offline reload, an offline search and
 the way Back through it, the Library's own search, offline share-target, a cleared draft and a

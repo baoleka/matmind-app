@@ -10,6 +10,9 @@ export const SETTINGS_COPY = {
   title: 'Settings',
 
   training: 'Training',
+  belt: 'Belt',
+  beltHint: 'Drawn on Today, and your belt in Rules',
+  beltNotSet: 'Not set',
   weeklyTarget: 'Weekly target',
   // An active day = one review or rehearsal (shared/constants DEFAULT_WEEKLY_TARGET).
   weeklyTargetHint: 'Days a week you review or rehearse',

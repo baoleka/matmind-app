@@ -9,7 +9,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { addDays } from '../src/shared/day';
-import { compScope } from '../src/shared/offmatEntry';
+import { compScope, PROFILE_BELTS } from '../src/shared/offmatEntry';
 import { foldOffmat, type OffmatData } from '../src/shared/offmatWeek';
 import { FakeElement, installFakeDom, reactProps } from './helpers/fakeDom';
 
@@ -113,6 +113,19 @@ describe('the Week view', () => {
     expect(html).toContain('aria-label="Belt: 0 of 4 stripes taped');
     expect(html.match(/om-tape om-tape--empty/g)).toHaveLength(4);
     expect(html).not.toContain('Back to this week');
+  });
+
+  it('the belt is yours: its colour and its name; white, and just "Belt", until you pick one', () => {
+    const none = week([]);
+    expect(none).toMatch(
+      /<div class="om-belt" data-belt="white" role="img" aria-label="Belt: 0 of/,
+    );
+    for (const belt of PROFILE_BELTS) {
+      const html = week([row('profile', 'belt', belt), row(WEEK, 'done.run1', 1)]);
+      expect(html).toContain(`class="om-belt" data-belt="${belt}"`);
+      const name = `${belt.charAt(0).toUpperCase()}${belt.slice(1)} belt`;
+      expect(html).toContain(`aria-label="${name}: 1 of 4 stripes taped`);
+    }
   });
 
   it('a week in progress: what is left, stripes taped, the circuits in part', () => {

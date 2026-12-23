@@ -8,7 +8,6 @@ import type { TopicId } from '../../../../shared/rules/curriculum';
 import type { Entanglement } from '../../../../shared/rules/entanglements';
 import type {
   Attire,
-  Belt,
   BodyTriangle,
   Consequence,
   DecisionStep,
@@ -41,14 +40,6 @@ export const ORG_RULESET: Readonly<Record<OrgId, string>> = {
   ibjjf: 'Rules Book, June 2024',
   adcc: 'European Opens rules (adcombat.com) · Rules and Regulations, October 2026',
   grappling: 'Rulebook, 9 February 2026',
-};
-
-export const BELT_NAME: Readonly<Record<Belt, string>> = {
-  white: 'White',
-  blue: 'Blue',
-  purple: 'Purple',
-  brown: 'Brown',
-  black: 'Black',
 };
 
 export const ATTIRE_NAME: Readonly<Record<Attire, string>> = { gi: 'Gi', nogi: 'No-gi' };

@@ -30,6 +30,7 @@ import {
   type ForceExerciseId,
   type ForceId,
   type OffSessionId,
+  type ProfileBelt,
   type PullVariant,
   type RunId,
 } from './offmatEntry';
@@ -107,6 +108,8 @@ export interface OffmatProfile {
   spar: ClubId;
   fcmax: number | null;
   gi: number | null;
+  /** The athlete's belt (Settings, or the Rules' division sheet); null until picked. */
+  belt: ProfileBelt | null;
 }
 
 export interface ForceLog {
@@ -222,7 +225,7 @@ export function foldOffmat(
   rows: readonly Pick<OffmatEntryRow, 'scope' | 'key' | 'value'>[],
 ): OffmatData {
   const club = CLUB_DEFAULT.map((slot) => ({ ...slot }));
-  const profile: OffmatProfile = { club, spar: SPAR_DEFAULT, fcmax: null, gi: null };
+  const profile: OffmatProfile = { club, spar: SPAR_DEFAULT, fcmax: null, gi: null, belt: null };
   const weeks = new Map<string, WeekLog>();
   const comps = new Map<string, Competition>();
   for (const row of rows) {
@@ -248,6 +251,7 @@ export function foldOffmat(
       } else if (row.key === 'spar') profile.spar = value as ClubId;
       else if (row.key === 'fcmax') profile.fcmax = value as number;
       else if (row.key === 'gi') profile.gi = value as number;
+      else if (row.key === 'belt') profile.belt = value as ProfileBelt;
     } else {
       let comp = comps.get(row.scope);
       if (comp === undefined) {
@@ -1012,6 +1016,8 @@ export interface TodayOffmat {
   /** The next planned session after today this week, if any. */
   next: PlannedSession | null;
   tapes: [TapeState, TapeState, TapeState, TapeState];
+  /** The belt they are taped on; null until the athlete picks one. */
+  belt: ProfileBelt | null;
   /** Every essential ticked. */
   weekComplete: boolean;
   deload: boolean;
@@ -1040,6 +1046,7 @@ export function todayOffmat(data: OffmatData, todayKey: string): TodayOffmat {
     eveOfSparring: (ctx.placement.spar.day + 6) % 7 === weekday,
     next,
     tapes: beltTapes(ctx),
+    belt: data.profile.belt,
     weekComplete: essentials(ctx).every((e) => e.done),
     deload: ctx.log.deload,
     competition: governingCompetition(data, todayKey),

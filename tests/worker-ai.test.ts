@@ -6,6 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
+  buildAskSystem,
   buildStructureSystem,
   formatCaptureIndex,
   INDEX_TRIGGER_MAX,
@@ -43,6 +44,14 @@ function walk(node: unknown, visit: (obj: Record<string, unknown>) => void): voi
     for (const value of Object.values(obj)) walk(value, visit);
   }
 }
+
+describe('the ask prompt', () => {
+  it('assumes nothing of the athlete: no belt, no game of their own', () => {
+    const said = buildAskSystem('(the index)').replace(/\s+/g, ' ');
+    expect(said).toContain("Answer questions about the user's OWN game plan and notes.");
+    expect(said).not.toMatch(/\b(?:white|blue|purple|brown|black) belt\b|focus areas/);
+  });
+});
 
 describe('jsonSchemaFor (§6 output_config constraints)', () => {
   it.each(['structure', 'concepts', 'recall-grade'] as const)(

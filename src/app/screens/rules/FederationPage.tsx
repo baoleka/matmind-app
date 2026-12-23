@@ -24,6 +24,7 @@ import {
   type Sourced,
 } from '../../../shared/rules/types';
 import { fullDay } from '../../../shared/when';
+import { BELT_NAME } from '../../ui/belts';
 import { Button } from '../../ui/kit/Button';
 import { Callout } from '../../ui/kit/Callout';
 import { Card } from '../../ui/kit/Card';
@@ -32,7 +33,6 @@ import { SegmentedControl } from '../../ui/kit/SegmentedControl';
 import { RULES_CHECKED } from './content/docs';
 import {
   ATTIRE_NAME,
-  BELT_NAME,
   BODY_TRIANGLE_NAME,
   BUCKET_NAME,
   BUCKET_SHORT,

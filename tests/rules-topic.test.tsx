@@ -10,7 +10,14 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { EXPLAINER_TOPICS } from '../src/shared/rules/curriculum';
 import { buildRuleItems } from '../src/shared/rules/questions';
-import type { RulesProfile } from '../src/shared/rules/types';
+import {
+  BELTS,
+  type Attire,
+  type Belt,
+  type OrgId,
+  type RulesProfile,
+  type TechClass,
+} from '../src/shared/rules/types';
 import { installFakeDom, reactProps, type FakeElement } from './helpers/fakeDom';
 
 const db = vi.hoisted(() => ({
@@ -28,6 +35,7 @@ const { questionView } = await import('../src/app/screens/rules/content/question
 const { TopicPage, checkItems } = await import('../src/app/screens/rules/TopicPage');
 const { QuestionCard } = await import('../src/app/screens/rules/QuestionCard');
 const { viewOf } = await import('../src/app/screens/rules/RulesScreen');
+const { canI } = await import('../src/app/screens/rules/rulesModel');
 const { foldOffmat } = await import('../src/shared/offmatWeek');
 
 const BLUE: RulesProfile = { belt: 'blue', born: 1993, masters: false };
@@ -65,6 +73,80 @@ describe('the explainers', () => {
     expect(viewOf(undefined, 'adcc_flow')).toEqual({ topic: 'adcc_flow' });
     expect(viewOf(undefined, 'grips')).toBeNull();
     expect(viewOf(undefined, 'nope')).toBeNull();
+  });
+});
+
+describe('"For your game" is written for every belt', () => {
+  const FROM_BLUE = ['blue', 'purple', 'brown', 'black'];
+  const FROM_PURPLE = ['purple', 'brown', 'black'];
+  /** The belts that may, as the rules compute it: adults, or masters. */
+  const allowed = (org: OrgId, tech: TechClass, attire: Attire, masters = false): Belt[] =>
+    BELTS.filter(
+      (belt) =>
+        canI(tech, { belt, born: masters ? 1980 : 2000, masters }, attire, YEAR).find(
+          (v) => v.org === org,
+        )?.consequence === 'legal',
+    );
+  /** Where a rule changes with the belt, a line may say so — in these words only. */
+  const CONDITION =
+    /from blue belt up|through purple|an adult brown or black belt in no-gi|\(purple and up\)/gi;
+
+  it('it speaks to no belt in particular: one is named only where a rule changes', () => {
+    for (const topic of EXPLAINER_TOPICS) {
+      for (const line of EXPLAINERS[topic].forYourGame) {
+        const rest = line.replace(CONDITION, '');
+        expect(rest, topic).not.toMatch(/\b(?:white|blue|purple|brown|black)\b|legal for you\b/i);
+      }
+    }
+  });
+
+  it('leg locks: the straight ankle lock for all, knee bars and slicers from blue at a European Open', () => {
+    const line = EXPLAINERS.leg_locks.forYourGame[0] ?? '';
+    expect(line).toContain('legal for every belt in all three');
+    // The toe hold is said to those it is unclear for: beginners may not, by name.
+    expect(line).toMatch(
+      /From blue belt up, a European ADCC Open also allows knee bars and slicers — not heel hooks, and ask the referee before a toe hold\.$/,
+    );
+    for (const masters of [false, true]) {
+      for (const org of ['ibjjf', 'adcc', 'grappling'] as const) {
+        expect(allowed(org, 'straight_ankle_lock', 'nogi', masters), org).toEqual([...BELTS]);
+      }
+      for (const tech of ['knee_bar', 'calf_slicer', 'bicep_slicer'] as const) {
+        expect(allowed('adcc', tech, 'nogi', masters), tech).toEqual(FROM_BLUE);
+      }
+      expect(allowed('adcc', 'heel_hook', 'nogi', masters)).toEqual([]);
+    }
+    const toeHold = (belt: Belt) =>
+      canI('toe_hold', { belt, born: 2000, masters: false }, 'nogi', YEAR).find(
+        (v) => v.org === 'adcc',
+      )?.consequence;
+    expect(BELTS.map(toeHold)).toEqual(['illegal', 'unclear', 'unclear', 'unclear', 'unclear']);
+  });
+
+  it('the saddle: who may in each federation', () => {
+    const [, ibjjf = '', others = ''] = EXPLAINERS.reaping.forYourGame;
+    expect(ibjjf).toContain('unless you are an adult brown or black belt in no-gi');
+    expect(allowed('ibjjf', 'knee_reaping', 'nogi')).toEqual(['brown', 'black']);
+    expect(allowed('ibjjf', 'knee_reaping', 'nogi', true)).toEqual([]);
+    expect(allowed('ibjjf', 'knee_reaping', 'gi')).toEqual([]);
+    expect(others).toContain('legal for every belt at a European ADCC Open');
+    expect(others).toContain('from blue belt up at Grappling Industries');
+    for (const masters of [false, true]) {
+      expect(allowed('adcc', 'knee_reaping', 'nogi', masters)).toEqual([...BELTS]);
+      for (const attire of ['gi', 'nogi'] as const) {
+        expect(allowed('grappling', 'knee_reaping', attire, masters), attire).toEqual(FROM_BLUE);
+      }
+    }
+  });
+
+  it('the heel hook from the saddle: never denied to a belt that may', () => {
+    const others = EXPLAINERS.reaping.forYourGame[2] ?? '';
+    expect(others).not.toMatch(/no heel hook/);
+    expect(others).toContain('Grappling Industries for no-gi Advanced (purple and up)');
+    for (const masters of [false, true]) {
+      expect(allowed('grappling', 'heel_hook', 'nogi', masters)).toEqual(FROM_PURPLE);
+      expect(allowed('grappling', 'heel_hook', 'gi', masters)).toEqual([]);
+    }
   });
 });
 

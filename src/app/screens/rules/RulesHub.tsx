@@ -8,12 +8,12 @@
  * the rules name.
  */
 import { useEffect, useId, useRef, useState } from 'react';
+import { DEFAULT_BELT } from '../../../shared/offmatEntry';
 import { EXPLAINER_TOPICS } from '../../../shared/rules/curriculum';
 import { appliesTo, entersMasters, itemBuckets } from '../../../shared/rules/division';
 import { itemRev } from '../../../shared/rules/itemRevs';
 import { buildRuleItems } from '../../../shared/rules/questions';
 import {
-  BELTS,
   ORG_IDS,
   TECH_CLASSES,
   type Attire,
@@ -21,6 +21,7 @@ import {
   type RulesProfile,
   type TechClass,
 } from '../../../shared/rules/types';
+import { BELT_NAME, BELT_OPTIONS } from '../../ui/belts';
 import { ArrowLeftRight, BookOpen, Icon, Info } from '../../ui/icons';
 import { Button } from '../../ui/kit/Button';
 import { Card } from '../../ui/kit/Card';
@@ -35,7 +36,6 @@ import { TextLink } from '../../ui/kit/TextLink';
 import { RULES_CHECKED } from './content/docs';
 import {
   ATTIRE_NAME,
-  BELT_NAME,
   CONSEQUENCE_LABEL,
   GRADED_CASE_NAME,
   ORG_NAME,
@@ -73,14 +73,17 @@ export interface RulesHubProps {
   onNavigate: (to: string) => void;
 }
 
-/** "Blue · Adult · born 1993" */
+/**
+ * "Blue · Adult · born 1993". With no year of birth (a belt picked in Settings
+ * alone) "Adult" is only what it takes you for, and masters has other rules: it
+ * says so, beside the way to the sheet that asks for it.
+ */
 export function divisionLine(profile: RulesProfile, year: number): string {
-  const parts = [
+  return [
     BELT_NAME[profile.belt],
     entersMasters(profile, year) ? COPY.mastersShort : COPY.adult,
-  ];
-  if (profile.born !== null) parts.push(COPY.bornIn(profile.born));
-  return parts.join(' · ');
+    profile.born === null ? COPY.bornNotSet : COPY.bornIn(profile.born),
+  ].join(' · ');
 }
 
 export function AttireSwitch({
@@ -168,7 +171,7 @@ function CanI({
 }) {
   const id = useId();
   const [query, setQuery] = useState(asked);
-  const [belt, setBelt] = useState<Belt>('blue');
+  const [belt, setBelt] = useState<Belt>(DEFAULT_BELT);
   const asking = query.trim() !== '';
   const techs = asking ? searchTechniques(query) : [];
   const athlete: RulesProfile = profile ?? { belt, born: null, masters: false };
@@ -202,7 +205,7 @@ function CanI({
                 label={COPY.belt}
                 value={belt}
                 onChange={setBelt}
-                options={BELTS.map((b) => ({ value: b, label: BELT_NAME[b] }))}
+                options={BELT_OPTIONS}
               />{' '}
               · {COPY.adult}
             </p>

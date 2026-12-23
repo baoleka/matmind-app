@@ -51,6 +51,8 @@
  *     log; a weigh-in typed offline survives a reload, then syncs (each
  *     idempotent: a session an earlier run ticked this week is unticked
  *     first)
+ *  9c. your belt: another one picked in Settings reaches the server, Today
+ *     draws it and Rules answers for it, each after a reload
  *
  * Prereqs: a seeded and filled local D1
  * (`npx wrangler d1 migrations apply matmind --local`, `npm run migrate`,
@@ -1917,6 +1919,64 @@ try {
         .click({ timeout: 30_000 });
       await page.waitForURL(/\/rules\/drill\?start=1$/, { timeout: 15_000 });
       await page.locator('.ru-q').waitFor({ timeout: 30_000 });
+    },
+  );
+
+  // ── Your belt: one synced input, whichever screen reads it (SPEC §3, §7) ──
+  await step(
+    'belt: picked in Settings, drawn on Today, answered for in Rules, synced, kept on reload',
+    async () => {
+      const since = new Date().toISOString();
+      await page.goto(`${BASE}/settings`, { waitUntil: 'domcontentloaded' });
+      const list = page.getByRole('combobox', { name: 'Belt', exact: true });
+      await list.waitFor({ timeout: 30_000 });
+      // One it is not: the Rules steps set blue, an earlier run left its own.
+      const [belt, name] =
+        (await list.inputValue()) === 'purple' ? ['black', 'Black'] : ['purple', 'Purple'];
+      await list.selectOption(belt);
+      await page.locator(`.st-belt[data-belt="${belt}"]`).waitFor({ timeout: 15_000 });
+      const stored = async () =>
+        (await idbRows(page, 'offmat_entries')).find(
+          (row) => row.scope === 'profile' && row.key === 'belt',
+        )?.value;
+      await waitFor(
+        async () => (await stored()) === JSON.stringify(belt),
+        'the belt was never stored',
+        15_000,
+      );
+      await waitFor(
+        async () => (await idbCount(page, 'outbox')) === 0,
+        'the belt never left the outbox',
+        45_000,
+        500,
+      );
+      assert((await idbCount(page, 'deadLetter')) === 0, 'the server refused the belt');
+      const res = await fetch(`${BASE}/api/sync/bootstrap`, {
+        headers: { Authorization: `Bearer ${sessionToken}` },
+      });
+      assert(res.ok, `bootstrap fetch failed (${res.status})`);
+      const row = ((await res.json()).changes?.offmat_entries ?? []).find(
+        (r) => r.scope === 'profile' && r.key === 'belt',
+      );
+      assert(
+        row !== undefined && row.value === JSON.stringify(belt) && row.updated_at >= since,
+        `the belt never reached the server (${JSON.stringify(row)})`,
+      );
+      // Each page below is a reload: what they show is what is stored.
+      await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded' });
+      const drawn = page.getByRole('img', { name: `${name} belt: ` });
+      await drawn.waitFor({ timeout: 30_000 });
+      assert(
+        (await drawn.getAttribute('data-belt')) === belt,
+        `Today names the ${belt} belt and draws another`,
+      );
+      await page.goto(`${BASE}/rules`, { waitUntil: 'domcontentloaded' });
+      await page
+        .locator('.ru-division__line', { hasText: `${name} · ` })
+        .waitFor({ timeout: 30_000 });
+      await page.goto(`${BASE}/settings`, { waitUntil: 'domcontentloaded' });
+      await list.waitFor({ timeout: 30_000 });
+      assert((await list.inputValue()) === belt, 'Settings forgot the belt after a reload');
     },
   );
 

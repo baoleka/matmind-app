@@ -51,7 +51,7 @@ describe('Compare in gi', () => {
 });
 
 describe('the reaping page’s leg tangles', () => {
-  const page = (profile: RulesProfile, attire: 'gi' | 'nogi') =>
+  const page = (profile: RulesProfile | null, attire: 'gi' | 'nogi') =>
     renderToStaticMarkup(
       <TopicPage
         topic="reaping"
@@ -76,6 +76,32 @@ describe('the reaping page’s leg tangles', () => {
     expect(t).toContain('IBJJF (gi): Penalty');
     expect(t).toMatch(/far side \(the body limit\) — IBJJF \(gi\): DQ/);
     expect(t).not.toContain('Becomes one when: your reaping foot goes past their far side');
+  });
+});
+
+describe('the leg tangles before a division is set', () => {
+  const tangles = (profile: RulesProfile | null) => {
+    const html = renderToStaticMarkup(
+      <TopicPage
+        topic="reaping"
+        data={{ answers: new Map(), offmat: foldOffmat([]), profile }}
+        year={2026}
+        attire="nogi"
+        onAttire={() => undefined}
+        onNavigate={() => undefined}
+      />,
+    );
+    return html.slice(html.indexOf('Leg tangles'), html.indexOf('Common mistakes'));
+  };
+
+  it('a white belt’s: never the adult black belt’s, for whom reaping is legal in no-gi', () => {
+    const none = tangles(null);
+    expect(none).toContain('IBJJF (no-gi): Penalty');
+    expect(tangles({ belt: 'black', born: null, masters: false })).not.toContain('Penalty');
+    // The lines themselves are a white belt's (the page's ids aside).
+    const lines = (html: string) => html.replace(/<[^>]*>/g, ' ');
+    const white = tangles({ belt: 'white', born: null, masters: false });
+    expect(lines(white).startsWith(lines(none).slice(0, 400))).toBe(true);
   });
 });
 

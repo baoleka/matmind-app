@@ -4,7 +4,8 @@
  * the belt — so Today never loads the screen's copy or the research texts
  * (`offmatCopy.ts` and `researchCopy.ts` re-export these).
  */
-import type { CompTypeId, OffSessionId } from '../../../shared/offmatEntry';
+import type { CompTypeId, OffSessionId, ProfileBelt } from '../../../shared/offmatEntry';
+import { BELT_NAME } from '../../ui/belts';
 
 export const SESSION_NAME: Readonly<Record<OffSessionId, string>> = {
   run1: '4×4 run #1',
@@ -26,8 +27,9 @@ export const COMP_TYPE_LABEL: Readonly<Record<CompTypeId, string>> = {
   'grappling-nogi': 'Grappling Industries no-gi',
 };
 
-/** The belt's words (its accessible name, its embroidery). */
+/** The belt's words (its accessible name, which says whose colour it is once picked; its embroidery). */
 export const BELT_COPY = {
-  label: (taped: number) => `Belt: ${taped} of 4 stripes taped (4×4 #1, 4×4 #2, HIIT, circuits)`,
+  label: (belt: ProfileBelt | null, taped: number) =>
+    `${belt === null ? 'Belt' : `${BELT_NAME[belt]} belt`}: ${taped} of 4 stripes taped (4×4 #1, 4×4 #2, HIIT, circuits)`,
   embroidery: 'Off the mat',
 } as const;

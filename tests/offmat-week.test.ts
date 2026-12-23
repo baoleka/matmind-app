@@ -5,7 +5,7 @@
  * and Today's card. Reference cases come from the planner's own behaviour.
  */
 import { describe, expect, it } from 'vitest';
-import { compScope } from '../src/shared/offmatEntry';
+import { compScope, PROFILE_BELTS } from '../src/shared/offmatEntry';
 import {
   beltTapes,
   CLUB_DEFAULT,
@@ -55,14 +55,38 @@ const profile = (club: OffmatProfile['club'], spar: OffmatProfile['spar']): Offm
   spar,
   fcmax: null,
   gi: null,
+  belt: null,
 });
 
 describe('foldOffmat', () => {
   it('starts from the owner’s club schedule and no logs', () => {
     const d = data();
-    expect(d.profile).toEqual({ club: CLUB_DEFAULT, spar: 's4', fcmax: null, gi: null });
+    expect(d.profile).toEqual({
+      club: CLUB_DEFAULT,
+      spar: 's4',
+      fcmax: null,
+      gi: null,
+      belt: null,
+    });
     expect(d.weeks.size).toBe(0);
     expect(d.comps).toEqual([]);
+  });
+
+  it('the belt picked reaches the profile and Today’s card; one it does not know is skipped', () => {
+    for (const belt of PROFILE_BELTS) {
+      const d = data(row('profile', 'belt', belt));
+      expect(d.profile.belt).toBe(belt);
+      expect(todayOffmat(d, WEEK).belt).toBe(belt);
+    }
+    // Never picked, cleared, or from a newer version: no belt, not a wrong one.
+    for (const rows of [
+      [],
+      [row('profile', 'belt', null)],
+      [row('profile', 'belt', 'coral')],
+    ] as const) {
+      expect(data(...rows).profile.belt).toBeNull();
+      expect(todayOffmat(data(...rows), WEEK).belt).toBeNull();
+    }
   });
 
   it('reads every input of a week, holes in distances included', () => {
@@ -274,7 +298,7 @@ describe('offPlacement — where the sessions land', () => {
       start: day === 1 ? '07:00' : '19:00',
       end: day === 1 ? '08:00' : '21:00',
     }));
-    const p = offPlacement({ club, spar: 's4', fcmax: null, gi: null });
+    const p = offPlacement({ club, spar: 's4', fcmax: null, gi: null, belt: null });
     expect([p.day.run1, p.day.run2]).toEqual([1, 4]); // Fri is the eve of Sat; Tue is morning-only
   });
 });

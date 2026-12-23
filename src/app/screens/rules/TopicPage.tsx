@@ -9,6 +9,7 @@
  * after reading, then spaced by the drill).
  */
 import { useId, useMemo, useState, type ReactNode } from 'react';
+import { DEFAULT_BELT } from '../../../shared/offmatEntry';
 import { appliesTo, bucketFor, itemBuckets } from '../../../shared/rules/division';
 import { ENTANGLEMENT_ROWS } from '../../../shared/rules/entanglements';
 import { EXPLAINER_TOPICS, type ExplainerTopic } from '../../../shared/rules/curriculum';
@@ -93,8 +94,10 @@ function Entanglements({
   attire: Attire;
 }) {
   // The IBJJF bucket that decides what a tangle's case costs — in the attire
-  // picked (adult brown/black: legal in no-gi), and said (review s36).
-  const bucket = profile === null ? 'c4' : bucketFor('ibjjf', profile, attire, year);
+  // picked (adult brown/black: legal in no-gi), and said (review s36). With no
+  // division yet, an adult of the default belt, as in "Can I…?".
+  const athlete = profile ?? { belt: DEFAULT_BELT, born: null, masters: false };
+  const bucket = bucketFor('ibjjf', athlete, attire, year);
   const ibjjf = COPY.ibjjfIn(ATTIRE_NAME[attire].toLowerCase());
   return (
     <ul className="ru-verdict-list">

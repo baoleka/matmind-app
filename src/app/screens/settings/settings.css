@@ -69,7 +69,37 @@
   font-weight: 500;
 }
 
-/* ── In a row: where the sync stands, the build's sha ── */
+/* ── In a row: your belt, where the sync stands, the build's sha ── */
+
+/* As wide as its longest name: the belt drawn stays put from one pick to the
+   next, and the hint beside it wraps the same whatever the belt. */
+.st-beltpick {
+  display: flex;
+  flex: none;
+  gap: var(--sp-1);
+  align-items: center;
+}
+
+.st-beltpick--loading {
+  visibility: hidden;
+}
+
+.st-beltpick .k-inselect__native {
+  field-sizing: fixed;
+}
+
+/* The belt of Today and Off the mat, in small: its cloth, its bar, its tip
+   (the --belt-* tokens of its data-belt). The name beside it says which. */
+.st-belt {
+  flex: none;
+  width: 44px;
+  height: 14px;
+  border-radius: 3px;
+  background:
+    linear-gradient(var(--belt-bar), var(--belt-bar)) calc(100% - 6px) 0 / 12px 100% no-repeat,
+    linear-gradient(180deg, var(--belt-body) 0%, var(--belt-body-deep) 100%);
+  box-shadow: inset 0 0 0 1px var(--belt-edge);
+}
 
 /* The sign's colour repeats the words beside it. */
 .st-sync {

@@ -178,6 +178,17 @@ describe('the card', () => {
     expect(renderToStaticMarkup(card())).toMatch(/k-btn--ghost[^"]*">Mark done</);
   });
 
+  it('draws the belt you picked, white until you do', () => {
+    const drawn = () =>
+      /<div class="om-belt om-belt--compact" data-belt="(\w+)"[^>]* aria-label="([^":]+):/
+        .exec(renderToStaticMarkup(card()))
+        ?.slice(1);
+    hook.value = today('2026-10-27');
+    expect(drawn()).toEqual(['white', 'Belt']);
+    hook.value = today('2026-10-27', [row('profile', 'belt', 'black')]);
+    expect(drawn()).toEqual(['black', 'Black belt']);
+  });
+
   it('its title is the way to the week, whatever the day holds', () => {
     for (const day of ['2026-10-26', '2026-10-27', '2026-10-30', '2026-11-01']) {
       hook.value = today(day);

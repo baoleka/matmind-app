@@ -135,6 +135,7 @@ matmind/
 │   │                  (§7 Search)
 │   ├── ui/            tokens.css fonts.css motion.ts theme.ts           [F4]
 │   │                  icons.tsx category.ts color.ts
+│   │                  belts.ts (the five belts by name, §7 Settings)    [belt]
 │   │                  kit/* layout/TabBar.tsx video/*
 │   │                  useWallClock.ts hooks/useFinePointer.ts           [P3]
 │   │                  hooks/useMediaQuery.ts hooks/useSmartBack.ts      [P4]
@@ -156,6 +157,7 @@ matmind/
 │       │              textSizeStore.ts hapticsStore.ts                  [P4]
 │       │              SyncSection.tsx AccountSection.tsx                [ux]
 │       │              StatsSection.tsx settingsCopy.ts
+│       │              BeltRow.tsx (your belt)                           [belt]
 │       ├── review/    ReviewScreen.tsx ReviewCard.tsx reviewLogic.ts    [F5]
 │       ├── graph/     (React Flow map: store, layout, camera, sheets)   [F6a/P1]
 │       │              lines/ (the metro map's lines, their planner and its worker) [ux]
@@ -567,7 +569,14 @@ worker. **The `profile` scope is the athlete profile, shared with the Rules sect
 `belt` (`white`…`black`, `PROFILE_BELTS`, pinned equal to the rules model's), `born` (year of
 birth, 1930–2015) and `masters` (`true` = enters masters divisions once old enough; null =
 adult), read by `shared/rules/profile.ts` (`readRulesProfile`, tolerant; no belt = no profile
-yet). An older bundle keeps ignoring these keys (its fold reads only the planner's). Known limits: the planner's club slots are its own (`club.<sN>.*`), separate from
+yet). An older bundle keeps ignoring these keys (its fold reads only the planner's).
+**The belt is one row with two writers** — Settings' Belt row and the Rules' division sheet — read
+by the Rules, by Settings (`loadProfileBelt`) and by the planner's fold (`OffmatProfile.belt`,
+which the drawn belt wears, §7). No row = not set: `DEFAULT_BELT`, white, stands in wherever one
+must be drawn or answered for (owner decision 2026-12-23; it was blue, hard-coded in each place,
+before). Nothing stores it by itself: only a Save of the division sheet does, the sheet showing
+it — and that sheet shows a belt stored meanwhile and never writes over it, unless one was tapped
+there. Known limits: the planner's club slots are its own (`club.<sN>.*`), separate from
 `TRAINING_DAY_INDICES` (§7 Today's "Training day" can disagree after an edit); two
 competitions created offline on two devices are both active (Compete shows the one today's plan
 follows, else the earliest ahead; each plans its own window — where both touch a day, the most
@@ -1436,7 +1445,8 @@ maybeSameAs?, reason?}]}], summary}`. System: the notes conventions and the **ca
 - `POST /api/ai/recall-grade` `{techniqueName, notesMd, cue?, recalledText}` →
   `{suggestedQuality: 0-5, missedPoints[], gotPoints[], comment}`. SM-2 math stays client-side.
 - `POST /api/ai/ask` `{question}` → SSE text stream. Context: position/technique index + top-N
-  keyword-ranked notes server-side (no embeddings in v1), stable part cached.
+  keyword-ranked notes server-side (no embeddings in v1), stable part cached. The prompt assumes
+  nothing of the athlete: no belt, no game but the notes' own.
 - `POST /api/ai/dedup` (the deck check's judge, §7 Library "Find duplicates") `{positions:
 [{id, name}], cards: [{id, positionId, name, type, trigger, leadsTo, notesMd}], pairs: [{key,
 aId, bId}]}` (≤ 25 pairs, ≤ 50 cards, notes clipped to 1,200 characters and every other
@@ -1786,7 +1796,7 @@ these contracts live, the code comments point here):
      builds it from a technique. Absent when there is nothing to suggest.
   3. **Off the mat** (`offmat/OffmatTodayCard.tsx`, the planner's entry, always there once its
      data is in — also under the empty gameplan): its title is the link to `/offmat`, the week's
-     belt beside it (compact), then what today holds, first that applies ("Today: 4×4 run #1 ·
+     belt beside it (compact, your belt's colour), then what today holds, first that applies ("Today: 4×4 run #1 ·
      35 min" and where it lands, "Done today: …" and what is next, a competition's day or its eve —
      "Autumn Open today", "… tomorrow" —, "Week complete", a club day with every session of the
      day — on the big sparring's eve, "No off-mat work: big sparring tomorrow" —, "Rest today: big
@@ -3364,7 +3374,10 @@ notes:audit` (§2 scripts).
   the second starting at the stats. A file a section (`SyncSection`, `AccountSection`,
   `StatsSection`; the short ones in `SettingsScreen`), the words in `settingsCopy.ts`: no sync or
   database term. Its sections, top to bottom:
-  **Training** (the **Weekly
+  **Training** (the **Belt**, White to Black (`BeltRow`, an `InlineSelect` beside a small drawing
+  of it): the synced `profile.belt` of §3, so Today, Off the mat and the Rules follow a pick, on
+  both devices; it shows at once (`useOptimisticValue`), "Not set" is on the list only until a
+  belt is stored, and while it loads the control holds its room out of sight; the **Weekly
   target** stepper: 1–7 active days a week, default 5, `matmind.weekly-target`, said as what it
   counts, "Days a week you review or rehearse"; "Fewer days" / "More
   days" are `.k-iconbtn`s disabled at the bounds, and a tap re-evaluates the weeks-on-track
@@ -3434,9 +3447,11 @@ notes:audit` (§2 scripts).
   ticked here it keeps its place ("Done today"), so its log is under the thumb that ticked it, and
   a tick or an untick under "The other sessions" swaps nothing (review 2026-12-17); the next one
   takes the place on the next visit;
-  the hero — what is left ("2 essentials left", "Week complete") and **the belt**: a
-  blue belt whose black rank bar carries four stripes (4×4 #1, 4×4 #2, HIIT, the circuits —
-  half-taped when one circuit is done) that tape white as sessions get done (a transition on
+  the hero — what is left ("2 essentials left", "Week complete") and **the belt**: yours
+  (`profile.belt`, §3: its colour, and its name in the accessible one; white and just "Belt" until
+  one is picked), whose rank bar (black; red on a black belt) carries four stripes (4×4 #1,
+  4×4 #2, HIIT, the circuits — half-taped when one circuit is done) that tape white as sessions
+  get done (the week's sessions, never degrees; a transition on
   change, never on mount, none under reduced motion; `--belt-*` tokens, §8); the essentials
   (one per pillar still required, the weigh-in, the 4×4 measures), each a button that goes to its
   card — the next session of its kind still to do, the run whose log holds the measures, the
@@ -3650,12 +3665,14 @@ notes:audit` (§2 scripts).
   **Hub:** "Can I…?" first (it is what one opens the rules for at a venue;
   `/rules?q=` opens it already asked, where the search sends a technique the rules name), with the
   division it answers for inside it: a line ("Blue · Adult · born 1993") and "Change", or, while
-  none is set, a belt picked on the spot (`InlineSelect`, an adult; kept by the page alone) and
-  "Set your division" — one sheet for both (`historyKey`: belt, year of birth, "I enter masters"
+  none is set, a belt picked on the spot (`InlineSelect`, an adult, white first; kept by the page
+  alone) and "Set your division" — one sheet for both (`historyKey`: belt, year of birth, "I enter masters"
   once 30 in the year; with none set yet, it opens on the belt picked here — review 2026-12-17),
   written to the synced profile scope
   (§3) in one transaction (masters only when the form offers it: a choice made for a later
-  year's competition survives a Save made before — review s36). Nothing typed, six techniques people ask about first
+  year's competition survives a Save made before — review s36); the belt alone is Settings' too
+  (Training), and with no year of birth the line says so ("Brown · Adult · year of birth not
+  set"): masters has other rules. Nothing typed, six techniques people ask about first
   and the whole list folded ("All 24 techniques"): a tap asks it and moves focus to the answer, a
   federation a row with the cases that change its verdict under it. Then the drill card (its Start
   asks at once, below); the next competition (an active Off the mat competition of a covered
@@ -3868,13 +3885,18 @@ screen the hidden shell kept.
   ≥ 3:1 on every step.
   **Lines**: the Okabe-Ito categories `--cat-sweep/pass/submission/transition/escape/takedown/
 other/position` and `--on-cat`, the glyph on one; the rehearse phases
-  `--phase-cyan/green/red/yellow`; and Off the mat's (§7): the belt `--belt-blue/blue-deep/
+  `--phase-cyan/green/red/yellow`; and Off the mat's (§7): the belt `--belt-body/body-deep/
 stitch/bar/tape/tape-edge/slot/slot-off/hatch/ink/edge` (the same in both themes: it is a belt,
-  not a surface), the strip's club block `--om-club-fill` and the session cards' kind tab
-  `--om-tab-fill` (the bar in light, lifted in dark, where the bar would vanish into the card),
+  not a surface). One `[data-belt='…']` rule for each of the five sets its cloth and what else it
+  changes: dark lettering and stitching on white; a red bar and stronger slots on black; the line
+  around the belt for the two a card would swallow, white in light and black in dark. The strip's
+  club block `--om-club-fill` and the session cards' kind tab
+  `--om-tab-fill` (the bar in light, lifted in dark, where the bar would vanish into the card;
+  the tab's hairline there, `--om-tab-edge`),
   and the timer ring's `--om-seg-color` (set per segment); belt.css and offmat.css hold no raw
-  colour, and the pairs keep their ratios in both themes — text ≥ 4.5:1, the stripes and slots
-  on the bar ≥ 3:1, the fills ≥ 1.5:1 against their card — and Progress's data hue `--om-bar`
+  colour, and the pairs keep their ratios in both themes, for every belt — text ≥ 4.5:1, the
+  stripes and slots on the bar ≥ 3:1, the bar on the belt and the fills on their card ≥ 1.5:1 —
+  and Progress's data hue `--om-bar`
   (≥ 3:1 on the card), the picked week's column `--om-col` (≥ 1.5:1) and `--on-warning` (a mark
   on the warning amber, ≥ 3:1) too (tests/offmat-design.test.ts).
   Three-way theme: `:root[data-theme="dark|light"]` set by an inline script in `index.html`

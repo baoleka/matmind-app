@@ -3547,19 +3547,19 @@ button {
 }
 
 /* ── Off the mat (SPEC §7 "Off the mat", §8) ──────────────────────────────
-   - --belt-*: the blue belt of the Week view and Today's card, the same in
-     both themes (it is a belt, not a surface): the body and its shade, its
-     stitching, the black rank bar, the white tape stripes (and their edge),
-     the slots of the stripes still to do / not planned / half done, the
-     embroidery ink, and a hairline that keeps the belt's edge on the dark
-     page. The ink reads at >= 4.5:1 on the stitched body; a stripe, a slot
-     and a hatch at >= 3:1 on the bar (tests/offmat-design.test.ts, both
-     themes). The strip's club blocks and the session tabs reuse the bar and
-     its tape. */
+   - --belt-*: the belt of the Week view, Today's card and Settings, the same
+     in both themes (it is a belt, not a surface). Here, what the belts share:
+     the stitching, the rank bar, the white tape stripes (and their edge), the
+     slots of the stripes still to do / not planned / half done, the
+     embroidery ink, and the line around the belt. Its cloth (the body and its
+     shade) is each belt's own, set by data-belt below, with whatever else that
+     belt changes. For each of the five, both themes: the ink reads at
+     >= 4.5:1 on the stitched body; a stripe, a slot and a hatch at >= 3:1 on
+     the bar; the bar stands apart from the body, and the belt from the card
+     (tests/offmat-design.test.ts). The strip's club blocks and the session
+     tabs reuse the bar and its tape: the page's, whatever the belt. */
 
 :root {
-  --belt-blue: oklch(0.5 0.16 262);
-  --belt-blue-deep: oklch(0.42 0.15 262);
   --belt-stitch: oklch(1 0 0 / 0.08);
   /* The rank bar: black; a step lighter in dark, where it would vanish into a card. */
   --belt-bar: light-dark(oklch(0.2 0.01 265), oklch(0.3 0.01 265));
@@ -3569,14 +3569,16 @@ button {
   --belt-slot-off: oklch(1 0 0 / 0.45);
   --belt-hatch: oklch(1 0 0 / 0.6);
   --belt-ink: oklch(0.97 0.01 262);
-  --belt-edge: light-dark(transparent, oklch(1 0 0 / 0.16));
+  --belt-edge: transparent;
   /* The strip's club block: the bar in light; lifted in dark, where the bar
      would vanish into the day cell (both at L .2). A session card's kind
      tab sits on the same fill, for the same reason (review of section 3). */
   --om-club-fill: light-dark(var(--belt-bar), oklch(0.38 0.01 265));
   --om-tab-fill: var(--om-club-fill);
+  /* The tab's hairline, on the dark card. */
+  --om-tab-edge: light-dark(transparent, oklch(1 0 0 / 0.16));
   /* Progress: the data hue of the weekly bars and the sparklines (one series,
-     the belt's blue family, >= 3:1 on the card in both themes), and the ink
+     one blue whatever the belt, >= 3:1 on the card in both themes), and the ink
      of a mark on the warning amber (the load chart's "!" flags). */
   --om-bar: light-dark(oklch(0.5 0.16 262), oklch(0.72 0.12 262));
   /* The picked week's column behind its bar: apart from the card (>= 1.5:1),
@@ -3587,6 +3589,43 @@ button {
      effort the accent, a recovery the warning amber, a warm-up or a set the
      info blue, a breath the positive green. */
   --om-seg-color: var(--accent);
+}
+
+/* The five belts (shared/offmatEntry.ts PROFILE_BELTS). */
+
+[data-belt='white'] {
+  --belt-body: oklch(0.96 0.004 95);
+  --belt-body-deep: oklch(0.9 0.006 95);
+  --belt-stitch: oklch(0 0 0 / 0.07);
+  --belt-ink: oklch(0.27 0.01 265);
+  /* On a white card, this line is all that draws it. */
+  --belt-edge: light-dark(oklch(0 0 0 / 0.24), transparent);
+}
+
+[data-belt='blue'] {
+  --belt-body: oklch(0.5 0.16 262);
+  --belt-body-deep: oklch(0.42 0.15 262);
+}
+
+[data-belt='purple'] {
+  --belt-body: oklch(0.5 0.17 305);
+  --belt-body-deep: oklch(0.43 0.16 305);
+}
+
+[data-belt='brown'] {
+  --belt-body: oklch(0.5 0.08 55);
+  --belt-body-deep: oklch(0.42 0.07 55);
+}
+
+/* Its bar is red, and the slots a step stronger to read on it. */
+[data-belt='black'] {
+  --belt-body: oklch(0.27 0.005 265);
+  --belt-body-deep: oklch(0.2 0.005 265);
+  --belt-bar: oklch(0.44 0.17 27);
+  --belt-slot: oklch(1 0 0 / 0.55);
+  --belt-slot-off: oklch(1 0 0 / 0.58);
+  /* On a dark card, this line is all that draws it. */
+  --belt-edge: light-dark(transparent, oklch(1 0 0 / 0.24));
 }
 
 /* ── The tone of a move ────────────────────────────────────────────────────

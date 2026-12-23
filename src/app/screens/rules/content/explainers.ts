@@ -141,8 +141,8 @@ export const EXPLAINERS: Readonly<Record<ExplainerTopic, Explainer>> = {
     ],
     forYourGame: [
       'From single leg X in IBJJF, keep your hip foot on their near hip, short of their belt-knot line — and finish with the straight ankle lock, legal for every adult belt.',
-      'Going from single leg X to the saddle crosses the line: a penalty in IBJJF, and a disqualification once your foot passes their far hip.',
-      'At a European ADCC Open and at Grappling Industries (blue), the saddle is legal — but no heel hook from it: European ADCC keeps heel hooks for adult professionals, Grappling Industries for no-gi Advanced.',
+      'Going from single leg X to the saddle crosses the line in IBJJF: a penalty, and a disqualification once your foot passes their far hip — unless you are an adult brown or black belt in no-gi.',
+      'The saddle is legal for every belt at a European ADCC Open, and from blue belt up at Grappling Industries. The heel hook from it is another matter: European ADCC keeps it for adult professionals, Grappling Industries for no-gi Advanced (purple and up).',
     ],
   },
 
@@ -209,7 +209,7 @@ export const EXPLAINERS: Readonly<Record<ExplainerTopic, Explainer>> = {
       '"ADCC allows heel hooks." At European Opens only adult professionals may; Opens in the Americas allow them to adults of every level.',
     ],
     forYourGame: [
-      'Your single leg X finish, the straight ankle lock, is legal for you in all three — and at a European ADCC Open, so are knee bars and slicers; not heel hooks, and ask the referee before a toe hold.',
+      'Your single leg X finish, the straight ankle lock, is legal for every belt in all three. From blue belt up, a European ADCC Open also allows knee bars and slicers — not heel hooks, and ask the referee before a toe hold.',
       'In IBJJF, don’t roll toward their free foot while you finish it: that is the row-16 ban, a DQ through purple.',
     ],
   },
@@ -349,7 +349,7 @@ export const EXPLAINERS: Readonly<Record<ExplainerTopic, Explainer>> = {
       '"Advantages count in ADCC and Grappling Industries too." Neither has them: ADCC goes to overtime, then the referee; Grappling Industries to fewer penalties, then the referee.',
     ],
     forYourGame: [
-      'Losing on advantages is common at blue belt: in a close IBJJF match, a sweep attempt that gets you on top — even briefly — is worth going for.',
+      'An advantage breaks a tie on points: in a close IBJJF match, a sweep attempt that gets you on top — even briefly — is worth going for.',
     ],
   },
 

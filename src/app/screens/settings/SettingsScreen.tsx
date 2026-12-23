@@ -1,7 +1,7 @@
 /**
- * Settings (SPEC §7), what you change most first: your weekly target, how the
- * app looks, the AI; then the sync and your backup, the figures, your account,
- * and last what cannot be taken back. One column on a phone; from 840 px two
+ * Settings (SPEC §7), what you change most first: your belt and your weekly
+ * target, how the app looks, the AI; then the sync and your backup, the
+ * figures, your account, and last what cannot be taken back. One column on a phone; from 840 px two
  * of them, the second starting at the stats.
  *
  * Every visual of its own lives in settings.css (`st-*`, v2 tokens only; the
@@ -26,6 +26,7 @@ import { SwitchRow } from '../../ui/kit/SwitchRow';
 import { toast } from '../../ui/kit/Toast';
 import { setTheme, THEME_OPTIONS, useTheme } from '../../ui/theme';
 import { AccountSection } from './AccountSection';
+import { BeltRow } from './BeltRow';
 import { hapticsSupported, setHapticsEnabled, useHapticsEnabled } from './hapticsStore';
 import { setReducedMotion, useReducedMotionPreference } from './motionStore';
 import { hapticsHint, SETTINGS_COPY } from './settingsCopy';
@@ -63,6 +64,8 @@ export default function SettingsScreen() {
 }
 
 /**
+ * Your belt (BeltRow.tsx), then the weekly target.
+ *
  * Weekly target (Phase 3 spec §3.3): active days per week for the weeks-on-
  * track line, 1–7 (default 5 = the 4 training days + 1). Persisted by
  * settingsStore.weeklyTarget; Today and the Review summary read it through
@@ -76,6 +79,7 @@ function TrainingSection() {
     <section>
       <SectionLabel as="h2">{SETTINGS_COPY.training}</SectionLabel>
       <Card padding="none">
+        <BeltRow />
         <ListRow
           primary={SETTINGS_COPY.weeklyTarget}
           secondary={SETTINGS_COPY.weeklyTargetHint}

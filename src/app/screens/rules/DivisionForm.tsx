@@ -5,21 +5,21 @@
  * the division sheet.
  */
 import { useId, useState } from 'react';
-import { BORN_MAX, BORN_MIN, PROFILE_SCOPE } from '../../../shared/offmatEntry';
+import { BORN_MAX, BORN_MIN, DEFAULT_BELT, PROFILE_SCOPE } from '../../../shared/offmatEntry';
 import { mastersEligible } from '../../../shared/rules/division';
 import { BELTS, type Belt, type RulesProfile } from '../../../shared/rules/types';
 import { setOffmatEntries } from '../../db/offmat';
+import { BELT_OPTIONS } from '../../ui/belts';
 import { Button } from '../../ui/kit/Button';
 import { Field } from '../../ui/kit/Field';
 import { SelectField } from '../../ui/kit/SelectField';
 import { toast } from '../../ui/kit/Toast';
 import { SwitchRow } from '../../ui/kit/SwitchRow';
-import { BELT_NAME } from './content/labels';
 import { RULES_COPY as COPY } from './rulesCopy';
 
 export interface DivisionFormProps {
   profile: RulesProfile | null;
-  /** With no division yet: the belt picked on the page ("Can I…?"), the form's start. */
+  /** With no division yet: the belt picked on the page ("Can I…?"), the form's start (else white). */
   picked?: Belt | null;
   /** The year divisions are counted in (this year, or the next competition's). */
   year: number;
@@ -36,7 +36,13 @@ export function parseBorn(text: string): number | null {
 
 export function DivisionForm({ profile, picked = null, year, onSaved }: DivisionFormProps) {
   const id = useId();
-  const [belt, setBelt] = useState<Belt>(profile?.belt ?? picked ?? 'blue');
+  // The belt tapped here, else the one stored — picked in Settings or on the
+  // other device, it shows here at once —, else the page's, else the default.
+  // Saved only when it is not the one stored: this sheet, opened before that
+  // pick came in, would otherwise write its default over it.
+  const stored = profile?.belt ?? null;
+  const [tapped, setTapped] = useState<Belt | null>(null);
+  const belt = tapped ?? stored ?? picked ?? DEFAULT_BELT;
   const [bornText, setBornText] = useState(
     profile?.born === null || profile === null ? '' : String(profile.born),
   );
@@ -46,7 +52,6 @@ export function DivisionForm({ profile, picked = null, year, onSaved }: Division
   // other device's change to another input used to be written back over
   // (max review run 2, CompeteView.tsx:137 — this form had the same snapshot).
   const [opened] = useState(() => ({
-    belt: profile?.belt ?? null,
     born: profile?.born ?? null,
     masters: profile?.masters ?? null,
   }));
@@ -61,7 +66,7 @@ export function DivisionForm({ profile, picked = null, year, onSaved }: Division
     // Masters is written only when the form offers it: not yet eligible in the
     // year counted (no competition near), a choice made for a later year stays.
     setOffmatEntries([
-      ...(belt !== opened.belt ? [{ scope: PROFILE_SCOPE, key: 'belt', value: belt }] : []),
+      ...(belt !== stored ? [{ scope: PROFILE_SCOPE, key: 'belt', value: belt }] : []),
       ...(born !== opened.born ? [{ scope: PROFILE_SCOPE, key: 'born', value: born }] : []),
       ...(eligible && masters !== opened.masters
         ? [{ scope: PROFILE_SCOPE, key: 'masters', value: masters ? true : null }]
@@ -88,9 +93,9 @@ export function DivisionForm({ profile, picked = null, year, onSaved }: Division
         label={COPY.belt}
         value={belt}
         onChange={(value) => {
-          if ((BELTS as readonly string[]).includes(value)) setBelt(value as Belt);
+          if ((BELTS as readonly string[]).includes(value)) setTapped(value as Belt);
         }}
-        options={BELTS.map((b) => ({ value: b, label: BELT_NAME[b] }))}
+        options={BELT_OPTIONS}
       />
       <Field
         label={COPY.born}

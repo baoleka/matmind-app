@@ -1,15 +1,26 @@
 /* ─── The belt (SPEC §7 "Off the mat") ──────────────────────────────────────
-   om-belt BEM on the --belt-* tokens. The body carries faint stitching (a
-   repeating gradient), the bar holds four stripes, the tip closes the belt.
+   om-belt BEM on the --belt-* tokens, which data-belt gives each belt its
+   own of. The body carries faint stitching (a repeating gradient), the bar
+   holds four stripes, the tip closes the belt.
    A stripe's tape (::after) unrolls with a transform transition — only when
    its state changes, and the duration token is 0 under reduced motion. */
 
 .om-belt {
+  position: relative;
   display: flex;
   height: 52px;
   border-radius: var(--r-xs);
   overflow: hidden;
+}
+
+/* The line around it, over its parts: drawn on the belt itself they covered it. */
+.om-belt::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
   box-shadow: inset 0 0 0 1px var(--belt-edge);
+  pointer-events: none;
 }
 
 .om-belt--compact {
@@ -21,7 +32,7 @@
 .om-belt__tip {
   background:
     repeating-linear-gradient(180deg, transparent 0 5px, var(--belt-stitch) 5px 6px),
-    linear-gradient(180deg, var(--belt-blue) 0%, var(--belt-blue-deep) 100%);
+    linear-gradient(180deg, var(--belt-body) 0%, var(--belt-body-deep) 100%);
 }
 
 .om-belt__body {

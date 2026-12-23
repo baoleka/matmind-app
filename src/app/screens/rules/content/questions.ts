@@ -21,10 +21,10 @@ import {
   type TechClass,
 } from '../../../../shared/rules/types';
 import { countNoun } from '../../../../shared/plural';
+import { BELT_NAME } from '../../../ui/belts';
 import { EXPLAINERS } from './explainers';
 import {
   ADCC_EUROPE,
-  BELT_NAME,
   BUCKET_NAME,
   CONSEQUENCE_LABEL,
   CONSEQUENCE_OPTION,

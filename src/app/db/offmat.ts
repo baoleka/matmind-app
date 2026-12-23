@@ -1,8 +1,9 @@
 /**
  * Off the mat on this device (SPEC §3 `offmat_entries`, §7 "Off the mat"):
  * the writer, the debounced drafts of typed inputs, and the loaders. A module
- * of its own, loaded only with the Off the mat screen and Today's card:
- * repo.ts is on the graph's budgeted load path (§13).
+ * of its own, loaded only with the screens that use it (Off the mat, the
+ * Rules, Today's cards, Settings): repo.ts is on the graph's budgeted load
+ * path (§13).
  *
  * Every write goes through `offmatValueText` (shared/offmatEntry.ts), the
  * same rule the strict push schema checks, so a queued op never dead-letters;
@@ -11,10 +12,13 @@
 import {
   compScope,
   offmatValueText,
+  PROFILE_SCOPE,
+  readOffmatValue,
   type CompState,
   type CompTypeId,
   type OffmatValue,
   type OffSessionId,
+  type ProfileBelt,
 } from '../../shared/offmatEntry';
 import type { OffmatEntryRow } from '../../shared/types';
 import { notifyLocalMutation } from '../sync/engine';
@@ -458,4 +462,12 @@ export function loadOffmatRows(): Promise<OffmatEntryRow[]> {
  */
 export function loadOffmatRowsFrom(monday: string): Promise<OffmatEntryRow[]> {
   return getDb().offmat_entries.where('scope').aboveOrEqual(monday).toArray();
+}
+
+/** The belt picked (Settings, or the Rules' division sheet); null until one is. */
+export async function loadProfileBelt(): Promise<ProfileBelt | null> {
+  const row = await getDb().offmat_entries.get([PROFILE_SCOPE, 'belt']);
+  if (row === undefined) return null;
+  // Its rule lets only a PROFILE_BELTS value through; anything else reads null.
+  return readOffmatValue(PROFILE_SCOPE, 'belt', row.value) as ProfileBelt | null;
 }

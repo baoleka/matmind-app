@@ -27,6 +27,7 @@ export const RULES_COPY = {
   adult: 'Adult',
   mastersShort: 'Masters',
   bornIn: (year: number) => `born ${year}`,
+  bornNotSet: 'year of birth not set',
   // Attire
   attire: 'Gi or no-gi',
   // Next competition

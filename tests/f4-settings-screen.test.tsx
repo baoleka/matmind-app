@@ -25,6 +25,7 @@ import {
 import { SettingsStats, statTiles } from '../src/app/screens/settings/StatsSection';
 import { BlockedReasons } from '../src/app/screens/settings/SyncSection';
 import { computeSrsStats } from '../src/app/screens/settings/settingsLogic';
+import { PROFILE_BELTS, type ProfileBelt } from '../src/shared/offmatEntry';
 import { getTextSize, setTextSize } from '../src/app/screens/settings/textSizeStore';
 import { setHapticsEnabled } from '../src/app/screens/settings/hapticsStore';
 import { setSyncEngineForTesting, type SyncEngine } from '../src/app/sync/engine';
@@ -50,11 +51,34 @@ interface StatsInputs {
 }
 
 const data = vi.hoisted(() => ({
-  /** What SettingsScreen's one `useLiveQuery` returns (undefined = still loading). */
+  /** What the stats' live query returns (undefined = still loading). */
   inputs: undefined as StatsInputs | undefined,
+  /** The belt stored (undefined = still loading, null = never picked). */
+  belt: undefined as ProfileBelt | null | undefined,
+  /** The belt's loader: only its identity counts, `useLiveQuery` below answers for it. */
+  loadProfileBelt: (): Promise<ProfileBelt | null> => Promise.resolve(null),
+  /** The off-mat writer: what the Belt row hands it. */
+  setOffmatEntries: vi.fn<(writes: readonly unknown[]) => Promise<number>>(),
+  toast: vi.fn<(message: string, options?: unknown) => void>(),
 }));
 
-vi.mock('dexie-react-hooks', () => ({ useLiveQuery: () => data.inputs }));
+vi.mock('../src/app/ui/kit/Toast', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/app/ui/kit/Toast')>()),
+  toast: data.toast,
+}));
+
+// Settings reads two live queries: the belt's own loader, and the stats. (No
+// import in here: the off-mat store loads dexie-react-hooks itself, and the
+// two would wait for each other.)
+vi.mock('dexie-react-hooks', () => ({
+  useLiveQuery: (query: unknown) => (query === data.loadProfileBelt ? data.belt : data.inputs),
+}));
+
+vi.mock('../src/app/db/offmat', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/app/db/offmat')>()),
+  loadProfileBelt: data.loadProfileBelt,
+  setOffmatEntries: data.setOffmatEntries,
+}));
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel: string): string => readFileSync(join(ROOT, rel), 'utf8');
@@ -63,8 +87,9 @@ const SETTINGS_TSX = read(`${SETTINGS_DIR}/SettingsScreen.tsx`);
 const SYNC_TSX = read(`${SETTINGS_DIR}/SyncSection.tsx`);
 const ACCOUNT_TSX = read(`${SETTINGS_DIR}/AccountSection.tsx`);
 const STATS_TSX = read(`${SETTINGS_DIR}/StatsSection.tsx`);
-/** The screen and its three section files: the source scans read all four. */
-const SCREEN_FILES = [SETTINGS_TSX, SYNC_TSX, ACCOUNT_TSX, STATS_TSX] as const;
+const BELT_TSX = read(`${SETTINGS_DIR}/BeltRow.tsx`);
+/** The screen, its three section files and its belt row: the source scans read all five. */
+const SCREEN_FILES = [SETTINGS_TSX, SYNC_TSX, ACCOUNT_TSX, STATS_TSX, BELT_TSX] as const;
 const SETTINGS_CSS = read(`${SETTINGS_DIR}/settings.css`);
 const TOKENS_CSS = read('src/app/ui/tokens.css');
 
@@ -193,6 +218,9 @@ function fakeEngine(
 
 afterEach(() => {
   data.inputs = undefined;
+  data.belt = undefined;
+  data.setOffmatEntries.mockReset();
+  data.toast.mockReset();
   setSyncEngineForTesting(null);
   Reflect.deleteProperty(globalThis, 'navigator');
   setHapticsEnabled(true);
@@ -732,6 +760,166 @@ describe('Account and security', () => {
       });
       const alert = [...container.walk()].find((e) => e.getAttribute('role') === 'alert');
       expect(alert?.textContent).toBe(SETTINGS_COPY.passwordMissing);
+    } finally {
+      act(() => root.unmount());
+      dom.uninstall();
+    }
+  });
+});
+
+// ─── Training: your belt ──────────────────────────────────────────────────────
+
+describe('Belt: the first row of Training', () => {
+  const training = (): string => section(renderSettings(), 'Training');
+  const options = (html: string): (string | undefined)[] =>
+    [...html.matchAll(/<option value="([^"]*)"[^>]*>([^<]+)<\/option>/g)].map((m) => m[2]);
+  const picked = (html: string): string | undefined =>
+    /<option value="[^"]*" selected="">([^<]+)<\/option>/.exec(html)?.[1];
+  const NAMES = ['White', 'Blue', 'Purple', 'Brown', 'Black'];
+
+  it('says what it changes, above the weekly target', () => {
+    data.belt = 'blue';
+    const html = training();
+    expect(html.indexOf('>Belt</div>')).toBeGreaterThan(-1);
+    expect(html.indexOf('>Belt</div>')).toBeLessThan(html.indexOf('>Weekly target</div>'));
+    expect(text(html)).toContain(SETTINGS_COPY.beltHint);
+  });
+
+  it('while it loads: its room is held, out of sight, and no belt that could be the wrong one', () => {
+    data.belt = undefined;
+    const html = training();
+    expect(html).toContain('>Belt</div>');
+    expect(html).not.toContain('data-belt');
+    // The same control, so nothing under the row moves when the belt lands.
+    expect(html).toMatch(
+      /st-beltpick--loading"><span class="st-belt"[^>]*><\/span><span class="k-inselect"/,
+    );
+    expect(SETTINGS_CSS).toMatch(/\.st-beltpick--loading \{\s*visibility: hidden;\s*\}/);
+    data.belt = null;
+    expect(training()).not.toContain('st-beltpick--loading');
+  });
+
+  it('the list is as wide as its longest name, so the row is as tall whatever the belt', () => {
+    expect(SETTINGS_CSS).toMatch(
+      /\.st-beltpick \.k-inselect__native \{\s*field-sizing: fixed;\s*\}/,
+    );
+  });
+
+  it('never picked: "Not set", then the five belts; drawn white, as Today draws it', () => {
+    data.belt = null;
+    const html = training();
+    expect(options(html)).toEqual(['Not set', ...NAMES]);
+    expect(picked(html)).toBe('Not set');
+    expect(html).toContain('<span class="st-belt" data-belt="white" aria-hidden="true"></span>');
+  });
+
+  it('picked: its name and its colour, and no way to "Not set"', () => {
+    for (const [i, belt] of PROFILE_BELTS.entries()) {
+      data.belt = belt;
+      const html = training();
+      expect(options(html)).toEqual(NAMES);
+      expect(picked(html)).toBe(NAMES[i]);
+      expect(html).toContain(`data-belt="${belt}"`);
+      expect(html).toMatch(/<select class="k-inselect__native" aria-label="Belt"/);
+    }
+  });
+
+  it('live: a pick shows at once and writes that one input; stored, the other device’s next pick shows', async () => {
+    fakeEngine({ state: 'idle', pending: 0, deadLettered: 0 });
+    data.belt = 'blue';
+    let settle = { resolve: (): void => undefined, reject: (): void => undefined };
+    data.setOffmatEntries.mockImplementation(
+      () =>
+        new Promise<number>((resolve, reject) => {
+          settle = { resolve: () => resolve(1), reject: () => reject(new Error('disk full')) };
+        }),
+    );
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    /** The live query's next word: Settings renders again on it. */
+    const stored = (belt: ProfileBelt): Promise<void> => {
+      data.belt = belt;
+      return act(async () => {
+        root.render(
+          <MemoryRouter initialEntries={['/settings']}>
+            <SettingsScreen />
+          </MemoryRouter>,
+        );
+      });
+    };
+    const dom = installFakeDom();
+    const { createRoot } = await import('react-dom/client');
+    const container = dom.document.createElement('div');
+    const root = createRoot(container as unknown as Element);
+    const drawn = (): string | null | undefined =>
+      [...container.walk()]
+        .find((e) => e.getAttribute('class') === 'st-belt')
+        ?.getAttribute('data-belt');
+    const pick = async (value: string): Promise<void> => {
+      const select = [...container.walk()].find((e) => e.localName === 'select');
+      if (select === undefined) throw new Error('no select');
+      await act(async () => {
+        (reactProps(select).onChange as (e: unknown) => void)({ target: { value } });
+      });
+    };
+    try {
+      await stored('blue');
+      expect(drawn()).toBe('blue');
+      await pick('purple');
+      expect(drawn()).toBe('purple');
+      expect(data.setOffmatEntries.mock.calls).toEqual([
+        [[{ scope: 'profile', key: 'belt', value: 'purple' }]],
+      ]);
+      // Written, then echoed: the pick is spent, and the store has the last word again.
+      await act(async () => {
+        settle.resolve();
+        await Promise.resolve();
+      });
+      await stored('purple');
+      expect(drawn()).toBe('purple');
+      await stored('black');
+      expect(drawn()).toBe('black');
+      expect(data.toast).not.toHaveBeenCalled();
+      // A write that fails: said, and the stored belt is back.
+      await pick('white');
+      expect(drawn()).toBe('white');
+      await act(async () => {
+        settle.reject();
+        await Promise.resolve();
+      });
+      expect(drawn()).toBe('black');
+      expect(data.toast.mock.calls).toEqual([['Not saved. Try again.', { kind: 'error' }]]);
+      expect(warn).toHaveBeenCalledTimes(1);
+    } finally {
+      act(() => root.unmount());
+      dom.uninstall();
+      warn.mockRestore();
+    }
+  });
+
+  it('live: "Not set" writes nothing', async () => {
+    fakeEngine({ state: 'idle', pending: 0, deadLettered: 0 });
+    data.belt = null;
+    const dom = installFakeDom();
+    const { createRoot } = await import('react-dom/client');
+    const container = dom.document.createElement('div');
+    const root = createRoot(container as unknown as Element);
+    try {
+      await act(async () => {
+        root.render(
+          <MemoryRouter initialEntries={['/settings']}>
+            <SettingsScreen />
+          </MemoryRouter>,
+        );
+      });
+      const select = [...container.walk()].find((e) => e.localName === 'select');
+      const unset = [...container.walk()].find((e) => e.textContent === 'Not set');
+      if (select === undefined || unset === undefined) throw new Error('no "Not set"');
+      await act(async () => {
+        (reactProps(select).onChange as (e: unknown) => void)({
+          target: { value: reactProps(unset).value },
+        });
+      });
+      expect(data.setOffmatEntries).not.toHaveBeenCalled();
     } finally {
       act(() => root.unmount());
       dom.uninstall();

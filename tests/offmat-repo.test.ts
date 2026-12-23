@@ -15,6 +15,7 @@ import {
   flushOffmatDrafts,
   loadOffmatRows,
   loadOffmatRowsFrom,
+  loadProfileBelt,
   logTimerToWeek,
   markSessionDone,
   pendingDraft,
@@ -628,5 +629,29 @@ describe('loaders', () => {
     const from = (await loadOffmatRowsFrom(WEEK)).map((r) => r.scope);
     expect(new Set(from)).toEqual(new Set([WEEK, '2026-11-02', comp, 'profile']));
     expect(await loadOffmatRows()).toHaveLength(8);
+  });
+
+  it('loadProfileBelt: the belt picked; null when never picked, cleared, or not one it knows', async () => {
+    expect(await loadProfileBelt()).toBeNull();
+    const pick = (value: string | null, minute: number) =>
+      setOffmatEntries(
+        [{ scope: 'profile', key: 'belt', value }],
+        new Date(T.getTime() + minute * 60_000),
+      );
+    await pick('purple', 0);
+    expect(await loadProfileBelt()).toBe('purple');
+    await pick('black', 1);
+    expect(await loadProfileBelt()).toBe('black');
+    await pick(null, 2);
+    expect(await loadProfileBelt()).toBeNull();
+    // A newer version's belt, pulled by this one: no belt, never a wrong one.
+    await db.offmat_entries.put({
+      scope: 'profile',
+      key: 'belt',
+      value: '"coral"',
+      updated_at: T.toISOString(),
+      updated_seq: 1,
+    });
+    expect(await loadProfileBelt()).toBeNull();
   });
 });
