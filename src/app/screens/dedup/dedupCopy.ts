@@ -90,6 +90,7 @@ export const DEDUP_COPY = {
   /** A card with no When of its own. */
   reviewAsks: (what: string) => `Review asks: ${what}`,
   moreLines: (n: number) => `+ ${countNoun(n, 'more line')}`,
+  fewerLines: 'Fewer lines',
   noNotes: 'No notes yet.',
   answerSame: 'Yes, add to it',
   answerDifferent: 'No, keep both',

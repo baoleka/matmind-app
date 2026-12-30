@@ -4,7 +4,8 @@
  * can mount a real component, drive a store it subscribes to, and count its
  * renders. It models what React's host config touches for plain elements
  * (create / insert / remove nodes, attributes, `style`, text, the root's
- * event delegation) and nothing else: no layout, no events, no selectors.
+ * event delegation) and nothing else: no layout (the page alone has a size,
+ * a phone's), no events, no selectors.
  *
  * `installFakeDom()` puts `window` / `document` on `globalThis` and returns
  * the uninstall. Import `react-dom/client` only AFTER installing: it detects
@@ -177,6 +178,32 @@ export class FakeElement extends FakeNode {
   focus(): void {}
   blur(): void {}
 
+  /** How it was asked into view, each time (no layout: only that it was asked). */
+  readonly scrolled: unknown[] = [];
+
+  scrollIntoView(options?: unknown): void {
+    this.scrolled.push(options);
+  }
+
+  /** By class or by tag, one or a list of them (`.k-page, dialog`). */
+  closest(selector: string): FakeElement | null {
+    const wanted = selector.split(',').map((one) => one.trim());
+    const odd = wanted.find((one) => !/^\.?[\w-]+$/.test(one));
+    if (odd !== undefined) throw new Error(`fake DOM: no support for "${odd}"`);
+    const classes = (this.getAttribute('class') ?? '').split(' ');
+    const matches = wanted.some((one) =>
+      one.startsWith('.') ? classes.includes(one.slice(1)) : this.localName === one,
+    );
+    return matches ? this : (this.parentElement?.closest(selector) ?? null);
+  }
+
+  /** Where the caret was last put in a field (no layout, no typing: only that it was asked). */
+  selection: { start: number; end: number } | null = null;
+
+  setSelectionRange(start: number, end: number): void {
+    this.selection = { start, end };
+  }
+
   /** Depth-first, the element itself included. */
   *walk(): Generator<FakeElement> {
     yield this;
@@ -190,6 +217,12 @@ export class FakeElement extends FakeNode {
     const name = /^\[([\w-]+)\]$/.exec(selector)?.[1];
     if (name === undefined) throw new Error(`fake DOM: no support for "${selector}"`);
     return [...this.walk()].filter((el) => el !== this && el.hasAttribute(name));
+  }
+
+  /** By tag only (`button`): how the app finds the control inside a kit wrapper. */
+  querySelector(selector: string): FakeElement | null {
+    if (!/^[\w-]+$/.test(selector)) throw new Error(`fake DOM: no support for "${selector}"`);
+    return [...this.walk()].find((el) => el !== this && el.localName === selector) ?? null;
   }
 
   /** The first descendant (or self) whose `class` attribute holds `name`. */
@@ -231,6 +264,7 @@ export class FakeDocument extends FakeNode {
   constructor() {
     super(9, '#document', null);
     this.documentElement = new FakeElement('html', this);
+    Object.assign(this.documentElement, { clientWidth: 390, clientHeight: 844 });
     this.body = new FakeElement('body', this);
     this.appendChild(this.documentElement);
     this.documentElement.appendChild(this.body);
@@ -258,7 +292,9 @@ class FakeIFrameElement extends FakeElement {}
 export function installFakeDom(): { document: FakeDocument; uninstall: () => void } {
   const g = globalThis as Record<string, unknown>;
   const saved = new Map(
-    ['window', 'document', 'IS_REACT_ACT_ENVIRONMENT'].map((k) => [k, g[k]] as const),
+    ['window', 'document', 'getComputedStyle', 'IS_REACT_ACT_ENVIRONMENT'].map(
+      (k) => [k, g[k]] as const,
+    ),
   );
   const document = new FakeDocument();
   const window: Record<string, unknown> = {
@@ -275,6 +311,7 @@ export function installFakeDom(): { document: FakeDocument; uninstall: () => voi
   document.defaultView = window;
   g.window = window;
   g.document = document;
+  g.getComputedStyle = () => ({ fontSize: '16px' });
   g.IS_REACT_ACT_ENVIRONMENT = true;
   return {
     document,

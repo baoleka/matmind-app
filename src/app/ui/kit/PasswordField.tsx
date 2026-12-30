@@ -1,7 +1,8 @@
 /**
  * Masked input with a show/hide toggle (§5 auth screens). Uncontrolled
  * visibility, controlled value — pair with autoComplete="current-password" /
- * "new-password" so mobile password managers offer save & autofill.
+ * "new-password" so mobile password managers offer save & autofill. Never
+ * disabled while its form waits: that drops the cursor and the keyboard.
  */
 import { useId, useState } from 'react';
 import { Eye, EyeOff, Icon } from '../icons';
@@ -13,7 +14,6 @@ export interface PasswordFieldProps {
   placeholder?: string;
   autoComplete: 'current-password' | 'new-password' | 'off';
   autoFocus?: boolean;
-  disabled?: boolean;
 }
 
 export function PasswordField({
@@ -23,7 +23,6 @@ export function PasswordField({
   placeholder,
   autoComplete,
   autoFocus,
-  disabled,
 }: PasswordFieldProps) {
   const [visible, setVisible] = useState(false);
   const id = useId();
@@ -42,7 +41,6 @@ export function PasswordField({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         autoFocus={autoFocus}
-        disabled={disabled}
       />
       <button
         type="button"

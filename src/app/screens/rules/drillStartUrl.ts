@@ -14,6 +14,7 @@
  */
 import { DRILL_START_PARAM } from '../../nav';
 import { sheetHistoryKey } from '../../ui/kit/Sheet';
+import { entryKeyOf } from '../../ui/layout/entryKey';
 
 /** The slice of `window` the drop reads and writes (a plain object in tests). */
 export interface DrillStartWindow {
@@ -48,14 +49,4 @@ export function dropDrillStart(win: DrillStartWindow, entryKey: string): boolean
   } catch {
     return false;
   }
-}
-
-/**
- * react-router's key for the entry a history state belongs to: its `key`, or
- * 'default' for a fresh load's first entry (BrowserRouter stamps only
- * `{ idx: 0 }` there).
- */
-function entryKeyOf(fields: object): string {
-  const key = (fields as { key?: unknown }).key;
-  return typeof key === 'string' && key !== '' ? key : 'default';
 }

@@ -11,7 +11,7 @@
  * warning tint; nothing is dimmed; no filled button (the screen's one
  * stays Apply / Save). Styles in dedup.css (`dd-*`), no inline style.
  */
-import { useId, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { situationFor } from '../../../shared/situation';
 import type { PositionRow, TechniqueRow } from '../../../shared/types';
 import { CopyCheck, Icon, Info, TriangleAlert } from '../../ui/icons';
@@ -19,6 +19,7 @@ import { Button } from '../../ui/kit/Button';
 import { Disclosure } from '../../ui/kit/Disclosure';
 import { SelectField } from '../../ui/kit/SelectField';
 import { Situation } from '../../ui/kit/Situation';
+import { TextLink } from '../../ui/kit/TextLink';
 import type { EntryChoice, MergeEntryDraft, PlanTotals } from '../inbox/inboxLogic';
 import { DEDUP_COPY } from './dedupCopy';
 import './dedup.css';
@@ -151,11 +152,12 @@ export interface CompareSide {
   /** Its When; null: Review asks for it by name (`asks`). */
   when: string | null;
   asks: string;
+  /** Its notes, a line each: the first ones show, `more` of them wait. */
   lines: string[];
   more: number;
 }
 
-/** One side of the comparison: what Review would ask, and the first lines of the notes. */
+/** One side of the comparison: what Review would ask, and the notes, from their first lines. */
 export function compareSide(
   label: string,
   card: Pick<TechniqueRow, 'name' | 'trigger' | 'type' | 'notes_md'>,
@@ -173,12 +175,14 @@ export function compareSide(
     position,
     when: situation.when,
     asks: situation.text,
-    lines: lines.slice(0, maxLines),
+    lines,
     more: Math.max(0, lines.length - maxLines),
   };
 }
 
 function CompareCard({ side }: { side: CompareSide }) {
+  const [open, setOpen] = useState(false);
+  const lines = open ? side.lines : side.lines.slice(0, side.lines.length - side.more);
   return (
     <div className="dd-compare__side">
       <p className="dd-compare__label">{side.label}</p>
@@ -193,12 +197,16 @@ function CompareCard({ side }: { side: CompareSide }) {
         <p className="dd-compare__meta">{DEDUP_COPY.noNotes}</p>
       ) : (
         <ul className="dd-compare__lines">
-          {side.lines.map((line, index) => (
+          {lines.map((line, index) => (
             <li key={`${index}:${line}`}>{line}</li>
           ))}
         </ul>
       )}
-      {side.more > 0 && <p className="dd-compare__meta">{DEDUP_COPY.moreLines(side.more)}</p>}
+      {side.more > 0 && (
+        <TextLink quiet expanded={open} onClick={() => setOpen(!open)}>
+          {open ? DEDUP_COPY.fewerLines : DEDUP_COPY.moreLines(side.more)}
+        </TextLink>
+      )}
     </div>
   );
 }

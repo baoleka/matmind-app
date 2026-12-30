@@ -22,7 +22,7 @@ import { act, useEffect, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CardEntry } from '../src/app/db/repo';
 import { techniquePath } from '../src/app/nav';
 import {
@@ -33,6 +33,13 @@ import {
   type AiState,
   type ReviewCardFrontProps,
 } from '../src/app/screens/review/ReviewCard';
+import {
+  forgetOpenCard,
+  keepOpenCard,
+  leaveOpenCard,
+  OPEN_CARD_MS,
+  openCard,
+} from '../src/app/screens/review/reviewDraft';
 import {
   CARD_ENTER,
   CardStage,
@@ -52,11 +59,25 @@ import { SessionBar } from '../src/app/ui/kit/SessionBar';
 import { GRADE_PREVIEW_NOTE } from '../src/app/ui/kit/GradeRow';
 import { reviewMix } from '../src/app/screens/settings/settingsStore';
 import { CARD_COPY } from '../src/shared/situation';
-import type { PositionRow, SrsStateRow, TechniqueRow } from '../src/shared/types';
+import type { PositionRow, RecallGrade, SrsStateRow, TechniqueRow } from '../src/shared/types';
+import { cascadedValue, type ElementModel } from './helpers/cssCascade';
 import { displayMoments, displaySelectors } from './helpers/displayTier';
-import { installFakeDom } from './helpers/fakeDom';
+import { installFakeDom, reactProps, type FakeElement } from './helpers/fakeDom';
 import { LEGACY_ALIASES } from './helpers/legacyAliases';
 import { code } from './helpers/staticImports';
+
+/** The AI's check: its answer, or none yet. */
+const asked = vi.hoisted(() => ({ answer: null as unknown }));
+
+vi.mock('../src/app/api/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/app/api/client')>()),
+  apiAiRecallGrade: (_body: unknown, signal?: AbortSignal) =>
+    asked.answer !== null
+      ? Promise.resolve(asked.answer)
+      : new Promise((_resolve, reject) => {
+          signal?.addEventListener('abort', () => reject(new DOMException('gone', 'AbortError')));
+        }),
+}));
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel: string): string => readFileSync(join(ROOT, rel), 'utf8');
@@ -958,6 +979,178 @@ describe('CardStage: the reveal and grade-row enters play on the FIRST card too 
   });
 });
 
+// ─── Left and found again ─────────────────────────────────────────────────────
+
+describe('a card you leave through its own links is found as you left it (2026-12-29)', () => {
+  const GRADE: RecallGrade = {
+    suggestedQuality: 4,
+    gotPoints: ['the level change'],
+    missedPoints: ['the far heel'],
+    comment: 'Nearly there.',
+  };
+
+  async function mountCard(entry: CardEntry, aiAvailable = false) {
+    const dom = installFakeDom();
+    const { createRoot } = await import('react-dom/client');
+    const container = dom.document.createElement('div');
+    const root = createRoot(container as unknown as Element);
+    await act(async () => {
+      root.render(
+        <MotionConfig reducedMotion="always">
+          <MemoryRouter>
+            <ReviewCard
+              card={entry}
+              aiAvailable={aiAvailable}
+              nowIso={NOW}
+              onGrade={noop}
+              grading={false}
+            />
+          </MemoryRouter>
+        </MotionConfig>,
+      );
+    });
+    const find = (pred: (el: FakeElement) => boolean, what: string): FakeElement => {
+      const el = [...container.walk()].find(pred);
+      if (el === undefined) throw new Error(`no ${what} in: ${container.textContent}`);
+      return el;
+    };
+    return {
+      text: (): string => container.textContent,
+      field: (): FakeElement => find((el) => el.localName === 'textarea', 'recall line'),
+      /** A key pressed in the recall line; what it held back. */
+      key: async (key: string, held: { ctrlKey?: boolean; metaKey?: boolean } = {}) => {
+        const line = find((el) => el.localName === 'textarea', 'recall line');
+        const preventDefault = vi.fn();
+        await act(async () => {
+          (reactProps(line).onKeyDown as (e: unknown) => void)({
+            key,
+            ctrlKey: held.ctrlKey === true,
+            metaKey: held.metaKey === true,
+            nativeEvent: { isComposing: false },
+            preventDefault,
+          });
+        });
+        return preventDefault.mock.calls.length;
+      },
+      type: async (value: string): Promise<void> => {
+        const line = find((el) => el.localName === 'textarea', 'recall line');
+        await act(async () => {
+          (reactProps(line).onChange as (e: unknown) => void)({ target: { value } });
+        });
+      },
+      press: async (name: string): Promise<void> => {
+        const el = find((e) => e.localName === 'button' && e.textContent === name, name);
+        await act(async () => {
+          (reactProps(el).onClick as (e: unknown) => void)({});
+        });
+      },
+      leave: async (): Promise<void> => {
+        await act(async () => root.unmount());
+        dom.uninstall();
+      },
+    };
+  }
+
+  afterEach(() => {
+    forgetOpenCard();
+    asked.answer = null;
+    vi.useRealTimers();
+  });
+
+  it('LIVE: turned over, with what you said; another card starts on its question, and lets go of it', async () => {
+    const first = await mountCard(card());
+    await first.type('grab the heel');
+    await first.press('Reveal');
+    expect(first.text()).toContain('SECRETNOTE');
+    await first.leave();
+
+    const again = await mountCard(card());
+    expect(again.text()).toContain('SECRETNOTE');
+    expect(again.text()).toContain('grab the heel');
+    await again.leave();
+
+    const other = await mountCard(card({ id: 'single_leg', name: 'Single Leg' }));
+    expect(other.text()).not.toContain('SECRETNOTE');
+    await other.leave();
+    const late = await mountCard(card());
+    expect(late.text()).not.toContain('SECRETNOTE');
+    await late.leave();
+  });
+
+  it('LIVE: not turned over yet, its line keeps what you typed', async () => {
+    const first = await mountCard(card());
+    await first.type('grab the');
+    await first.leave();
+    const again = await mountCard(card());
+    expect(reactProps(again.field()).value).toBe('grab the');
+    expect(again.text()).not.toContain('SECRETNOTE');
+    await again.leave();
+  });
+
+  it('LIVE: the AI’s check comes back with it; one still running stops, and can be asked again', async () => {
+    const running = await mountCard(card(), true);
+    await running.type('grab the heel');
+    await running.press('Check my recall');
+    await running.leave();
+    const asks = await mountCard(card(), true);
+    expect(asks.text()).not.toContain('SECRETNOTE');
+    expect(reactProps(asks.field()).value).toBe('grab the heel');
+    asked.answer = GRADE;
+    await asks.press('Check my recall');
+    expect(asks.text()).toContain('the far heel');
+    await asks.leave();
+    const again = await mountCard(card(), true);
+    expect(again.text()).toContain('SECRETNOTE');
+    expect(again.text()).toContain('Nearly there.');
+    await again.leave();
+  });
+
+  it('LIVE: Ctrl or ⌘ + Enter in its line is the button under it: Reveal, or Check my recall', async () => {
+    const plain = await mountCard(card());
+    await plain.type('grab the heel');
+    expect(await plain.key('Enter')).toBe(0); // a new line
+    expect(plain.text()).not.toContain('SECRETNOTE');
+    expect(await plain.key('Enter', { ctrlKey: true })).toBe(1);
+    expect(plain.text()).toContain('SECRETNOTE');
+    await plain.leave();
+    forgetOpenCard();
+
+    // With the AI: it checks what you typed, and nothing typed is a Reveal.
+    asked.answer = GRADE;
+    const checked = await mountCard(card(), true);
+    await checked.type('grab the heel');
+    await checked.key('Enter', { metaKey: true });
+    expect(checked.text()).toContain('Nearly there.');
+    await checked.leave();
+    forgetOpenCard();
+    const blank = await mountCard(card(), true);
+    await blank.key('Enter', { metaKey: true });
+    expect(blank.text()).toContain('SECRETNOTE');
+    expect(blank.text()).not.toContain('Nearly there.');
+    await blank.leave();
+  });
+
+  it('half an hour from when it was left, not graded since: past either, it is asked again', () => {
+    const open = { revealed: true, text: 'grab the heel', ai: { status: 'idle' } } as const;
+    keepOpenCard(card(), open, 0);
+    // An hour on the card, then away: the half hour starts at the door.
+    leaveOpenCard(card(), 2 * OPEN_CARD_MS);
+    expect(openCard(card(), 3 * OPEN_CARD_MS)).toEqual(open);
+    expect(openCard(card(), 3 * OPEN_CARD_MS + 1).revealed).toBe(false);
+    // Graded on the other device: due at another time, and asked again.
+    expect(openCard(card({}, REVIEWED_TODAY), 3 * OPEN_CARD_MS).revealed).toBe(false);
+    // Leaving another card (its exit slide) never touches this one's time.
+    leaveOpenCard(card({ id: 'single_leg' }), 9 * OPEN_CARD_MS);
+    expect(openCard(card(), 9 * OPEN_CARD_MS).revealed).toBe(false);
+  });
+
+  it('its grade lets go of it, once written', () => {
+    expect(code(read('src/app/screens/review/ReviewScreen.tsx'), 'ReviewScreen.tsx')).toMatch(
+      /const outcome = await recordReview\([\s\S]*?\}\);\s*forgetOpenCard\(\);/,
+    );
+  });
+});
+
 // ─── Source contracts ─────────────────────────────────────────────────────────
 
 describe('review screen source contracts (P3-T4 acceptance)', () => {
@@ -1016,6 +1209,18 @@ describe('review screen source contracts (P3-T4 acceptance)', () => {
     // The progress line is the kit's (SessionBar): no style of this screen's own.
     expect(SCREEN).not.toContain('style={{');
     expect(CARD).not.toContain('style={{');
+  });
+
+  it('on the back, "When" sits on its text’s line: that line is shorter than the front’s', () => {
+    const back: ElementModel = { tag: 'div', classes: ['rv-card__back'] };
+    const line: ElementModel = { tag: 'p', classes: ['k-when', 'rv-situation'], parent: back };
+    const tag: ElementModel = { tag: 'span', classes: ['k-when__tag'], parent: line };
+    const both = `${read('src/app/ui/tokens.css')}\n${CSS}`;
+    // The tag is 22 px, the line --lh-ui (20 px at the default size): half the
+    // difference over it, half under it. The kit's 1 px is for a 24 px line.
+    expect(cascadedValue(both, 'height', tag)).toBe('1.375rem');
+    expect(cascadedValue(both, 'line-height', line)).toBe('var(--lh-ui)');
+    expect(cascadedValue(both, 'margin-top', tag)).toBe('calc((var(--lh-ui) - 1.375rem) / 2)');
   });
 
   it('review.css: its own rules exist, the retired ones are gone (the kit draws those)', () => {
@@ -1107,7 +1312,7 @@ describe('the review screens hold ONE moment above their title (SPEC §8, R-1)',
     expect(html).toMatch(/<h1 class="k-visually-hidden">Review<\/h1>/);
     expect(displayMoments(html, DISPLAY)).toEqual(['k-when k-when--sign rv-situation']);
     // The screen feeds its frozen session to that bar.
-    expect(SCREEN).toContain('<Screen variant="session">');
+    expect(SCREEN).toContain('<Screen variant="session" pageTitle="Review">');
     expect(SCREEN).toContain('done={results.length}');
     expect(SCREEN).toContain('total={total}');
   });

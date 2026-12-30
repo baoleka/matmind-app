@@ -51,6 +51,7 @@
 import { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import type {
   KeyboardEvent as ReactKeyboardEvent,
+  MouseEvent as ReactMouseEvent,
   PointerEvent as ReactPointerEvent,
   ReactNode,
   Ref,
@@ -62,12 +63,13 @@ import {
   motion,
   useDragControls,
   useIsPresent,
+  usePresence,
   useMotionValue,
   useReducedMotionConfig,
 } from 'motion/react';
 import { haptic } from '../../pwa/haptics';
 import { Icon, X } from '../icons';
-import { springs, tween } from '../motion';
+import { sheetExitSpring, springs, tween } from '../motion';
 import { CLOSING_ATTR, coveredByModalDialog } from './modalDialog';
 import { holdSheetHistoryKey, isSheetHistoryEntry, sheetHistoryState } from './sheetHistory';
 
@@ -93,6 +95,9 @@ export const SHEET_PEEK_FRACTION: number = SHEET_DETENTS.half;
 export const SHEET_FLING_VELOCITY = 400;
 /** Fraction of the visible height, dragged below the lowest detent, that dismisses. */
 export const SHEET_DISMISS_FRACTION = 0.25;
+
+/** A sheet is up by then: a tap on its scrim before was meant for the page it came over. */
+export const SHEET_ENTER_MS = 300;
 
 const SNAP_EPSILON = 1;
 const DRAG_START_SLOP = 6;
@@ -449,6 +454,11 @@ export function moveSheetBackdrop(root: Pick<SheetBackdropRoot, 'style'>, scroll
   root.style.setProperty('--sheet-scroll-y', `${Math.max(0, Math.round(scrollY))}px`);
 }
 
+function swallowClick(e: ReactMouseEvent): void {
+  e.preventDefault();
+  e.stopPropagation();
+}
+
 /** history.back() calls scheduled by an unmounting sheet, cancellable by an immediate remount. */
 const pendingBacks = new Map<string, ReturnType<typeof setTimeout>>();
 
@@ -504,9 +514,18 @@ export function Sheet({
     [onSnapChange],
   );
 
+  // An owner leaving an <AnimatePresence> of its own (a closed editor of the
+  // Library) takes its sheet with it: the exit plays, then the owner goes. Not
+  // AnimatePresence's `propagate`, which draws the sheet twice as soon as the
+  // owner renders again on its way out (13.3).
+  const [isOwnerHere, letOwnerGo] = usePresence();
+  useEffect(() => {
+    if (!isOwnerHere && snapToRef.current === null) letOwnerGo?.(); // it was closed already
+  }, [isOwnerHere, letOwnerGo]);
+
   return (
-    <AnimatePresence>
-      {open && (
+    <AnimatePresence onExitComplete={() => letOwnerGo?.()}>
+      {open && isOwnerHere && (
         <SheetBody
           onClose={onClose}
           title={title}
@@ -595,6 +614,7 @@ function SheetBody({
   const closingRef = useRef(false);
   const dragMovedRef = useRef(false);
   const nativeModalRef = useRef(false);
+  const openedAtRef = useRef(0);
   const openerRef = useRef<Element | null>(null);
   // The page the sheet was opened on: the only place a fallback may focus.
   const scopeRef = useRef<Element | null>(null);
@@ -622,7 +642,8 @@ function SheetBody({
   const y = useMotionValue(0);
 
   // The frame the detents live in: the viewport above any fixed bottom
-  // chrome. `vh` itself stays the off-screen start / exit / dismiss bound.
+  // chrome. `vh` itself stays the off-screen start and dismiss bound; the exit
+  // aims past it.
   const frameH = Math.max(0, vh - bottomInset);
   const offsets = sheetDetentOffsets(frameH);
   const ordered = orderSnaps(snaps, offsets);
@@ -633,7 +654,8 @@ function SheetBody({
   const snapTransition = reduced ? tween('fast') : springs.gesture;
 
   const requestClose = useCallback((reason: SheetCloseReason) => {
-    onCloseRef.current(reason);
+    // Already on its way out: a second Back or Escape closes nothing more.
+    if (presentRef.current) onCloseRef.current(reason);
   }, []);
 
   useEffect(() => {
@@ -680,6 +702,7 @@ function SheetBody({
         dialog.setAttribute('open', '');
       }
       nativeModalRef.current = native;
+      openedAtRef.current = performance.now();
     }
     if (preFocused !== null) preFocused.focus();
     else if (!dialog.contains(document.activeElement)) dialog.focus();
@@ -1013,7 +1036,11 @@ function SheetBody({
       }}
       initial={reduced ? { y: targetY, opacity: 0 } : { y: vh }}
       animate={reduced ? { y: targetY, opacity: 1 } : { y: targetY }}
-      exit={reduced ? { opacity: 0 } : { y: vh }}
+      exit={
+        reduced
+          ? { opacity: 0 }
+          : { y: vh + 2 * sheetExitSpring.restDelta, transition: sheetExitSpring }
+      }
       transition={snapTransition}
       onDragStart={() => {
         dragMovedRef.current = true;
@@ -1100,8 +1127,10 @@ function SheetBody({
       tabIndex={-1}
       onKeyDown={trapTab}
       // The exit has started (AnimatePresence): still :modal while it animates
-      // out, but the keyboard is the page's again (modalDialog.ts, B14).
-      {...(isPresent ? {} : { [CLOSING_ATTR]: '' })}
+      // out, but the keyboard is the page's again (modalDialog.ts, B14), and
+      // nothing in it is pressed any more: the second of two quick taps would
+      // save twice, or go back two pages.
+      {...(isPresent ? {} : { [CLOSING_ATTR]: '', onClickCapture: swallowClick })}
     >
       <motion.div
         className="k-sheet-backdrop"
@@ -1109,7 +1138,10 @@ function SheetBody({
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={tween('base')}
-        onClick={() => requestClose('backdrop')}
+        // The second tap of the double tap that opened it would close it again.
+        onClick={(e) => {
+          if (e.timeStamp - openedAtRef.current >= SHEET_ENTER_MS) requestClose('backdrop');
+        }}
       />
       {surface}
     </dialog>

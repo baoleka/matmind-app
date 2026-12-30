@@ -5,12 +5,12 @@
  */
 
 /**
- * The sign's region: "Today's reviews" in EVERY state — the weekly theme with
+ * The sign's region: "Today’s reviews" in EVERY state — the weekly theme with
  * its queue, or the "Pick this week’s theme" prompt of a device with no theme
  * yet. Wait on it after a login: a fresh profile may bootstrap before the
  * first pick reaches it.
  */
-export const TODAY_HERO = "Today's reviews";
+export const TODAY_HERO = 'Today’s reviews';
 
 /** Its button once a theme is in force: "Review 12 cards", or "Review ahead" with none left. */
 export const REVIEW_BUTTON = /^Review (?:\d+ cards?|ahead)$/;

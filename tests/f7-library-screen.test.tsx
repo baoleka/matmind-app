@@ -10,9 +10,10 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { act, StrictMode, useEffect, type ReactElement } from 'react';
+import { act, StrictMode, useEffect, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
+  BrowserRouter,
   MemoryRouter,
   Route,
   Routes,
@@ -35,12 +36,15 @@ import {
 } from '../src/app/screens/library/LibraryPositionView';
 import { CancelButton } from '../src/app/screens/library/EditorSheet';
 import { EDITOR_COPY, REVIEW_CARD_HINT } from '../src/app/screens/library/editorCopy';
+import { editorDrafts } from '../src/app/screens/library/editorDraft';
+import { lastSort } from '../src/app/screens/library/librarySort';
 import { RemoveVideoButton } from '../src/app/screens/library/VideoManager';
 import { BACK_TO_LIBRARY } from '../src/app/screens/library/useLibraryNav';
 import { CONFIRM_ARM_MS } from '../src/app/ui/kit/ConfirmButton';
 import { ListRow } from '../src/app/ui/kit/ListRow';
 import { REFERENCE_TYPE } from '../src/shared/reviewCard';
 import type { PositionRow, TechniqueRow } from '../src/shared/types';
+import { installFakeBrowser } from './helpers/fakeBrowser';
 import { installFakeDom, reactProps, type FakeElement } from './helpers/fakeDom';
 import { code } from './helpers/staticImports';
 import { listDir } from './helpers/walk';
@@ -95,6 +99,12 @@ vi.mock('../src/app/screens/library/libraryData', async (importOriginal) => {
 
 vi.mock('../src/app/search/searchData', () => ({ useSearchRows: () => data.rows }));
 
+// A closed editor goes at once here: how its sheet leaves is tests/editor-exit.test.tsx's.
+vi.mock('motion/react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('motion/react')>()),
+  AnimatePresence: ({ children }: { children?: ReactNode }) => <>{children}</>,
+}));
+
 // The position editor is a stub here: it only has to show that it opened and
 // hand back its onClose.
 vi.mock('../src/app/screens/library/PositionEditor', () => ({
@@ -118,6 +128,9 @@ afterEach(() => {
   data.detailIds = [];
   data.technique = null;
   data.wide = false;
+  // What a test left unsaved is kept in the module here: not the next one's.
+  editorDrafts.set([]);
+  lastSort.set('default');
 });
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -514,7 +527,9 @@ describe('LibraryResults: the app’s one search, here', () => {
   });
 
   it('while the deck loads: a spinner that says so', () => {
-    expect(results('leg')).toMatch(/<div role="status" aria-label="[^"]+">[\s\S]*k-spinner/);
+    expect(results('leg')).toContain(
+      '<div class="k-spinner" role="status" aria-label="Loading your deck">',
+    );
   });
 });
 
@@ -554,6 +569,8 @@ describe('LibraryScreen on /library/:positionId', () => {
     const missing = render('/library/standing');
     expect(missing).toContain('k-pagehead__back');
     expect(missing).toContain('Position not found');
+    // Its address is its id, and a new name does not change that: only a deletion ends here.
+    expect(missing).toContain('It may have been deleted on another device.');
   });
 
   it('the position editors render from the screen, in both layouts, only for a live position', () => {
@@ -779,6 +796,22 @@ describe('LibraryScreen on /library/:positionId', () => {
     );
   });
 
+  it('the line between the panes is the split’s own, as tall as the taller one (2026-12-29)', () => {
+    // As the detail's border it stopped at 651 px of 844 beside a short position.
+    const css = code(read(`${LIB_DIR}/library.css`), `${LIB_DIR}/library.css`);
+    expect(css).toMatch(
+      /\.lb-split::after \{\s*content: '';\s*position: absolute;\s*inset-block: 0;\s*left: calc\(var\(--pane-list-w\) \+ var\(--sp-5\)\);\s*width: 1px;\s*background: var\(--border\);\s*\}/,
+    );
+    expect(css).toMatch(/\.lb-split \{\s*position: relative;/);
+    expect(/\.lb-split__detail \{([^}]*)\}/.exec(css)?.[1]).not.toContain('border');
+  });
+
+  it('a stop stands in one column with or without its "due" (2026-12-29)', () => {
+    // The word is 23.7 px wide and the stop 18: each was centred on its own width.
+    const css = code(read(`${LIB_DIR}/library.css`), `${LIB_DIR}/library.css`);
+    expect(css).toMatch(/\.lb-techlist \.lb-row__end \{[^}]*min-width: 1\.5rem;/);
+  });
+
   it('narrow (< 840px): one + at a time, so both stay icon buttons named by aria-label', () => {
     data.list = LIST;
     const list = render('/library');
@@ -912,6 +945,7 @@ describe('LibraryScreen live (fake DOM): URL state and history', () => {
     data.rows = ROWS;
     data.detail = null; // an open position renders its not-found state (no Dexie here)
     const dom = installFakeDom();
+    installFakeBrowser(['/library']);
     const { createRoot } = await import('react-dom/client');
     const container = dom.document.createElement('div');
     const root = createRoot(container as unknown as Element);
@@ -932,14 +966,14 @@ describe('LibraryScreen live (fake DOM): URL state and history', () => {
     try {
       await act(async () => {
         root.render(
-          <MemoryRouter initialEntries={['/library']}>
+          <BrowserRouter>
             <Routes>
               <Route path="/library" element={<LibraryScreen />} />
               <Route path="/library/:positionId" element={<LibraryScreen />} />
               <Route path="/technique/:id" element={<p>technique</p>} />
             </Routes>
             <Probe />
-          </MemoryRouter>,
+          </BrowserRouter>,
         );
       });
       const els = (): FakeElement[] => [...container.walk()];
@@ -973,7 +1007,8 @@ describe('LibraryScreen live (fake DOM): URL state and history', () => {
       call(search(), 'onChange', { target: { value: '' } });
       expect(last()).toMatchObject({ url: '/library', nav: 'REPLACE' });
 
-      // OQ-9: an order is a deliberate change — pushed; yours is omitted.
+      // OQ-9: an order is a deliberate change — pushed, yours by its name too:
+      // an address without one shows the last picked (tests/way-back.test.tsx).
       const order = (value: string): void => {
         const el = select();
         if (el === undefined) throw new Error('no order');
@@ -982,7 +1017,7 @@ describe('LibraryScreen live (fake DOM): URL state and history', () => {
       order('name');
       expect(last()).toMatchObject({ url: '/library?sort=name', nav: 'PUSH' });
       order('default');
-      expect(last()).toMatchObject({ url: '/library', nav: 'PUSH' });
+      expect(last()).toMatchObject({ url: '/library?sort=default', nav: 'PUSH' });
       order('due');
       expect(last()).toMatchObject({ url: '/library?sort=due', nav: 'PUSH' });
 
@@ -1088,6 +1123,7 @@ describe('LibraryScreen live (fake DOM): history guards and the layout switch', 
   /** A live LibraryScreen in the fake DOM, with a probe on the router. */
   async function mountLibrary(url: string) {
     const dom = installFakeDom();
+    installFakeBrowser([url]);
     const { createRoot } = await import('react-dom/client');
     const container = dom.document.createElement('div');
     const root = createRoot(container as unknown as Element);
@@ -1113,13 +1149,13 @@ describe('LibraryScreen live (fake DOM): history guards and the layout switch', 
     // A fresh element tree per render, so a re-render reaches LibraryScreen
     // (the same element object would bail out); the router keeps its history.
     const tree = () => (
-      <MemoryRouter initialEntries={[url]}>
+      <BrowserRouter>
         <Routes>
           <Route path="/library" element={<LibraryScreen />} />
           <Route path="/library/:positionId" element={<LibraryScreen />} />
         </Routes>
         <Probe />
-      </MemoryRouter>
+      </BrowserRouter>
     );
     await act(async () => {
       root.render(tree());
@@ -1573,13 +1609,13 @@ describe('library sources', () => {
     expect(LIB_FILES).not.toContain(`${LIB_DIR}/LibraryPositionScreen.tsx`);
   });
 
-  it('L-2 / OQ-9: ?q= is written with replace, ?sort= pushed and omitted for the default', () => {
+  it('L-2 / OQ-9: ?q= is written with replace, ?sort= pushed', () => {
     const src = read(`${LIB_DIR}/LibraryScreen.tsx`);
     expect(src).toMatch(/withParam\(prev, LIBRARY_QUERY_PARAM, next\), \{ replace: true \}/);
     // The results follow the keystrokes deferred, never in front of them (L-2).
     expect(read(`${LIB_DIR}/LibraryList.tsx`)).toContain('useDeferredValue(text)');
-    expect(src).toMatch(
-      /withParam\(prev, LIBRARY_SORT_PARAM, next === 'default' \? null : next\),\s*\)/,
+    expect(read(`${LIB_DIR}/librarySort.ts`)).toContain(
+      'setSearchParams((prev) => withParam(prev, LIBRARY_SORT_PARAM, next));',
     );
   });
 });
@@ -1593,6 +1629,37 @@ describe("the library's two-step confirms draw the kit fuse (owner decision 2026
     expect(html(false)).toMatch(/^<span class="k-fuse"><button[^>]*>Cancel<\/button><\/span>$/);
     expect(html(true)).toMatch(
       /^<span class="k-fuse k-fuse--on"><button[^>]*>Tap again to discard<\/button><\/span>$/,
+    );
+    // Its words are its name: called "Cancel" while it asks again, it never said so aloud.
+    expect(html(true)).not.toContain('aria-label');
+    // The same question, asked by Escape, in a live line that was there before it.
+    expect(code(read(`${LIB_DIR}/EditorSheet.tsx`), 'EditorSheet.tsx')).toMatch(
+      /<div role="status">\s*\{discardArmed === 'escape' && \(/,
+    );
+  });
+
+  it("the editor's head: the title in the middle, clear of Save when Cancel is armed too (2026-12-29)", () => {
+    // Measured in Chromium at 320, 360 and 390 px, M to XL: at 320 px the armed Cancel
+    // pushed the title 58 px under Save (88 at XL), and it moved 48 px at 390.
+    const css = code(read(`${LIB_DIR}/library.css`), `${LIB_DIR}/library.css`);
+    const rule = (selector: string): string =>
+      css.split(`\n${selector} {`)[1]?.split('}')[0] ?? `no rule ${selector}`;
+    const head = '.k-sheet__header:has(> .lb-sheet__title)';
+    expect(rule(head)).toContain(
+      'grid-template-columns: minmax(min-content, 1fr) auto minmax(min-content, 1fr);',
+    );
+    // 8 px of the head and 8 of the button: the words are on the fields' own 16.
+    expect(rule(head)).toContain('padding-inline: var(--sp-2);');
+    expect(rule(`${head} > .k-fuse > .k-btn`)).toContain('padding-inline: var(--sp-2);');
+    expect(rule(`${head} > .k-fuse--on > .k-btn`)).toContain('text-wrap: balance;');
+    expect(rule(`${head} > .k-fuse--on::after`)).toContain('bottom: 2px;');
+    expect(rule('.lb-sheet__title')).toContain('white-space: normal;');
+  });
+
+  it('the page under an editor takes no taps, from before it is drawn', () => {
+    const css = code(read(`${LIB_DIR}/library.css`), `${LIB_DIR}/library.css`);
+    expect(css).toMatch(
+      /\n\.lb-sheet__cover \{\s*position: fixed;\s*inset: 0;\s*z-index: var\(--z-sheet\);\s*\}/,
     );
   });
 

@@ -5,11 +5,12 @@
  * Playable — YouTube, Google Drive, a video file: a facade (YouTube's
  * thumbnail, else a placeholder) swaps for the player on tap, so nothing
  * loads until asked and an offline tap toasts instead of loading a dead
- * player. The player's src is captured at that tap, so "Start here" (which
- * rewrites the row's url) moves the chip without reloading the video. Under
- * it: the label, the start chip and Edit; then "Start here · m:ss" while a
- * YouTube or file video reports its time, Drive's sharing hint, and the Open
- * link, at the start.
+ * player. The picture stays behind the player until it has something to show,
+ * a spinner where the play sign was. The player's src is captured at that tap,
+ * so "Start here" (which rewrites the row's url) moves the chip without
+ * reloading the video. Under it: the label, the start chip and Edit; then
+ * "Start here · m:ss" while a YouTube or file video reports its time, Drive's
+ * sharing hint, and the Open link, at the start.
  *
  * External — Instagram or any other link: a card that opens a new tab.
  *
@@ -17,7 +18,7 @@
  * handlers to its whole content div, and a horizontal drag on a card must
  * not page to a sibling technique.
  */
-import { useEffect, useRef, useState, type RefObject, type TouchEvent } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { MediaRow } from '../../../shared/types';
 import { START_MAX_SECONDS } from '../../../shared/video';
 import { formatTime } from '../../../shared/videoTime';
@@ -25,12 +26,13 @@ import { editMedia } from '../../db/media';
 import { haptic } from '../../pwa/haptics';
 import { ExternalLink, Icon, Maximize, Pencil, Play, RotateCw, Timer, Video, X } from '../icons';
 import { Button } from '../kit/Button';
+import { Spinner } from '../kit/Spinner';
 import { toast } from '../kit/Toast';
 import { fullscreenSupported, useFullscreen } from './fullscreen';
 import { VIDEO_COPY } from './videoCopy';
 import { VideoEditForm } from './VideoEditForm';
 import { DrivePlayer, FilePlayer, YoutubePlayer } from './VideoPlayer';
-import { playerSrc, videoCardModel, type VideoCardModel } from './videoUiLogic';
+import { playerSrc, stopTouch, videoCardModel, type VideoCardModel } from './videoUiLogic';
 import { useOnline } from '../hooks/useOnline';
 
 /** Translucent disc + filled play triangle over the thumbnail (the disc is CSS). */
@@ -42,9 +44,8 @@ function PlayGlyph() {
   );
 }
 
-const stopTouch = (event: TouchEvent) => {
-  event.stopPropagation();
-};
+/** A player's load comes ahead of its first paint: without the picture, a blank frame between. */
+export const DRAW_MS = 300;
 
 /** What the tap on a facade started: fixed until the card unmounts. */
 interface Session {
@@ -70,6 +71,7 @@ function EditButton({
       type="button"
       className="k-iconbtn"
       aria-label="Edit video"
+      title="Edit video"
       aria-expanded={editing}
       onClick={() => {
         haptic('tick');
@@ -135,6 +137,9 @@ function setStartHere(media: MediaRow, seconds: number, previous: number | null)
 function PlayableCard({ media, model }: { media: MediaRow; model: VideoCardModel }) {
   const online = useOnline();
   const [session, setSession] = useState<Session | null>(null);
+  // The player has loaded, and a moment later it has drawn: the picture can go.
+  const [isLoaded, setLoaded] = useState(false);
+  const [isDrawn, setDrawn] = useState(false);
   const [clock, setClock] = useState<number | null>(null);
   const [soundOnly, setSoundOnly] = useState(false);
   const [thumbFailed, setThumbFailed] = useState(false);
@@ -146,6 +151,12 @@ function PlayableCard({ media, model }: { media: MediaRow; model: VideoCardModel
   const exitRef = useRef<HTMLButtonElement>(null);
   const wasFull = useRef(false);
   const full = useFullscreen(frameRef);
+
+  useEffect(() => {
+    if (!isLoaded) return undefined;
+    const timer = setTimeout(() => setDrawn(true), DRAW_MS);
+    return () => clearTimeout(timer);
+  }, [isLoaded]);
 
   useEffect(() => {
     // Focus follows the player: into full screen, and back to its button.
@@ -173,6 +184,25 @@ function PlayableCard({ media, model }: { media: MediaRow; model: VideoCardModel
     });
   };
 
+  const picture =
+    model.thumbnailUrl !== null && !thumbFailed ? (
+      // CORS (i.ytimg.com allows any origin): a plain <img> is no-cors, and
+      // the service worker's CacheFirst never stores its opaque answer —
+      // the yt-thumbs cache stayed empty (max review run 5, vite.config.ts:236).
+      <img
+        src={model.thumbnailUrl}
+        alt=""
+        // Behind the player it is the same picture, already here: painted at once.
+        loading={session === null ? 'lazy' : 'eager'}
+        decoding={session === null ? undefined : 'sync'}
+        crossOrigin="anonymous"
+        onError={() => setThumbFailed(true)}
+      />
+    ) : (
+      <div className="v-facade__placeholder" aria-hidden="true" />
+    );
+  const onReady = () => setLoaded(true);
+
   const facadeLabel =
     model.playsFromStart && model.start !== null
       ? `Play ${model.label} from ${formatTime(model.start)}`
@@ -192,20 +222,7 @@ function PlayableCard({ media, model }: { media: MediaRow; model: VideoCardModel
           aria-label={facadeLabel}
           onClick={play}
         >
-          {model.thumbnailUrl !== null && !thumbFailed ? (
-            // CORS (i.ytimg.com allows any origin): a plain <img> is no-cors, and
-            // the service worker's CacheFirst never stores its opaque answer —
-            // the yt-thumbs cache stayed empty (max review run 5, vite.config.ts:236).
-            <img
-              src={model.thumbnailUrl}
-              alt=""
-              loading="lazy"
-              crossOrigin="anonymous"
-              onError={() => setThumbFailed(true)}
-            />
-          ) : (
-            <div className="v-facade__placeholder" aria-hidden="true" />
-          )}
+          {picture}
           <span className="v-facade__play">
             <PlayGlyph />
           </span>
@@ -215,15 +232,29 @@ function PlayableCard({ media, model }: { media: MediaRow; model: VideoCardModel
           ref={frameRef}
           className={session.kind === 'drive' ? 'v-frame v-frame--drive' : 'v-frame'}
         >
+          {!isDrawn && (
+            <div className="v-frame__wait" aria-hidden="true">
+              {picture}
+              {/* A file's player is the browser's own, with a spinner of its own. */}
+              {session.kind !== 'file' && (
+                <span className="v-facade__play">
+                  <span className="v-facade__disc">
+                    <Spinner inline size={24} />
+                  </span>
+                </span>
+              )}
+            </div>
+          )}
           {session.kind === 'youtube' ? (
             <YoutubePlayer
               src={session.src}
               label={model.label}
               videoId={session.videoId}
               onSeconds={setClock}
+              onReady={onReady}
             />
           ) : session.kind === 'drive' ? (
-            <DrivePlayer src={session.src} label={model.label} />
+            <DrivePlayer src={session.src} label={model.label} onReady={onReady} />
           ) : (
             <FilePlayer
               src={session.src}
@@ -232,6 +263,7 @@ function PlayableCard({ media, model }: { media: MediaRow; model: VideoCardModel
               openUrl={session.openUrl}
               onSeconds={setClock}
               onSoundOnly={() => setSoundOnly(true)}
+              onReady={onReady}
             />
           )}
           {full.active && (

@@ -277,6 +277,8 @@
   --ripple: var(--text-3);
   --fill-h: 0%;
   --fill-base: var(--surface);
+  /* A stop's rim, which the ground under it ends in too (graph.css .n-mark). */
+  --n-rim: var(--hue);
   /* A line: how much of its colour it keeps (written per line), its width and
      the width of the rim that bridges it over another (graph.css, by tier). */
   --lv: 1;
@@ -369,6 +371,12 @@ strong {
 #root {
   min-height: 100dvh;
   padding-bottom: var(--bar-h);
+}
+
+/* The lock screen fills the page and has no tab bar: with the bar's room under
+   it, it scrolled by that much for nothing. */
+#root:has(> .k-onboarding) {
+  padding-bottom: 0;
 }
 
 button {
@@ -511,12 +519,11 @@ button {
   margin: 0;
 }
 
-/* Tabular: the header's meta line is where live counters sit (Review's
-   "N / M", Library's position count). */
+/* Words, so no tabular figures: they also spread a hyphen out ("First -
+   person"), and no counter ticks here. */
 .k-pagehead__subtitle {
   font-size: var(--fs-label);
   line-height: var(--lh-label);
-  font-variant-numeric: tabular-nums;
   color: var(--text-2);
   margin: 2px 0 0;
 }
@@ -789,6 +796,11 @@ button {
   line-height: var(--lh-label);
   font-weight: 600;
   color: var(--text-1);
+}
+
+/* A live region that says nothing yet is mounted, and takes no room. */
+.k-field > [role='status']:empty {
+  margin-top: calc(var(--sp-2) * -1);
 }
 
 /* With something to do at its end: the button's 48 px take no room of the line. */
@@ -1065,14 +1077,16 @@ button {
     color var(--dur-fast) var(--ease-out);
 }
 
-.k-iconbtn:active:not(:disabled) {
+.k-iconbtn:active:not(:disabled, [aria-disabled='true']) {
   transform: scale(0.9);
   background: var(--raise);
 }
 
-/* A stepper at its bound (Settings → Weekly target at 1 / 7), or any icon
-   action that cannot run: recedes like .k-btn:disabled and never presses. */
-.k-iconbtn:disabled {
+/* An icon action that cannot run: recedes like .k-btn:disabled and never
+   presses. A stepper at its bound (Settings → Weekly target at 1 / 7) says it
+   with `aria-disabled` and keeps its focus: `disabled` dropped it to <body>. */
+.k-iconbtn:disabled,
+.k-iconbtn[aria-disabled='true'] {
   opacity: 0.45;
   cursor: not-allowed;
 }
@@ -1250,6 +1264,10 @@ button {
   cursor: pointer;
 }
 
+.k-row--switch:active:not(:has(:disabled)) {
+  background: var(--raise);
+}
+
 .k-row--switch .k-row__primary,
 .k-row--switch .k-row__secondary {
   display: block;
@@ -1365,6 +1383,15 @@ button {
   transform: translateX(20px);
 }
 
+/* Pressed, the knob gives where it stands. */
+.k-toggle:active:not(:disabled) .k-toggle__knob {
+  transform: scale(0.86);
+}
+
+.k-toggle--on:active:not(:disabled) .k-toggle__knob {
+  transform: translateX(20px) scale(0.86);
+}
+
 /* ─── Text input ───────────────────────────────────────────────────────── */
 
 .k-input {
@@ -1456,6 +1483,12 @@ button {
   background: transparent;
   color: var(--text-2);
   cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.k-search__clear:active {
+  transform: scale(0.9);
+  color: var(--text-1);
 }
 
 /* ─── Sheet ────────────────────────────────────────────────────────────── */
@@ -2016,11 +2049,20 @@ button {
 
 /* ─── Spinner ──────────────────────────────────────────────────────────── */
 
+/* Its room at once, itself after 200 ms: most reads land before, and a flash
+   of it is worse than a still page. (A button's has no wrapper: at once.) */
 .k-spinner {
   display: flex;
   align-items: center;
   justify-content: center;
   padding: var(--sp-8);
+  animation: k-spinner-in var(--dur-base) var(--ease-out) 200ms both;
+}
+
+@keyframes k-spinner-in {
+  from {
+    opacity: 0;
+  }
 }
 
 /* Keeps rotating under prefers-reduced-motion (see the media query above). */
@@ -2457,6 +2499,14 @@ button {
   color: var(--text-3);
 }
 
+.k-link:active .k-link__text {
+  text-decoration-color: currentColor;
+}
+
+.k-link:active .k-link__go {
+  color: var(--text-1);
+}
+
 /* ─── The way to another place (kit/LinkCard.tsx) ──────────────────────── */
 
 /* Side by side while each keeps its words on one line, else one per row; one
@@ -2610,6 +2660,10 @@ button {
   font-weight: 600;
   text-align-last: right;
   cursor: pointer;
+}
+
+.k-inselect__native:active {
+  background: var(--raise);
 }
 
 .k-inselect__chevron {
@@ -2772,6 +2826,8 @@ button {
 }
 
 .k-disc__head {
+  position: relative;
+  isolation: isolate;
   display: flex;
   align-items: center;
   gap: var(--sp-2);
@@ -2786,6 +2842,17 @@ button {
   font-weight: 600;
   text-align: left;
   cursor: pointer;
+}
+
+/* A head has no box of its own: pressed, it gets a row's, with room round its
+   words. (Off the mat's own folds: offmat.css.) */
+.k-disc__head:active::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 calc(var(--sp-2) * -1);
+  border-radius: var(--r-xs);
+  background: var(--raise);
 }
 
 .k-disc__label {
@@ -2810,7 +2877,14 @@ button {
   transition: transform var(--dur-fast) var(--ease-out);
 }
 
-.k-disc--open .k-disc__chevron {
+/* A fold the browser holds (`<details>`: one whose state follows the day) wears
+   the same head on its `<summary>`, with this chevron for the browser's own. */
+.k-disc__head::-webkit-details-marker {
+  display: none;
+}
+
+.k-disc--open .k-disc__chevron,
+details[open] > .k-disc__head > .k-disc__chevron {
   transform: rotate(180deg);
 }
 
@@ -3203,7 +3277,6 @@ button {
 }
 
 .k-onboarding__logo {
-  color: var(--track-done);
   margin-bottom: var(--sp-2);
 }
 
@@ -3239,6 +3312,10 @@ button {
   cursor: pointer;
 }
 
+.k-onboarding__link:active {
+  color: var(--text-1);
+}
+
 /* ── Password field (§5): masked input + eye toggle ── */
 
 .k-passwrap {
@@ -3251,11 +3328,13 @@ button {
   padding-right: 52px;
 }
 
+/* Its own `translate`: the press is a `transform`, which would take the place
+   of one and drop the eye half its height under the finger. */
 .k-passwrap__eye {
   position: absolute;
   right: 6px;
   top: 50%;
-  transform: translateY(-50%);
+  translate: 0 -50%;
   color: var(--text-2);
 }
 
@@ -3386,12 +3465,12 @@ button {
   color: var(--text-2);
 }
 
-/* The interval-preview slot ("→ 3 d" / "logged only"): a preview, so it
-   stays --text-2 caption type — never a fill, never the accent. */
+/* The interval-preview slot ("→ 3 d"): a preview, so it stays --text-2
+   caption type — never a fill, never the accent. On one line whatever the
+   interval ("→ 118 d" broke in two on a 390 px phone and every button grew):
+   it takes its caption's sizes below, and proportional figures. */
 .k-graderow__hint {
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-  text-wrap: balance;
+  white-space: nowrap;
 }
 
 .k-graderow__btn--fail {
@@ -3453,10 +3532,16 @@ button {
 /* The caption is rem-sized (12 / 13.5 / 15 px at M / L / XL): at L and XL
    "Blackout" crossed its button on rows up to 426 px (390 XL by 2 px, a
    440 px iPhone Pro Max too), so it is capped below 452 px. This step comes
-   first: the narrower steps' fixed sizes win over it. */
+   first: the narrower steps' fixed sizes win over it. The interval follows
+   the caption at every step, but stops at 12 px here: "→ 2888 d" is wider
+   than "Blackout", 58 px at 13 px in a 54 px button. */
 @container k-graderow (width < 452px) {
   .k-graderow__label {
     font-size: min(var(--fs-caption), 13px);
+  }
+
+  .k-graderow__hint {
+    font-size: min(var(--fs-caption), 12px);
   }
 }
 
@@ -3466,13 +3551,15 @@ button {
     column-gap: 3px;
   }
 
-  .k-graderow__label {
+  .k-graderow__label,
+  .k-graderow__hint {
     letter-spacing: -0.02em;
   }
 }
 
 @container k-graderow (width < 356px) {
-  .k-graderow__label {
+  .k-graderow__label,
+  .k-graderow__hint {
     font-size: 11px;
   }
 }
@@ -3484,7 +3571,8 @@ button {
     column-gap: 2px;
   }
 
-  .k-graderow__label {
+  .k-graderow__label,
+  .k-graderow__hint {
     font-size: 10px;
     letter-spacing: -0.04em;
   }
@@ -3992,6 +4080,10 @@ html {
   cursor: pointer;
 }
 
+.k-select:active:not(:focus, :disabled) {
+  border-color: var(--border-strong);
+}
+
 .k-select:disabled {
   opacity: 0.45;
   cursor: not-allowed;
@@ -4185,7 +4277,7 @@ html {
     background: var(--overlay);
   }
 
-  .k-iconbtn:hover:not(:disabled) {
+  .k-iconbtn:hover:not(:disabled, [aria-disabled='true']) {
     background: var(--raise);
   }
 

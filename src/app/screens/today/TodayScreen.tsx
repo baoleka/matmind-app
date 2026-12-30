@@ -118,6 +118,7 @@ function TodayFrame({ now, training, onNavigate, children }: TodayFrameProps) {
       variant="columns"
       eyebrow={longDate(now)}
       title={training ? TODAY_COPY.trainingDay : TODAY_COPY.restDay}
+      pageTitle={TODAY_COPY.page}
       subtitle={<SyncPill onNavigate={onNavigate} />}
       headerRight={
         <IconButton icon={Settings} label="Settings" onClick={() => onNavigate('/settings')} />

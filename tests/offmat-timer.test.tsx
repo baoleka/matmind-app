@@ -6,9 +6,11 @@
  * stability, the pause when leaving the screen, the board's markup, and
  * "Log to my week".
  */
+import { readFileSync } from 'node:fs';
 import {
   act,
   Activity,
+  cloneElement,
   StrictMode,
   useEffect,
   useState,
@@ -23,8 +25,11 @@ import {
   installFakeDom,
   reactProps,
   recordDocumentListeners,
+  recordListeners,
   type FakeElement,
+  type RecordedListener,
 } from './helpers/fakeDom';
+import { code } from './helpers/staticImports';
 
 const audio = vi.hoisted(() => ({
   primeAudio: vi.fn(),
@@ -52,10 +57,19 @@ const db = vi.hoisted(() => ({
 }));
 vi.mock('../src/app/db/offmat', () => db);
 
-const { timer, timerPrefs, timerSound, resetTimerForTesting, timerInSession } =
-  await import('../src/app/screens/offmat/timerStore');
-const { TimerView } = await import('../src/app/screens/offmat/TimerView');
+const {
+  timer,
+  timerPrefs,
+  timerSound,
+  reloadTimerForTesting,
+  resetTimerForTesting,
+  timerInSession,
+} = await import('../src/app/screens/offmat/timerStore');
+const { RUN_KEPT_MS } = await import('../src/app/screens/offmat/timerRun');
+const { sessionRing, TimerView } = await import('../src/app/screens/offmat/TimerView');
 const { TimerRunner } = await import('../src/app/screens/offmat/TimerRunner');
+const { TimerMiniBar } = await import('../src/app/screens/offmat/TimerMiniBar');
+const { OFFMAT_TIMER_COPY } = await import('../src/app/screens/offmat/offmatCopy');
 const { foldOffmat } = await import('../src/shared/offmatWeek');
 const { DEFAULT_CONFIGS } = await import('../src/app/screens/offmat/timerEngine');
 
@@ -910,5 +924,568 @@ describe('the board says what comes next once', () => {
     expect(html).toContain('<p class="om-board__label" aria-live="polite">Recover</p>');
     expect(html.match(/Next: /g)).toHaveLength(1);
     expect(html).toContain('<p class="om-board__next k-num"></p>');
+  });
+});
+
+describe('a run is not lost to a tap or a reload (2026-12-29)', () => {
+  const T = Date.parse('2026-12-29T18:00:00.000Z');
+  const clock = (): [string, number, number] => {
+    const { status, index, view } = timer.getSnapshot();
+    return [status, index, view.clockSeconds];
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(T);
+  });
+
+  it('a reload finds it paused at the second the page went, for its session, on the day it started', () => {
+    const target = { monday: '2026-12-28', session: 'hiit' } as const;
+    timer.prepareSession(
+      { preset: 'hiit', dose: { rounds: 4, blocks: 2, tours: 3 }, target, lastForce: {} },
+      T,
+    );
+    timer.start(T);
+    timer.tick(T + 33 * S); // 20 s of sprawls, 10 to recover, 3 into the next move
+    timer.keep(T + 33 * S);
+    reloadTimerForTesting();
+    expect(clock()).toEqual(['paused', 2, 17]);
+    expect(timer.getSnapshot()).toMatchObject({ preset: 'hiit', target, startedAt: T });
+    expect(timerInSession()).toBe(true);
+    // It goes on from there: the time away is not counted.
+    timer.start(T + 900 * S);
+    timer.tick(T + 905 * S);
+    expect(clock()).toEqual(['running', 2, 12]);
+    expect(timer.getSnapshot().view.totalSeconds).toBe(38);
+  });
+
+  it('a phone that closes the app with no warning: the step it had reached, or the pause', () => {
+    timer.start(T);
+    timer.tick(T + 601 * S); // the warm-up is over
+    timer.tick(T + 700 * S);
+    reloadTimerForTesting();
+    expect(clock()).toEqual(['paused', 1, 239]);
+    timer.start(T);
+    timer.pause(T + 40 * S);
+    reloadTimerForTesting();
+    expect(clock()).toEqual(['paused', 1, 199]);
+  });
+
+  it('a circuit comes back on its set, its clock going up, with the last count it recalled', () => {
+    timer.selectPreset('force', T);
+    timer.setLastForce({ neckBridge: 12 }, T);
+    timer.start(T);
+    timer.keep(T + 25 * S);
+    reloadTimerForTesting();
+    expect(clock()).toEqual(['paused', 0, 25]);
+    expect(timer.getSnapshot().view.segment?.label).toMatchObject({
+      type: 'exercise',
+      exercise: 'neckBridge',
+      last: 12,
+    });
+  });
+
+  it('an ended run comes back to be logged; one logged, left at its end or started over does not', () => {
+    const finish = (): void => {
+      timer.reset(T);
+      timer.start(T);
+      timer.tick(T + 99_999 * S);
+    };
+    finish();
+    reloadTimerForTesting();
+    expect(clock()[0]).toBe('done');
+    expect(timerInSession()).toBe(true);
+    timer.markLogged(T, T);
+    reloadTimerForTesting();
+    expect(clock()[0]).toBe('ready');
+    // In the week, then a step back: still in the week. It came back as one to log again,
+    // and ticked a session never done (review 2026-12-30).
+    finish();
+    timer.markLogged(T, T);
+    timer.back(T);
+    expect(timer.getSnapshot()).toMatchObject({ status: 'paused', logged: true });
+    reloadTimerForTesting();
+    expect(clock()[0]).toBe('ready');
+    finish();
+    timer.leaveEnd(T);
+    reloadTimerForTesting();
+    expect(clock()[0]).toBe('ready');
+    timer.start(T);
+    timer.reset(T + 5 * S);
+    reloadTimerForTesting();
+    expect(clock()).toEqual(['ready', 0, 600]);
+  });
+
+  it('nothing is kept past six hours, nor read from what is no run', () => {
+    timer.start(T);
+    timer.keep(T + 5 * S);
+    vi.setSystemTime(T + 5 * S + RUN_KEPT_MS);
+    reloadTimerForTesting();
+    expect(clock()).toEqual(['paused', 0, 595]);
+    vi.setSystemTime(T + 6 * S + RUN_KEPT_MS);
+    reloadTimerForTesting();
+    expect(clock()).toEqual(['ready', 0, 600]);
+
+    const storage = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => void storage.set(key, value),
+    });
+    // What this file keeps in memory is let go of: the storage is read from here on.
+    resetTimerForTesting();
+    try {
+      const run = {
+        preset: 'run',
+        configs: DEFAULT_CONFIGS,
+        lastForce: {},
+        target: null,
+        startedAt: T,
+        index: 1,
+        segAcc: 1000,
+        totalAcc: 1000,
+      };
+      const read = (value: unknown): string => {
+        storage.set(
+          'matmind.offmat-run',
+          typeof value === 'string' ? value : JSON.stringify(value),
+        );
+        reloadTimerForTesting();
+        return clock()[0];
+      };
+      const at = T + 6 * S + RUN_KEPT_MS;
+      expect(read({ run, at })).toBe('paused');
+      for (const bad of [
+        'x{',
+        '',
+        [],
+        { run },
+        { run: { ...run, preset: 'yoga' }, at },
+        { run: { ...run, index: 99 }, at },
+        { run: { ...run, index: 1.5 }, at },
+        { run: { ...run, segAcc: null }, at },
+        { run: { ...run, startedAt: 'now' }, at },
+      ]) {
+        expect(read(bad), JSON.stringify(bad)).toBe('ready');
+      }
+      // A target it cannot read costs the target, never the run.
+      expect(read({ run: { ...run, target: { monday: 1, session: 'swim' } }, at })).toBe('paused');
+      expect(timer.getSnapshot().target).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('a page that only shows a paused run never writes it over what became of it in another tab', () => {
+    const storage = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => void storage.set(key, value),
+    });
+    resetTimerForTesting();
+    try {
+      timer.start(T);
+      timer.keep(T + 5 * S); // running: this one is the last to know
+      expect(storage.get('matmind.offmat-run')).toContain('"segAcc":5000');
+      timer.pause(T + 40 * S);
+      expect(storage.get('matmind.offmat-run')).toContain('"segAcc":40000');
+      storage.set('matmind.offmat-run', ''); // taken to its end over there, and logged
+      timer.keep(T + 9000 * S);
+      expect(storage.get('matmind.offmat-run')).toBe('');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('a run taken up again brings its own settings, never the other programmes’ of then', () => {
+    timer.tweak('rounds', 1, T);
+    timer.start(T);
+    timer.pause(T + 60 * S);
+    const run = timer.hold(T + 60 * S);
+    if (run === null) throw new Error('nothing held');
+    timer.selectPreset('hiit', T);
+    timer.tweak('blocks', 1, T);
+    timer.selectPreset('run', T);
+    timer.tweak('rounds', -1, T);
+    const { blocks } = timerPrefs.get().configs.hiit;
+    expect(blocks).toBe(DEFAULT_CONFIGS.hiit.blocks + 1);
+    timer.takeUp(run, T);
+    expect(timerPrefs.get().configs).toMatchObject({ hiit: { blocks }, run: { rounds: 5 } });
+    reloadTimerForTesting();
+    expect(timer.getSnapshot().configs).toMatchObject({ hiit: { blocks }, run: { rounds: 5 } });
+  });
+
+  it('LIVE: the page that goes keeps the run; back, or hidden for good', async () => {
+    const dom = installFakeDom();
+    const onDocument = recordListeners(dom.document);
+    const onWindow = recordListeners(globalThis.window);
+    const { createRoot } = await import('react-dom/client');
+    const root = createRoot(dom.document.createElement('div') as unknown as Element);
+    try {
+      await act(async () => {
+        root.render(
+          <MemoryRouter initialEntries={['/offmat/timer']}>
+            <TimerRunner />
+          </MemoryRouter>,
+        );
+      });
+      await act(async () => timer.start(T));
+      for (const [listeners, type, seconds] of [
+        [onWindow, 'pagehide', 21],
+        [onDocument, 'visibilitychange', 32],
+      ] as const) {
+        vi.setSystemTime(T + seconds * S);
+        Object.assign(dom.document, { visibilityState: 'hidden' });
+        await act(async () => fireListeners(listeners, type));
+        reloadTimerForTesting();
+        expect(clock()).toEqual(['paused', 0, 600 - seconds]);
+        await act(async () => timer.start(T + seconds * S));
+      }
+    } finally {
+      await act(async () => timer.pause(T + 40 * S));
+      await act(async () => root.unmount());
+      dom.uninstall();
+    }
+  });
+
+  /** The Timer view, live, over a run `at` seconds in. */
+  async function board() {
+    const dom = installFakeDom();
+    const { createRoot } = await import('react-dom/client');
+    const container = dom.document.createElement('div');
+    const root = createRoot(container as unknown as Element);
+    await act(async () => {
+      root.render(
+        <MemoryRouter initialEntries={['/offmat/timer']}>
+          <TimerView data={foldOffmat([])} todayKey="2026-12-29" onLogged={() => undefined} />
+        </MemoryRouter>,
+      );
+    });
+    return {
+      press: async (name: string): Promise<void> => {
+        const el = [...container.walk()].find(
+          (e) =>
+            e.localName === 'button' &&
+            (e.getAttribute('aria-label') ?? e.textContent).startsWith(name),
+        );
+        if (el === undefined) throw new Error(`no ${name}`);
+        await act(async () => (reactProps(el).onClick as () => void)());
+      },
+      undo: async (): Promise<void> => {
+        await act(async () => toasts.toast.mock.calls.at(-1)?.[1]?.onAction?.());
+      },
+      done: async (): Promise<void> => {
+        await act(async () => root.unmount());
+        dom.uninstall();
+      },
+    };
+  }
+
+  it('LIVE: "Start again" over a run under way is done at once, and its Undo brings the run back, paused', async () => {
+    timer.start(T);
+    timer.tick(T + 700 * S);
+    vi.setSystemTime(T + 700 * S);
+    const view = await board();
+    try {
+      await view.press('Start again');
+      expect(clock()).toEqual(['ready', 0, 600]);
+      expect(toasts.toast).toHaveBeenLastCalledWith(
+        '4×4 run cleared.',
+        expect.objectContaining({ actionLabel: 'Undo', key: 'offmat-cleared', replace: true }),
+      );
+      await view.undo();
+      expect(clock()).toEqual(['paused', 1, 140]);
+      expect(timer.getSnapshot().startedAt).toBe(T);
+      // It is the one on the device again.
+      reloadTimerForTesting();
+      expect(clock()).toEqual(['paused', 1, 140]);
+    } finally {
+      await view.done();
+    }
+  });
+
+  // The notice waits while the phone is locked: "Start again", Start, the whole session done, and
+  // its Undo put the false start back in place of it, for good (review 2026-12-30).
+  it('LIVE: Undo over another run begun since gives that one back in turn', async () => {
+    timer.start(T);
+    timer.tick(T + 20 * S);
+    vi.setSystemTime(T + 20 * S);
+    const view = await board();
+    try {
+      await view.press('Start again');
+      await act(async () => timer.start(T + 24 * S));
+      vi.setSystemTime(T + 99_999 * S);
+      await act(async () => timer.visible(T + 99_999 * S));
+      expect(timer.getSnapshot()).toMatchObject({ status: 'done', logged: false });
+      await view.undo();
+      expect(clock()).toEqual(['paused', 0, 580]);
+      expect(toasts.toast).toHaveBeenCalledTimes(2);
+      expect(toasts.toast).toHaveBeenLastCalledWith(
+        '4×4 run cleared.',
+        expect.objectContaining({ actionLabel: 'Undo', key: 'offmat-cleared', replace: true }),
+      );
+      await view.undo();
+      const startedAt = T + 24 * S;
+      expect(timer.getSnapshot()).toMatchObject({ status: 'done', logged: false, startedAt });
+    } finally {
+      await view.done();
+    }
+  });
+
+  it('LIVE: so does another programme; the same one again, a run not started or one in the week say nothing', async () => {
+    const view = await board();
+    try {
+      await view.press('Start again');
+      await view.press('HIIT 20/10');
+      await view.press('4×4 run');
+      expect(toasts.toast).not.toHaveBeenCalled();
+
+      await act(async () => timer.start(T));
+      await act(async () => timer.pause(T + 30 * S));
+      await view.press('4×4 run');
+      expect(clock()).toEqual(['paused', 0, 570]);
+      expect(toasts.toast).not.toHaveBeenCalled();
+      await view.press('Breathing 4/6');
+      expect(timer.getSnapshot()).toMatchObject({ preset: 'breath', status: 'ready' });
+      expect(toasts.toast).toHaveBeenCalledTimes(1);
+      await view.undo();
+      expect(timer.getSnapshot().preset).toBe('run');
+      expect(timerPrefs.get().preset).toBe('run');
+      expect(clock()).toEqual(['paused', 0, 570]);
+
+      // Ended and not in the week yet: there is something to miss; once it is there, nothing.
+      await act(async () => timer.start(T));
+      await act(async () => timer.tick(T + 99_999 * S));
+      await view.press('Start again');
+      expect(toasts.toast).toHaveBeenCalledTimes(2);
+      await view.undo();
+      expect(clock()[0]).toBe('done');
+      await act(async () => void timer.markLogged(T, timer.getSnapshot().startedAt));
+      await view.press('Start again');
+      expect(toasts.toast).toHaveBeenCalledTimes(2);
+    } finally {
+      await view.done();
+    }
+  });
+});
+
+describe('a tap is felt, as on the kit’s own buttons (2026-12-29)', () => {
+  const labelled = (container: FakeElement, name: string): FakeElement => {
+    const el = [...container.walk()].find((one) => one.getAttribute('aria-label') === name);
+    if (el === undefined) throw new Error(`no "${name}"`);
+    return el;
+  };
+  const felt = (): string[] => haptics.haptic.mock.calls.map(([kind]) => kind);
+
+  it('the timer’s buttons tick first; the cue a step brings comes after, so it is the one felt', async () => {
+    const live = await mountView();
+    try {
+      for (const [name, kinds] of [
+        ['Mute the timer', ['tick']],
+        ['Start', ['tick', 'interval']],
+        ['Next step', ['tick', 'interval']],
+        ['Previous step', ['tick', 'interval']],
+        ['Pause', ['tick']],
+      ] as const) {
+        haptics.haptic.mockClear();
+        await live.click(labelled(live.container, name));
+        expect(felt(), name).toEqual(kinds);
+      }
+      haptics.haptic.mockClear();
+      const programme = [...live.container.walk()].find(
+        (el) => el.getAttribute('role') === 'radio' && el.getAttribute('aria-checked') === 'false',
+      );
+      await live.click(programme as FakeElement);
+      expect(felt()).toEqual(['tick']);
+    } finally {
+      live.close();
+    }
+  });
+
+  it('a setting ticks as it moves, and not at its bound', async () => {
+    const live = await mountView();
+    try {
+      const more = (): FakeElement =>
+        labelled(live.container, `${OFFMAT_TIMER_COPY.tweakRounds}: more`);
+      haptics.haptic.mockClear();
+      let taps = 0;
+      while (more().getAttribute('aria-disabled') !== 'true' && taps < 20) {
+        await live.click(more());
+        taps += 1;
+      }
+      expect(taps).toBeGreaterThan(0);
+      expect(felt()).toEqual(Array.from({ length: taps }, () => 'tick'));
+      await live.click(more());
+      expect(felt()).toHaveLength(taps);
+    } finally {
+      live.close();
+    }
+  });
+
+  it('the bar over the other views: to the timer, and its pause', async () => {
+    timer.start(0);
+    const dom = installFakeDom();
+    const { createRoot } = await import('react-dom/client');
+    const container = dom.document.createElement('div');
+    const root = createRoot(container as unknown as Element);
+    const onOpen = vi.fn();
+    try {
+      await act(async () =>
+        root.render(<TimerMiniBar profile={foldOffmat([]).profile} onOpen={onOpen} />),
+      );
+      haptics.haptic.mockClear();
+      const [open, pause] = [...container.walk()].filter((el) => el.localName === 'button');
+      act(() => (reactProps(open as FakeElement).onClick as () => void)());
+      expect(onOpen).toHaveBeenCalledTimes(1);
+      act(() => (reactProps(pause as FakeElement).onClick as () => void)());
+      expect(timer.getSnapshot().status).toBe('paused');
+      expect(felt()).toEqual(['tick', 'tick']);
+    } finally {
+      act(() => root.unmount());
+      dom.uninstall();
+    }
+  });
+});
+
+describe('a session is read from a distance (2026-12-29)', () => {
+  const CSS = code(
+    readFileSync(new URL('../src/app/screens/offmat/offmat.css', import.meta.url), 'utf8'),
+    'offmat.css',
+  );
+  const inSession = {
+    wrap: (view: ReactElement) =>
+      cloneElement(view as ReactElement<{ inSession: boolean }>, { inSession: true }),
+  };
+  const ring = (container: FakeElement): FakeElement => {
+    const el = container.byClass('om-ring');
+    if (el === null) throw new Error('no ring');
+    return el;
+  };
+  const press = (live: Awaited<ReturnType<typeof mountView>>, name: string) =>
+    live.click(
+      [...live.container.walk()].find(
+        (el) => el.getAttribute('aria-label') === name,
+      ) as FakeElement,
+    );
+
+  it.each([
+    ['a phone of today', 390, 844, 16, 340],
+    ['a narrower one: what is left beside its margins and its words', 360, 800, 16, 300],
+    ['a short one, a small one: never less than it had', 360, 740, 16, 280],
+    ['the same phone with extra-large text, whose words need the room', 390, 844, 20, 280],
+    ['a desktop', 1440, 1000, 16, 340],
+    ['a phone on its side', 844, 390, 16, 280],
+  ])('the ring takes the room there is: %s', (_name, width, height, rem, size) => {
+    expect(sessionRing({ width, height, rem })).toBe(size);
+  });
+
+  it('beside the programmes it is what it was; in a session it takes the page, and follows it', async () => {
+    const page = await mountView();
+    expect(ring(page.container).style.width).toBe('280px');
+    page.close();
+
+    let onWindow: RecordedListener[] = [];
+    const live = await mountView(undefined, undefined, {
+      wrap: (view) => {
+        onWindow = recordListeners(globalThis.window);
+        return inSession.wrap(view);
+      },
+    });
+    try {
+      expect(ring(live.container).style.width).toBe('340px');
+      // The phone is turned on its side.
+      Object.assign(document.documentElement, { clientWidth: 844, clientHeight: 390 });
+      await act(async () => fireListeners(onWindow, 'resize'));
+      expect(ring(live.container).style.width).toBe('280px');
+    } finally {
+      live.close();
+    }
+  });
+
+  it.each(['run', 'hiit'] as const)(
+    '%s: each step has a ring of its own, which only empties',
+    async (preset) => {
+      timer.selectPreset(preset, 0);
+      const live = await mountView(undefined, undefined, inSession);
+      try {
+        await act(async () => timer.start(0));
+        const first = ring(live.container);
+        await act(async () => timer.tick(3 * S));
+        expect(ring(live.container)).toBe(first);
+        await press(live, OFFMAT_TIMER_COPY.skip);
+        expect(ring(live.container)).not.toBe(first);
+      } finally {
+        live.close();
+      }
+    },
+  );
+
+  it.each(['force', 'breath'] as const)(
+    '%s: one ring all along, it counts the sets or follows the breath',
+    async (preset) => {
+      timer.selectPreset(preset, 0);
+      const live = await mountView(undefined, undefined, inSession);
+      try {
+        await act(async () => timer.start(0));
+        const first = ring(live.container);
+        expect(first.getAttribute('class')).not.toContain('om-ring--step');
+        await press(live, OFFMAT_TIMER_COPY.skip);
+        expect(ring(live.container)).toBe(first);
+      } finally {
+        live.close();
+      }
+    },
+  );
+
+  it('"Paused" stands in the ring, and the step keeps its name', async () => {
+    const live = await mountView(undefined, undefined, inSession);
+    try {
+      await act(async () => timer.start(0));
+      expect(ring(live.container).textContent).toBe('10:00');
+      await press(live, OFFMAT_TIMER_COPY.pause);
+      expect(ring(live.container).byClass('k-ring__sublabel')?.textContent).toBe('Paused');
+      expect(live.container.byClass('om-board__label')?.textContent).toBe('Warm-up');
+    } finally {
+      live.close();
+    }
+  });
+
+  const block = (selector: string): string => {
+    const at = CSS.indexOf(`${selector} {`);
+    if (at < 0) throw new Error(`no ${selector}`);
+    return CSS.slice(at, CSS.indexOf('}', at));
+  };
+
+  it('a notice comes in at the top of the timer, in a session or not: Start stands at the bottom', () => {
+    // "4×4 run cleared. Undo" stood on Start for its 8 s, and for good under a mouse (review
+    // 2026-12-30).
+    const notices = block(':root:has(.om-board) .k-toasts');
+    expect(notices).toContain('top: calc(var(--safe-t) + 60px);');
+    expect(notices).toContain('bottom: auto;');
+  });
+
+  it('the longest name keeps to one line at every text size, down to a 320 px phone', () => {
+    // Extra large, "Neck-and-shoulder bridge" took two, and moved the controls 40 px, off the
+    // screen (review 2026-12-30).
+    expect(block('.k-screen--session .om-board__label')).toContain(
+      'font-size: min(7.1vw, var(--fs-display));',
+    );
+  });
+
+  it('nothing moves from a step to the next: what is empty at some of them keeps its lines', () => {
+    // The round, which a recovery has not.
+    expect(block('.k-screen--session .om-board__top')).toContain('min-height: var(--lh-small)');
+    // The cue and what comes next: a move's words take three lines on a phone.
+    expect(block('.k-screen--session .om-board__words')).toContain(
+      'min-height: calc(3 * var(--lh-body) + var(--sp-1))',
+    );
+    expect(block(".k-screen--session [data-preset='hiit'] .om-board__words")).toContain(
+      'min-height: calc(4 * var(--lh-body) + var(--sp-1))',
+    );
+    // "Paused" is out of the digits' flow; the digits follow the ring, not the text size.
+    expect(block('.om-ring .k-ring__sublabel')).toContain('position: absolute');
+    expect(block('.k-screen--session .k-countdown.om-clock')).toContain('font-size: 31cqi');
+    expect(CSS).toMatch(
+      /@starting-style \{\s*\.om-ring--step \.k-ring__arc \{\s*stroke-dashoffset: 0;\s*\}\s*\}/,
+    );
   });
 });

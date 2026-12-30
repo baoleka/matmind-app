@@ -16,7 +16,7 @@ import {
   skeletonInput,
   skeletonPoints,
 } from '../../src/app/screens/graph/layout/skeleton';
-import type { Side } from '../../src/app/screens/graph/lines/names';
+import type { Place } from '../../src/app/screens/graph/lines/names';
 import {
   planClosed,
   planOpen,
@@ -121,7 +121,7 @@ const pointsById = (plan: Plan | null): Map<string, readonly XY[]> =>
 export function aroundOf(view: GraphView, ui: DrawnUi, at: Screen): AroundStations {
   const { stage, closed, open } = plansOf(view, ui, at);
   return {
-    sides: new Map<string, Side>((open ?? closed).sides),
+    sides: new Map<string, Place>((open ?? closed).sides),
     lines: pointsById(closed),
     open: pointsById(open),
     px: stage.px,

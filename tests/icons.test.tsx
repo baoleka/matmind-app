@@ -2,9 +2,8 @@
  * Icon module (src/app/ui/icons.tsx): Lucide glyphs with app-wide defaults.
  * The tab bar renders five lucide SVGs, `Icon` applies the stroke/aria
  * contract, `Illustration` scales its stroke, no inline <svg> literal survives
- * in the migrated files (App.tsx keeps the brand LogoMark, StatRing keeps its
- * progress ring), and nothing under src imports 'lucide-react' except the
- * module itself.
+ * in the migrated files (StatRing keeps its progress ring), and nothing under
+ * src imports 'lucide-react' except the module itself.
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -148,15 +147,15 @@ describe('Illustration', () => {
   });
 });
 
-describe('no inline <svg> literal outside the two hand-drawn exceptions', () => {
+describe('no inline <svg> literal outside the hand-drawn exceptions', () => {
   it('migrated files contain none', () => {
     const offenders = MIGRATED.filter((rel) => read(rel).includes('<svg'));
     expect(offenders).toEqual([]);
   });
 
-  it('App.tsx keeps only the brand LogoMark and StatRing only its ring', () => {
-    expect(read('app/App.tsx').match(/<svg/g)).toHaveLength(1);
-    expect(read('app/App.tsx')).toContain('function LogoMark()');
+  it('App.tsx draws none (the lock screen shows the app’s icon), StatRing only its ring', () => {
+    expect(read('app/App.tsx')).not.toContain('<svg');
+    expect(read('app/App.tsx')).toContain('src="/icon.svg"');
     expect(read('app/ui/kit/StatRing.tsx').match(/<svg/g)).toHaveLength(1);
   });
 

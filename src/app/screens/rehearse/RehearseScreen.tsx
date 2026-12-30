@@ -56,7 +56,6 @@ import {
   type BeepKind,
 } from './beep';
 import {
-  ALL_PHASE_INDEXES,
   PETTLEP_PROMPTS,
   PHASES,
   buildTimeline,
@@ -71,6 +70,7 @@ import {
   type SegmentKind,
 } from './rehearseLogic';
 import { REHEARSE_COPY } from './rehearseCopy';
+import { lastSetup, type SessionSetup } from './lastSetup';
 import { RehearseSetup } from './RehearseSetup';
 import { TechniquePicker } from './TechniquePicker';
 import './rehearse.css';
@@ -410,7 +410,7 @@ interface SessionCompleteProps {
 function SessionComplete({ technique, onJournal, onGrade, onFinish }: SessionCompleteProps) {
   const cue = technique?.cue?.trim() ?? '';
   return (
-    <Screen title={REHEARSE_COPY.doneTitle}>
+    <Screen title={REHEARSE_COPY.doneTitle} pageTitle={REHEARSE_COPY.title}>
       <div className="rh-done">
         <StatRing
           progress={1}
@@ -464,8 +464,8 @@ export default function RehearseScreen() {
 
   /** undefined = follow the default; {id: null} = explicit free practice. */
   const [choice, setChoice] = useState<{ id: string | null } | undefined>(undefined);
-  const [quick, setQuick] = useState(false);
-  const [selPhases, setSelPhases] = useState<readonly number[]>(ALL_PHASE_INDEXES);
+  /** As last set up on this device. Its own copy: emptied by hand, the list stays empty. */
+  const [setup, setSetup] = useState(lastSetup.get);
   const [sound, setSound] = useState(getSoundEnabled);
   const [picking, setPicking] = useState(false);
   const back = useSmartBack('/');
@@ -498,8 +498,8 @@ export default function RehearseScreen() {
     return (
       <RehearseSession
         technique={running.technique}
-        phaseIndexes={selPhases}
-        quick={quick}
+        phaseIndexes={setup.phases}
+        quick={setup.quick}
         sound={sound}
         pettlep={pettlep}
         onToggleSound={toggleSound}
@@ -508,22 +508,26 @@ export default function RehearseScreen() {
     );
   }
 
-  const togglePhase = (index: number) => {
-    setSelPhases((current) =>
-      current.includes(index)
-        ? current.filter((i) => i !== index)
-        : [...current, index].sort((a, b) => a - b),
-    );
+  const setUp = (change: Partial<SessionSetup>) => {
+    const next = { ...setup, ...change };
+    setSetup(next);
+    lastSetup.set(next);
   };
+  const togglePhase = (index: number) =>
+    setUp({
+      phases: setup.phases.includes(index)
+        ? setup.phases.filter((i) => i !== index)
+        : [...setup.phases, index].sort((a, b) => a - b),
+    });
 
   return (
     <>
       <RehearseSetup
         chosen={selectedEntry ?? null}
         onPick={() => setPicking(true)}
-        quick={quick}
-        onQuick={setQuick}
-        phases={selPhases}
+        quick={setup.quick}
+        onQuick={(quick) => setUp({ quick })}
+        phases={setup.phases}
         onTogglePhase={togglePhase}
         sound={sound}
         onSound={toggleSound}

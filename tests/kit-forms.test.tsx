@@ -184,6 +184,10 @@ describe('TextLine: one line of text that shows all of itself', () => {
     expect(blur).not.toHaveBeenCalled();
     expect(key('Enter')).toBe(true);
     expect(blur).toHaveBeenCalledTimes(1);
+    // On a computer it takes no line break either, and stays where you type (2026-12-29).
+    Object.assign(globalThis.window, { matchMedia: () => ({ matches: true }) });
+    expect(key('Enter')).toBe(true);
+    expect(blur).toHaveBeenCalledTimes(1);
     await live.done();
   });
 
@@ -438,8 +442,7 @@ describe('Dock: a notice comes in above it, never over the next tap', () => {
       </MemoryRouter>
     );
     const live = await mount(screen(['a']));
-    const padding = (): string =>
-      live.root.style.getPropertyValue('scroll-padding-bottom');
+    const padding = (): string => live.root.style.getPropertyValue('scroll-padding-bottom');
     try {
       act(() => reports.forEach((report) => report()));
       expect(padding()).toBe('calc(var(--bar-h) + 72px + var(--sp-2))');

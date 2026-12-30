@@ -15,10 +15,14 @@
  * entry is linted generically (a string as is, a function by its source text,
  * so an entry added later is covered without editing this file) AND the
  * function entries are rendered with sample arguments below.
+ *
+ * And one typographic rule over everything the app can show: the apostrophe is
+ * the curly one.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import {
   REFERENCE_TYPE_HINT,
@@ -567,6 +571,75 @@ describe('the format check copy: counts agree, at 1 and at 2', () => {
       'Checked 1 card · 1 card to tidy · 1 card with advice',
     );
     expect(FORMAT_COPY.announceUndone(2)).toBe('2 tidies undone');
+  });
+});
+
+describe('typography: one apostrophe on screen', () => {
+  /**
+   * The rules' own words, under revisions a test pins (rules-content.test.ts):
+   * a sign changed there would ask the owner's old answers again.
+   */
+  const PINNED = ["src/app/screens/rules/content/labels.ts: Referee's decision"];
+
+  /** A straight apostrophe in a word, or a hyphen the typeface does not draw. */
+  const STRAIGHT = /[\p{L}\d]'|'\p{L}|&apos;|&#39;|\u2011/u;
+
+  /** Every piece of text a source file can show: its strings, templates and JSX. */
+  function shown(file: string, source: string): string[] {
+    const texts: string[] = [];
+    const visit = (node: ts.Node): void => {
+      // `throw new Error('…')` speaks to us, not to the screen.
+      if (ts.isNewExpression(node) && /Error$/.test(node.expression.getText(tree))) return;
+      if (
+        ts.isStringLiteralLike(node) ||
+        ts.isTemplateHead(node) ||
+        ts.isTemplateMiddleOrTemplateTail(node) ||
+        ts.isJsxText(node)
+      )
+        texts.push(node.text);
+      ts.forEachChild(node, visit);
+    };
+    const tree = ts.createSourceFile(
+      file,
+      source,
+      ts.ScriptTarget.Latest,
+      true,
+      file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+    );
+    visit(tree);
+    return texts;
+  }
+
+  it('reads strings, templates and JSX, and leaves comments and errors out', () => {
+    const source = [
+      "// what's here",
+      "const a = \"Today's\"; const b = `${x}'s card`; const c = <p>It's on</p>;",
+      'throw new Error("doesn\'t load");',
+      "const d = 'the card’s own';",
+    ].join('\n');
+    expect(shown('a.tsx', source).filter((text) => STRAIGHT.test(text))).toEqual([
+      "Today's",
+      "'s card",
+      "It's on",
+    ]);
+  });
+
+  it('every one is curly, as in the rest of the app’s text', () => {
+    const found: string[] = [];
+    const walk = (dir: string): void => {
+      for (const entry of listDir(join(ROOT, dir))) {
+        const path = `${dir}/${entry}`;
+        const kind = entryKind(join(ROOT, path));
+        if (kind === 'dir') walk(path);
+        else if (kind !== null && /\.tsx?$/.test(entry)) {
+          for (const text of shown(entry, readFileSync(join(ROOT, path), 'utf8')))
+            if (STRAIGHT.test(text)) found.push(`${path}: ${text.trim()}`);
+        }
+      }
+    };
+    walk('src/app');
+    walk('src/shared');
+    expect(found).toEqual(PINNED);
   });
 });
 

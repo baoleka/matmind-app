@@ -15,6 +15,7 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { ErrorBoundary } from '../ui/kit/ErrorBoundary';
 import { holdSheetHistoryKey, isSheetHistoryEntry } from '../ui/kit/sheetHistory';
 import { toast } from '../ui/kit/Toast';
+import { whenIdle } from '../ui/whenIdle';
 import { SEARCH_COPY } from './searchCopy';
 import {
   closeSearch,
@@ -31,15 +32,6 @@ const load = () => import('./SearchSheet');
 // Rendered only once `load` has succeeded: a `lazy` keeps its first failure
 // for good, and one dropped request must not cost the search its session.
 const SearchSheet = lazy(() => load().then((m) => ({ default: m.SearchSheet })));
-
-function whenIdle(run: () => void): () => void {
-  if (typeof requestIdleCallback === 'function') {
-    const id = requestIdleCallback(run, { timeout: 5000 });
-    return () => cancelIdleCallback(id);
-  }
-  const id = setTimeout(run, 2000);
-  return () => clearTimeout(id);
-}
 
 /** Whether the sheet's code is here: asked for when idle, and by a tap that found none. */
 function useSheetCode(wanted: boolean): boolean {

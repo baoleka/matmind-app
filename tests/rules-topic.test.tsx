@@ -18,7 +18,7 @@ import {
   type RulesProfile,
   type TechClass,
 } from '../src/shared/rules/types';
-import { installFakeDom, reactProps, type FakeElement } from './helpers/fakeDom';
+import { FakeElement, installFakeDom, reactProps } from './helpers/fakeDom';
 
 const db = vi.hoisted(() => ({
   recordRuleAnswer: vi.fn(() => Promise.resolve({ id: 'x', advanced: true })),
@@ -32,7 +32,7 @@ const { EXPLAINERS, ENTANGLEMENT_TEXT } =
   await import('../src/app/screens/rules/content/explainers');
 const { isRuleDocId } = await import('../src/app/screens/rules/content/docs');
 const { questionView } = await import('../src/app/screens/rules/content/questions');
-const { TopicPage, checkItems } = await import('../src/app/screens/rules/TopicPage');
+const { TopicPage, checkItems, ruleTitle } = await import('../src/app/screens/rules/TopicPage');
 const { QuestionCard } = await import('../src/app/screens/rules/QuestionCard');
 const { viewOf } = await import('../src/app/screens/rules/RulesScreen');
 const { canI } = await import('../src/app/screens/rules/rulesModel');
@@ -248,6 +248,30 @@ describe('the page', () => {
     }
   });
 
+  it('names a federation once per rule, whether its title opens with the name or not', () => {
+    expect(ruleTitle('grappling', 'Grappling Industries')).toBe('Grappling Industries');
+    expect(ruleTitle('ibjjf', 'IBJJF: 4 points')).toBe('IBJJF: 4 points');
+    expect(ruleTitle('ibjjf', 'It is a reap when all of these are true')).toBe(
+      'IBJJF — It is a reap when all of these are true',
+    );
+    expect(ruleTitle(null, 'What earns one')).toBe('What earns one');
+    for (const topic of EXPLAINER_TOPICS) {
+      const titles = [...page(topic).matchAll(/<h3 class="ru-card__title">([^<]+)</g)].map(
+        (m) => m[1] ?? '',
+      );
+      expect(titles.length, topic).toBeGreaterThan(0);
+      for (const title of titles) {
+        expect(title, topic).not.toMatch(/(IBJJF|ADCC|Grappling Industries)\b.*\1/);
+      }
+    }
+  });
+
+  it('your division’s verdicts are a card, as on the hub: a bare list kept the browser’s indent', () => {
+    const html = page('leg_locks');
+    expect(html).toContain('<ul class="k-card ru-cani">');
+    expect(html).not.toContain('<ul class="ru-cani">');
+  });
+
   it('the last hard call has no "next"', () => {
     expect(page('adcc_flow')).not.toContain('Next hard call');
   });
@@ -284,6 +308,47 @@ async function mount(element: ReactElement) {
     },
   };
 }
+
+describe('"Check yourself", to its end', () => {
+  beforeAll(() => {
+    dom = installFakeDom();
+  });
+  afterAll(() => {
+    dom?.uninstall();
+    dom = null;
+  });
+
+  it('the score takes the last question’s place, and the focus its "Next" had (2026-12-29)', async () => {
+    const m = await mount(
+      <TopicPage
+        topic="adcc_flow"
+        data={{ answers: new Map(), offmat: foldOffmat([]), profile: BLUE }}
+        year={YEAR}
+        attire="gi"
+        onAttire={() => undefined}
+        onNavigate={() => undefined}
+      />,
+    );
+    const button = (test: (el: FakeElement) => boolean): FakeElement | undefined =>
+      m.all().find((el) => el.localName === 'button' && test(el));
+    const focus = vi.spyOn(FakeElement.prototype, 'focus');
+    const asked = checkItems('adcc_flow', BLUE, YEAR).length;
+    for (let n = 0; n < asked; n += 1) {
+      const option = button((el) =>
+        (el.getAttribute('class') ?? '').startsWith('ru-q__option'),
+      ) as FakeElement;
+      await m.fire(option, 'onClick');
+      focus.mockClear();
+      await m.fire(button((el) => /^Next/.test(el.textContent)) as FakeElement, 'onClick');
+    }
+    const [target] = focus.mock.contexts as FakeElement[];
+    expect(target?.textContent).toMatch(new RegExp(`^\\d of ${asked} right`));
+    // Focusable by the page, out of the Tab order.
+    expect(target?.getAttribute('tabindex')).toBe('-1');
+    focus.mockRestore();
+    await m.unmount();
+  });
+});
 
 describe('the question card', () => {
   const item = items.find((i) => i.id === 'ibjjf.legal.heel_hook.c4');

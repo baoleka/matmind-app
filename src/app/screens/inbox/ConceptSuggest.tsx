@@ -13,6 +13,7 @@ import { Dock } from '../../ui/kit/Dock';
 import { Spinner } from '../../ui/kit/Spinner';
 import { Stack } from '../../ui/kit/Stack';
 import { toast } from '../../ui/kit/Toast';
+import { EDITOR_COPY } from '../library/editorCopy';
 import { SuggestionList } from '../library/SuggestionList';
 import { INBOX_COPY } from './inboxCopy';
 
@@ -25,6 +26,14 @@ export interface CreatedTechniqueRef {
 }
 
 type SuggestionState = 'loading' | 'error' | ConceptSuggestion[];
+
+/** What the answers come to, once they are all in: heard, as each shows in its card. */
+export function suggestionsHeard(states: readonly SuggestionState[]): string {
+  if (states.includes('loading')) return '';
+  const found = states.reduce((n, state) => n + (Array.isArray(state) ? state.length : 0), 0);
+  if (found > 0) return EDITOR_COPY.suggested(found);
+  return states.includes('error') ? INBOX_COPY.suggestionsFailed : EDITOR_COPY.nothingToAdd;
+}
 
 const tagKey = (techniqueId: string, conceptId: string): string =>
   `${techniqueId}\u0000${conceptId}`;
@@ -89,6 +98,9 @@ export function ConceptSuggest({
 
   return (
     <>
+      <p className="k-visually-hidden" role="status">
+        {suggestionsHeard(created.map((ref) => results[ref.id] ?? 'loading'))}
+      </p>
       <Stack gap={4}>
         <p className="ib-summary">{INBOX_COPY.tagNew}</p>
         {created.map((ref) => {

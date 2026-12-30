@@ -22,7 +22,7 @@ import type { TechniqueTypeName, TypeGlyphName } from '../../../shared/constants
 import type { MasteryLevel } from './encoding';
 import type { GraphAction } from './graphStore';
 import { GRID } from './layout/grid';
-import type { Side } from './lines/names';
+import type { Place } from './lines/names';
 import { PositionNode } from './nodes/PositionNode';
 import { TechniqueNode } from './nodes/TechniqueNode';
 
@@ -54,8 +54,8 @@ export type PositionNodeData = {
   dimmed: boolean;
   /** A `leads_to` target with no position row: a dashed station. */
   implicit: boolean;
-  /** The overview: which side of the station its name is on (lines/names.ts). */
-  side: Side;
+  /** The overview: which side of the station its name is on, and its count's corner (lines/names.ts). */
+  side: Place;
   // ── Phase 2 mode flags (spec §3.0; baked by useGraphModel, idle = POSITION_FLAGS_IDLE) ──
   /** Tour: the you-are-here station (`steps[i].pos`) — static accent rim + halo. */
   here: boolean;

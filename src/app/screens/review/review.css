@@ -54,11 +54,16 @@
   text-wrap: pretty;
 }
 
-/* On the back the question steps down to context: the answer leads. */
+/* On the back the question steps down to context: the answer leads. Its lines
+   are 2 px shorter than its tag, which stays on the first one. */
 .rv-card__back .rv-situation {
   margin: 0;
   font-size: var(--fs-ui);
   line-height: var(--lh-ui);
+}
+
+.rv-card__back .rv-situation .k-when__tag {
+  margin-top: calc((var(--lh-ui) - 1.375rem) / 2);
 }
 
 .rv-hint {
@@ -315,6 +320,17 @@
 
 .rv-insights__name {
   overflow-wrap: anywhere;
+}
+
+/* Two tags, one line of them: they leave the name's line together. */
+.rv-insights__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-2);
+}
+
+.rv-insights__tags:empty {
+  display: none;
 }
 
 .rv-insights__more,

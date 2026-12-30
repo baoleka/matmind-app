@@ -97,7 +97,7 @@ export function ShortcutsSheet({
             <Card padding="none">
               {items.map((shortcut) => (
                 <ListRow
-                  key={shortcut.keys}
+                  key={shortcut.label}
                   primary={shortcut.label}
                   trailing={<ShortcutKeys keys={shortcut.keys} />}
                 />

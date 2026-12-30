@@ -861,14 +861,15 @@ describe('sessionInsights', () => {
     const badge = (label: string): string =>
       `<span class="k-badge k-badge--neutral k-badge--sm">${label}</span>`;
     expect(rows).toHaveLength(4); // a, b, c strengthened; d faded
+    // The two tags are one block of their own: they drop under the name together.
     expect(rows[0]).toContain(
-      `>Name a</span>${badge('first review')}${badge('1/3 days toward mastered')}`,
+      `>Name a</span><span class="rv-insights__tags">${badge('first review')}${badge('1/3 days toward mastered')}</span>`,
     );
     // Name + tags are one wrapping block (review.css `.rv-insights__main`), so at
     // phone width the tags drop under the name instead of squeezing it.
     for (const row of rows) {
       expect(row).toMatch(
-        /^<span class="rv-insights__main"><span class="rv-insights__name">[^<]*<\/span>(?:<span class="k-badge[^"]*">[^<]*<\/span>)*<\/span>$/,
+        /^<span class="rv-insights__main"><span class="rv-insights__name">[^<]*<\/span>(?:<span class="rv-insights__tags">(?:<span class="k-badge[^"]*">[^<]*<\/span>)*<\/span>)?<\/span>$/,
       );
     }
     expect(rows.slice(1).join('')).not.toContain('toward mastered');

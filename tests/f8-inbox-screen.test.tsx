@@ -824,6 +824,23 @@ describe('EntryCard', () => {
     expect(html).toContain('role="switch" aria-checked="false" aria-label="Include Knee Cut"');
   });
 
+  it('what stands under the head starts under its words, the left-out name like the reasons (2026-12-29)', () => {
+    // The head: a 20 px icon, --sp-2, its words. The name began under the icon.
+    expect(INBOX_CSS).toMatch(
+      /\.ib-why,\s*\.ib-entry \.ib-name \{\s*margin: calc\(var\(--sp-3\) \* -1\) 0 0 calc\(20px \+ var\(--sp-2\)\);\s*\}/,
+    );
+    const own = [...INBOX_CSS.matchAll(/\.ib-name \{([^}]*)\}/g)].at(-1)?.[1];
+    expect(own).toContain('font-weight: 600;');
+    expect(own).not.toContain('margin');
+  });
+
+  it('Type and Leads to stand side by side only with 13rem each, room for a position’s name (2026-12-29)', () => {
+    // On a 390 px phone each had 157 px, and "Half Guard Bottom" was cut in its own box.
+    expect(INBOX_CSS).toMatch(
+      /\.ib-fields \{[^}]*minmax\(min\(100%, max\(13rem, calc\(\(100% - var\(--sp-3\)\) \/ 2\)\)\), 1fr\)/,
+    );
+  });
+
   it('an update says it replaces the notes of the card', () => {
     const update = buildMergePlan(
       {
@@ -861,6 +878,8 @@ describe('EntryCard', () => {
     expect(at).not.toContain(-1);
     expect([...at].sort((x, y) => x - y)).toEqual(at);
     expect(text(html)).toContain('they flatten');
+    // Its name, typed on a phone, as in the technique editor.
+    expect(html).toMatch(/<input[^>]*autoCapitalize="words"[^>]*enterKeyHint="done"[^>]*value="/);
     // No notes yet: straight to the box.
     expect(html).toMatch(/<textarea id="[^"]+-notes" class="k-input k-textarea">/);
     expect(html).toContain('>Done editing</button>');
@@ -1144,9 +1163,17 @@ describe('MergePreview live (fake DOM)', () => {
     );
   }
 
-  it('the switch leaves an entry out and brings it back; Edit notes opens the labelled box', async () => {
+  it('the switch leaves an entry out and brings it back; Edit notes opens the labelled box, the cursor in it', async () => {
+    const focused: string[] = [];
+    const focus = vi.spyOn(FakeElement.prototype, 'focus').mockImplementation(function (
+      this: FakeElement,
+    ) {
+      focused.push(this.localName);
+    });
     const ui = await live(<Harness />);
     try {
+      // A box that is there from the start (an entry with no notes) takes nothing.
+      expect(focused).toEqual([]);
       const card = (): FakeElement => {
         let el: FakeElement | null = ui.button('Include Knee Cut');
         while (el !== null && el.localName !== 'article') el = el.parentElement;
@@ -1179,10 +1206,13 @@ describe('MergePreview live (fake DOM)', () => {
         'its label',
       );
       expect(label.getAttribute('for')).toBe(textarea.getAttribute('id'));
+      expect(focused).toEqual(['textarea']);
       await ui.click(within((e) => e.textContent === 'Done editing', 'Done editing'));
       expect([...card().walk()].some((e) => e.localName === 'textarea')).toBe(false);
+      expect(focused).toEqual(['textarea']);
     } finally {
       await ui.cleanup();
+      focus.mockRestore();
     }
   });
 

@@ -17,6 +17,14 @@ import { formatTime, parseTimeText } from '../../../shared/videoTime';
 import { PROBLEM_COPY, sourceName, VIDEO_COPY } from './videoCopy';
 
 /**
+ * A touch that belongs to the video, or to the form that adds one: the
+ * technique's page and its sheet page to the next technique on a sideways drag.
+ */
+export function stopTouch(event: { stopPropagation: () => void }): void {
+  event.stopPropagation();
+}
+
+/**
  * Whether Drive's embedded player (`/preview`) opens at the link's `t=`. It
  * does: the owner's phone and a headless probe (`/preview?t=5` playing on from
  * 5 s), 2026-10-29. So a Drive card plays from its start, and its link reads

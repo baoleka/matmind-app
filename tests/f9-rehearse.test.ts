@@ -111,8 +111,11 @@ describe.runIf(existsSync(LEGACY_PATH))('verbatim parity with legacy visualize.p
     expect(PHASES.map((p) => p.legacyColor)).toEqual(legacy.map((p) => p.color));
   });
 
-  it('matches every prompt line character-for-character', () => {
-    expect(PHASES.map((p) => [...p.prompts])).toEqual(legacy.map((p) => p.prompts));
+  it('matches every prompt line character-for-character, but for the curly apostrophe', () => {
+    // The terminal's straight one is the app's ’ everywhere on screen (copy-lint).
+    expect(PHASES.map((p) => [...p.prompts])).toEqual(
+      legacy.map((p) => p.prompts.map((line) => line.replaceAll("'", '’'))),
+    );
   });
 });
 
@@ -131,7 +134,7 @@ describe('PHASES invariants (always run, independent of the legacy checkout)', (
   });
 
   it('spot-checks verbatim prompt lines including punctuation', () => {
-    expect(PHASES[0]?.prompts[0]).toBe("Close your eyes. You're on the mat.");
+    expect(PHASES[0]?.prompts[0]).toBe('Close your eyes. You’re on the mat.');
     expect(PHASES[0]?.prompts[2]).toBe('Establish your grips — sleeve, collar, pant.');
     expect(PHASES[3]?.prompts[1]).toBe('Attack → they defend → you chain to plan B.');
     expect(PHASES[3]?.prompts[7]).toBe('You are always one step ahead.');

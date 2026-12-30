@@ -104,8 +104,8 @@ describe('tonightModel', () => {
 
   it('"This week\'s theme": the theme positions, a thematic page among them, empty ones muted', () => {
     const m = tonightModel(suggestion, areas, true, view);
-    expect(m.areasTitle).toBe("This week's theme");
-    expect(TONIGHT_COPY.areasTitle).toBe("This week's theme");
+    expect(m.areasTitle).toBe('This week’s theme');
+    expect(TONIGHT_COPY.areasTitle).toBe('This week’s theme');
     expect(m.areas.map((a) => a.positionId)).toEqual(['escapes', 'half_guard_bottom']);
     const hgb = m.areas.find((a) => a.positionId === 'half_guard_bottom');
     expect(hgb).toMatchObject({ name: 'Half Guard Bottom', empty: false });

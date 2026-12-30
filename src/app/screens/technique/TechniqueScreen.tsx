@@ -23,18 +23,27 @@
  * replaced by the graph instead of leaving the app.
  */
 import { BookOpen } from '../../ui/icons';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import type { TouchEvent as ReactTouchEvent } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
-import { conceptGraphHref, isSelfTestSearch, techniqueEditPath, techniquePath } from '../../nav';
+import {
+  CARD_EDITOR_ENTRY,
+  conceptGraphHref,
+  isSelfTestSearch,
+  techniqueEditPath,
+  techniquePath,
+} from '../../nav';
 import { haptic } from '../../pwa/haptics';
 import { Button } from '../../ui/kit/Button';
 import { EmptyState } from '../../ui/kit/EmptyState';
 import { PageHeader } from '../../ui/kit/PageHeader';
 import { Spinner } from '../../ui/kit/Spinner';
+import { usePageTitle } from '../../ui/hooks/usePageTitle';
 import { useSmartBack } from '../../ui/hooks/useSmartBack';
+import { isAtEntry } from '../../ui/layout/entryKey';
 import { mergedInto } from '../dedup/deckMemory';
 import { stripSelfTestParam } from './selfTestUrl';
+import { keepTabHere, tabHere } from './tabEntry';
 import { TechniqueDetailView, useTechniqueDetailModel } from './TechniqueDetail';
 import { decideSwipe, graphLink, siblingStep, type TechniqueNavTarget } from './techniqueLogic';
 import './technique.css';
@@ -84,6 +93,14 @@ export default function TechniqueScreen() {
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const back = useSmartBack('/graph');
 
+  // The line above the title: while the next card is read (a swipe), the
+  // position just left, most often its own too — it used to blink.
+  const position = detail?.position.name;
+  const [lastPosition, setLastPosition] = useState(TECHNIQUE_HEADING);
+  if (position !== undefined && position !== lastPosition) setLastPosition(position);
+  // The card's name; the one just left keeps its place until the next is read.
+  usePageTitle(detail === null ? TECHNIQUE_HEADING : detail?.technique.name);
+
   // A recorded self-test grade drops `?test=1` from THIS entry in place (a raw
   // replaceState, the key kept: no scroll reset, no remount), and only while
   // this entry is still the current one: see selfTestUrl.ts.
@@ -131,7 +148,7 @@ export default function TechniqueScreen() {
     <main className="k-screen">
       <PageHeader
         variant="crumb"
-        title={detail?.position.name ?? 'Technique'}
+        title={position ?? (detail === null ? TECHNIQUE_HEADING : lastPosition)}
         back={{ onBack: back }}
       />
 
@@ -153,8 +170,16 @@ export default function TechniqueScreen() {
             siblings={siblings ?? []}
             positionsById={positionsById}
             context="page"
+            initialTab={tabHere()}
+            onTab={keepTabHere}
             onNavigate={onNavigate}
-            onEdit={() => navigate(techniqueEditPath(detail.position.id, techniqueId))}
+            onEdit={() => {
+              // The second tap of a double tap: its editor is on its way.
+              if (!isAtEntry(location.key)) return;
+              void navigate(techniqueEditPath(detail.position.id, techniqueId), {
+                state: CARD_EDITOR_ENTRY,
+              });
+            }}
           />
         </div>
       )}

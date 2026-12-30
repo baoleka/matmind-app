@@ -512,20 +512,26 @@ export interface VideoMatch {
 }
 
 /**
- * First detected video url inside free text (share-target title/text/url
- * blobs). Trailing sentence punctuation is stripped before parsing.
+ * The detected video urls inside free text (share-target title/text/url
+ * blobs), in their order. Trailing sentence punctuation is stripped before
+ * parsing.
  */
-export function extractVideoMatch(text: string): VideoMatch | null {
+export function* videoMatches(text: string): Generator<VideoMatch, void> {
   for (const run of text.matchAll(LINK_RUN_RE)) {
     const start = linkStart(run[0]);
     if (start < 0) continue;
     const token = run[0].slice(start).replace(TRAILING_PUNCTUATION_RE, '');
     const parsed = parseVideoUrl(token);
     if (parsed !== null && DETECTED_PROVIDERS.has(parsed.provider)) {
-      return { parsed, token, index: run.index + start };
+      yield { parsed, token, index: run.index + start };
     }
   }
-  return null;
+}
+
+/** The first of them: nothing after it is read. */
+export function extractVideoMatch(text: string): VideoMatch | null {
+  const [first] = videoMatches(text);
+  return first ?? null;
 }
 
 export function extractVideoUrl(text: string): ParsedVideo | null {

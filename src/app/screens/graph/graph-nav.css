@@ -116,7 +116,9 @@
   margin-top: 0;
 }
 
-/* Where it leads: one row that runs under the card's edges. */
+/* Where it leads: one row that runs under the card's edges, and fades there as
+   every chip row does (tokens.css .k-chips): a chip cut in two by the edge
+   read as a short one. */
 .g-card__to {
   display: flex;
   align-items: center;
@@ -127,6 +129,20 @@
   overscroll-behavior-x: contain;
   scrollbar-width: none;
   white-space: nowrap;
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--sp-4),
+    #000 calc(100% - var(--sp-3)),
+    transparent
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--sp-4),
+    #000 calc(100% - var(--sp-3)),
+    transparent
+  );
 }
 
 .g-card__to::-webkit-scrollbar {
@@ -156,6 +172,12 @@
   font-size: var(--fs-label);
   font-weight: 600;
   cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.g-to:active,
+.g-chip:active {
+  transform: scale(0.94);
 }
 
 /* 46 px of target around the 34 px chip: the row's own padding. */
@@ -229,6 +251,8 @@
   flex-wrap: wrap;
   margin-inline: 0;
   padding-inline: 0;
+  -webkit-mask-image: none;
+  mask-image: none;
 }
 
 .g-side__to,
@@ -295,6 +319,7 @@
   white-space: nowrap;
   cursor: pointer;
   pointer-events: auto;
+  transition: transform var(--dur-fast) var(--ease-out);
 }
 
 /* 44 px of target around the 36 px chip. */
@@ -369,6 +394,11 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Colour alone: its inline transform is where it stands. */
+.g-wedge:active {
+  background: var(--pop-raise);
+}
+
 /* 44 px target around the 28 px chip. */
 .g-wedge::before {
   content: '';
@@ -401,6 +431,13 @@
 .g-wedge[data-kind='tour'] .g-wedge-tri,
 .g-wedge[data-kind='due'] .g-wedge-tri {
   background: var(--accent);
+}
+
+.g-wedge[data-kind='tour']:active,
+.g-wedge[data-kind='tour']:active .g-wedge-tri,
+.g-wedge[data-kind='due']:active,
+.g-wedge[data-kind='due']:active .g-wedge-tri {
+  background: color-mix(in oklab, var(--accent) 82%, var(--text-1));
 }
 
 .g-wedge-count {
@@ -440,6 +477,11 @@
   white-space: nowrap;
   cursor: pointer;
   pointer-events: auto;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.g-back:active {
+  transform: translateX(-50%) scale(0.97);
 }
 
 .g-screen--panel .g-back {

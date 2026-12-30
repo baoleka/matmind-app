@@ -17,11 +17,12 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isValidElement, type ReactElement, type ReactNode } from 'react';
+import { Children, isValidElement, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { categoryLabel } from '../src/app/ui/category';
 import { Button } from '../src/app/ui/kit/Button';
+import { SectionLabel } from '../src/app/ui/kit/SectionLabel';
 import {
   FilterSheet,
   FilterSheetBody,
@@ -240,6 +241,29 @@ describe('FilterSheet markup', () => {
     expect(css).toMatch(
       /\.g-filter-chip\.is-active \.k-catav\[data-tone='position'\] \{\n {2}color: var\(--on-ink\);/,
     );
+  });
+
+  it('every group stands the same distance from the one above, the types like the layers', () => {
+    // The types' label and chips sat loose in the sheet: its own gap went in
+    // between them and doubled the space before the first layer.
+    const groups = Children.toArray(
+      (body().tree as ReactElement<{ children: ReactNode }>).props.children,
+    )
+      .filter((el): el is ReactElement<{ children: ReactNode }> => isValidElement(el))
+      .filter((el) => el.type === 'div');
+    expect(groups.length).toBeGreaterThan(2);
+    for (const group of groups) {
+      const [label, chips] = Children.toArray(group.props.children) as ReactElement<{
+        className?: string;
+        role?: string;
+      }>[];
+      expect(label?.type).toBe(SectionLabel);
+      expect(chips?.props.className).toBe('g-filter-chips');
+      expect(chips?.props.role).toBe('group');
+    }
+    // The first one is right under the title.
+    const css = readFileSync(join(ROOT, 'src/app/screens/graph/graph.css'), 'utf8');
+    expect(css).toMatch(/\.g-filter > :first-child > \.k-section-label \{\s*margin-top: 0;/);
   });
 
   it('names the fundamentals as the Why tab does, and each layer by its name alone', () => {

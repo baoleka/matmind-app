@@ -24,7 +24,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { act, isValidElement, type ReactElement, type ReactNode } from 'react';
+import { act, isValidElement, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
 import { AnimatePresence, MotionConfig } from 'motion/react';
@@ -33,6 +33,7 @@ import { HAPTIC_PATTERNS } from '../src/app/pwa/haptics';
 import { closeSearch, getSearch } from '../src/app/search/searchStore';
 import { contrastRatio, cssColorToLegacy } from '../src/app/ui/color';
 import { Badge, formatBadgeCount, PRIORITY_NAMES, PriorityBadge } from '../src/app/ui/kit/Badge';
+import { Button, type ButtonProps } from '../src/app/ui/kit/Button';
 import { Card } from '../src/app/ui/kit/Card';
 import { CategoryAvatar } from '../src/app/ui/kit/CategoryAvatar';
 import {
@@ -42,6 +43,7 @@ import {
   confirmTap,
 } from '../src/app/ui/kit/ConfirmButton';
 import { COUNT_UP_MAX_S, CountUp, countUpDuration } from '../src/app/ui/kit/CountUp';
+import { closesKeyboard } from '../src/app/ui/kit/enterKey';
 import { Field, fieldHintId } from '../src/app/ui/kit/Field';
 import { ListRow } from '../src/app/ui/kit/ListRow';
 import {
@@ -103,6 +105,7 @@ import {
   reactProps,
   recordDocumentListeners,
 } from './helpers/fakeDom';
+import { code } from './helpers/staticImports';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const TOKENS_CSS = readFileSync(join(ROOT, 'src/app/ui/tokens.css'), 'utf8');
@@ -1022,7 +1025,21 @@ describe('GradeRow: G-6 activation guard — Enter / Space never grade across th
   });
 });
 
+describe('Field: a live region with nothing to say takes no room (2026-12-29)', () => {
+  it('stays mounted, 0 px high, and gives the gap back', () => {
+    // The editor's Name had 24 px under it where every other field has 16. Never
+    // `display: none`: a region that appears with its words is not announced.
+    expect(TOKENS_CSS).toMatch(
+      /\.k-field \{[^}]*gap: var\(--sp-2\);[^}]*\}[\s\S]*\.k-field > \[role='status'\]:empty \{\s*margin-top: calc\(var\(--sp-2\) \* -1\);\s*\}/,
+    );
+  });
+});
+
 describe('GradeRow: the one tokens.css block (G-1, G-2, G-8)', () => {
+  /** A narrow row's step: the caption, and the interval under it with the same sizes. */
+  const CAPTION_AND = (body: RegExp): RegExp =>
+    new RegExp(`\\.k-graderow__label,\\s*\\.k-graderow__hint \\{\\s*${body.source}\\s*\\}`);
+
   it('exactly one "kit: GradeRow" block, after every earlier kit block (only "phase 3 kit" follows)', () => {
     expect(TOKENS_CSS.split('/* kit: GradeRow */').length - 1).toBe(1);
     expect(TOKENS_CSS.split('k-graderow__btn {').length - 1).toBe(1);
@@ -1053,8 +1070,8 @@ describe('GradeRow: the one tokens.css block (G-1, G-2, G-8)', () => {
       /@container k-graderow \(width < 356px\) \{([\s\S]*?)\n\}/.exec(GRADEROW_CSS)?.[1] ?? '';
     // Caps and buttons keep ONE grid (captions stay centred over their three buttons).
     expect(under400).toMatch(/\.k-graderow__caps,\s*\.k-graderow__btns \{\s*column-gap: 3px;\s*\}/);
-    expect(under400).toMatch(/\.k-graderow__label \{\s*letter-spacing: -0\.02em;\s*\}/);
-    expect(under356).toMatch(/\.k-graderow__label \{\s*font-size: 11px;\s*\}/);
+    expect(under400).toMatch(CAPTION_AND(/letter-spacing: -0\.02em;/));
+    expect(under356).toMatch(CAPTION_AND(/font-size: 11px;/));
     // Nothing narrow touches the size floor, the 2 | 3 gap column or the grid template.
     for (const block of [under400, under356]) {
       expect(block).not.toMatch(/min-height|min-width|grid-template-columns|\.k-graderow__gap/);
@@ -1095,9 +1112,7 @@ describe('GradeRow: the one tokens.css block (G-1, G-2, G-8)', () => {
     expect(under328).toMatch(
       /\.k-graderow__caps,\s*\.k-graderow__btns \{\s*grid-template-columns: repeat\(3, 1fr\) var\(--sp-2\) repeat\(3, 1fr\);\s*column-gap: 2px;\s*\}/,
     );
-    expect(under328).toMatch(
-      /\.k-graderow__label \{\s*font-size: 10px;\s*letter-spacing: -0\.04em;\s*\}/,
-    );
+    expect(under328).toMatch(CAPTION_AND(/font-size: 10px;\s*letter-spacing: -0\.04em;/));
     expect(under328).not.toMatch(/min-height|min-width/);
     // It comes after the 356 step, so it wins over it at equal specificity.
     expect(GRADEROW_CSS.indexOf('(width < 328px)')).toBeGreaterThan(
@@ -1143,8 +1158,9 @@ describe('GradeRow: the one tokens.css block (G-1, G-2, G-8)', () => {
     // so their fixed 11 / 10 px win below 356.
     const under452 =
       /@container k-graderow \(width < 452px\) \{([\s\S]*?)\n\}/.exec(GRADEROW_CSS)?.[1] ?? '';
-    expect(under452).toMatch(
-      /^\s*\.k-graderow__label \{\s*font-size: min\(var\(--fs-caption\), 13px\);\s*\}\s*$/,
+    // The interval under it stops at 12 px: four digits are wider than "Blackout".
+    expect(code(under452, 'tokens.css').trim()).toMatch(
+      /^\.k-graderow__label \{\s*font-size: min\(var\(--fs-caption\), 13px\);\s*\}\s*\.k-graderow__hint \{\s*font-size: min\(var\(--fs-caption\), 12px\);\s*\}$/,
     );
     expect(GRADEROW_CSS.indexOf('(width < 452px)')).toBeLessThan(
       GRADEROW_CSS.indexOf('(width < 400px)'),
@@ -1166,6 +1182,36 @@ describe('GradeRow: the one tokens.css block (G-1, G-2, G-8)', () => {
     // Without the cap, XL overflowed at 390 and at an iPhone 16 Pro Max (the defects).
     expect(clearance(358, 1.25, false)).toBeLessThan(0);
     expect(clearance(408, 1.25, false)).toBeLessThan(0);
+  });
+
+  it('an interval stays on one line, inside its button, from 320 px up at every text size (2026-12-29)', () => {
+    const hint = [...GRADEROW_CSS.matchAll(/\.k-graderow__hint \{([^}]*)\}/g)]
+      .map((m) => m[1])
+      .join('');
+    expect(hint).toContain('white-space: nowrap;');
+    // Tabular figures are for numbers that change in place; these cost 4 px in 50.
+    expect(hint).not.toMatch(/tabular-nums|overflow-wrap/);
+    // The arithmetic (Chromium, Inter 4): what "→ 118 d", "→ 296 d" and "→ 2888 d" (the widest
+    // figures of four) advance at 1 em, less the tracking of the step.
+    const advances = { '→ 118 d': 3.61, '→ 296 d': 4.02, '→ 2888 d': 4.65 };
+    const room = (
+      row: number,
+      scale: number,
+    ): { size: number; tracking: number; button: number } => {
+      const gap = row < 328 ? 2 : row < 400 ? 3 : 6;
+      const size = row < 328 ? 10 : row < 356 ? 11 : Math.min(12 * scale, row < 452 ? 12 : 99);
+      const tracking = row < 328 ? -0.04 : row < 400 ? -0.02 : 0;
+      return { size, tracking, button: (row - (row < 328 ? 8 : 12) - 6 * gap) / 6 };
+    };
+    for (const scale of [1, 1.125, 1.25]) {
+      for (const row of [286, 288, 328, 358, 380, 408, 440, 560]) {
+        for (const [text, em] of Object.entries(advances)) {
+          const { size, tracking, button } = room(row, scale);
+          const width = size * (em + text.length * tracking);
+          expect(width, `${text}, row ${row}, scale ${scale}`).toBeLessThan(button);
+        }
+      }
+    }
   });
 
   it('B24: the row GROUP has its own focus ring — the kit ring, with the buttons’ corners', () => {
@@ -1259,7 +1305,8 @@ describe('GradeRow: the one tokens.css block (G-1, G-2, G-8)', () => {
 
 describe('IconButton kit rule: :disabled (follow-up B2)', () => {
   it('a disabled .k-iconbtn recedes (opacity + not-allowed), like .k-btn:disabled', () => {
-    const disabled = tokenRule('.k-iconbtn:disabled');
+    // `aria-disabled` too: a stepper at its bound, which keeps its focus (2026-12-29).
+    const disabled = tokenRule(".k-iconbtn:disabled,\n.k-iconbtn[aria-disabled='true']");
     expect(disabled).toContain('opacity: 0.45;');
     expect(disabled).toContain('cursor: not-allowed;');
     expect(tokenRule('.k-btn:disabled')).toContain('opacity: 0.45;');
@@ -1267,7 +1314,7 @@ describe('IconButton kit rule: :disabled (follow-up B2)', () => {
 
   it('a disabled one never plays the press (scale / fill / ink) either', () => {
     expect(tokenRule('.k-iconbtn:active')).toBe('');
-    const press = tokenRule('.k-iconbtn:active:not(:disabled)');
+    const press = tokenRule(".k-iconbtn:active:not(:disabled, [aria-disabled='true'])");
     expect(press).toContain('transform: scale(0.9);');
     expect(press).toContain('background: var(--raise);');
   });
@@ -1991,6 +2038,94 @@ describe('SearchField (2026-12): the one field every search is typed in', () => 
     expect(rule).not.toContain('font-size');
     expect(/\n\.k-input \{([^}]*)\}/.exec(TOKENS_CSS)?.[1]).toContain('font-size: var(--fs-body)');
     expect(TOKENS_CSS).toMatch(/^ {2}--fs-body: 1rem;/m);
+  });
+});
+
+describe('Enter in a one-line field (2026-12-29)', () => {
+  const press = (over: { key?: string; ctrlKey?: boolean; isComposing?: boolean } = {}) => {
+    const preventDefault = vi.fn();
+    const blur = vi.fn();
+    closesKeyboard({
+      key: over.key ?? 'Enter',
+      ctrlKey: over.ctrlKey === true,
+      metaKey: false,
+      nativeEvent: { isComposing: over.isComposing === true },
+      preventDefault,
+      currentTarget: { blur },
+    } as unknown as KeyboardEvent<HTMLElement>);
+    return [preventDefault.mock.calls.length, blur.mock.calls.length];
+  };
+  const withPointer = (fine: boolean, run: () => void): void => {
+    vi.stubGlobal('window', { matchMedia: () => ({ matches: fine }) });
+    try {
+      run();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  };
+
+  it('puts a phone’s keyboard away; choosing a composed word, or the save chord, does not', () => {
+    withPointer(false, () => {
+      expect(press()).toEqual([1, 1]);
+      expect(press({ key: 'a' })).toEqual([0, 0]);
+      expect(press({ isComposing: true })).toEqual([0, 0]);
+      expect(press({ ctrlKey: true })).toEqual([0, 0]);
+    });
+  });
+
+  it('a computer has none to put away: the field keeps its focus', () => {
+    withPointer(true, () => expect(press()).toEqual([0, 0]));
+  });
+
+  it('LIVE: every search field has it, unless its keys walk a list of results', async () => {
+    const dom = installFakeDom();
+    const { createRoot } = await import('react-dom/client');
+    try {
+      for (const own of [undefined, vi.fn()]) {
+        const container = dom.document.createElement('div');
+        const root = createRoot(container as unknown as Element);
+        await act(async () =>
+          root.render(<SearchField label="Search" value="" onChange={noop} onKeyDown={own} />),
+        );
+        const input = [...container.walk()].find((el) => el.localName === 'input');
+        expect(reactProps(input as FakeElement).onKeyDown).toBe(own ?? closesKeyboard);
+        await act(async () => root.unmount());
+      }
+    } finally {
+      dom.uninstall();
+    }
+  });
+});
+
+describe('Button at work (`loading`)', () => {
+  const button = (props: Partial<ButtonProps>) => {
+    const element = Button({ children: 'Save', ...props }) as ReactElement<{
+      onClick: (e: { preventDefault: () => void }) => void;
+    }>;
+    return element.props;
+  };
+
+  it('keeps its focus: it says that it cannot be pressed, where `disabled` dropped it', () => {
+    const html = renderToStaticMarkup(<Button loading>Save</Button>);
+    expect(html).toContain('aria-busy="true" aria-disabled="true"');
+    expect(html).not.toContain('disabled=""');
+    expect(renderToStaticMarkup(<Button>Save</Button>)).not.toContain('aria-');
+    // Off for a reason of its own, it is off.
+    expect(renderToStaticMarkup(<Button disabled>Save</Button>)).toContain('disabled=""');
+  });
+
+  it('a tap does nothing, and Enter in its form sends nothing twice', () => {
+    const onClick = vi.fn();
+    const preventDefault = vi.fn();
+    button({ onClick, loading: true, type: 'submit' }).onClick({ preventDefault });
+    expect(preventDefault).toHaveBeenCalledTimes(1);
+    expect(onClick).not.toHaveBeenCalled();
+    // `ariaDisabled` leaves the form its say: it answers with what is wrong.
+    button({ onClick, ariaDisabled: true, type: 'submit' }).onClick({ preventDefault });
+    expect(preventDefault).toHaveBeenCalledTimes(1);
+    expect(onClick).not.toHaveBeenCalled();
+    button({ onClick }).onClick({ preventDefault });
+    expect(onClick).toHaveBeenCalledTimes(1);
   });
 });
 

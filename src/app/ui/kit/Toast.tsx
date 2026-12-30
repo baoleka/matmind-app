@@ -58,7 +58,7 @@ export interface ToastOptions {
   /** Optional action button (e.g. "Reload" on the PWA update toast). */
   actionLabel?: string;
   onAction?: () => void;
-  /** Auto-dismiss delay in ms; 0 = sticky until acted on. Default 4000. */
+  /** Auto-dismiss delay in ms; 0 = sticky until acted on. Default 4000, 8000 with an action. */
   duration?: number;
   /**
    * The toast's own identity, when its words may repeat another's (two
@@ -88,6 +88,14 @@ export function registerToastListener(fn: Listener | null): void {
 export function toast(message: string, options: ToastOptions = {}): void {
   if (listener) listener(message, options);
   else console.info(`[toast] ${message}`);
+}
+
+/** Registered by ToastHost, with its listener. */
+let dismisser: ((key: string) => void) | null = null;
+
+/** Takes the notice of that key down, if it is up: what it says, or offers, no longer holds. */
+export function dismissToast(key: string): void {
+  dismisser?.(key);
 }
 
 /** The stack's element while there is one, and how far it is raised. */
@@ -134,6 +142,8 @@ export interface ToastItem extends ToastOptions {
 
 export const MAX_VISIBLE = 3;
 export const DEFAULT_DURATION = 4000;
+/** With a button: long enough to see what went, and to want it back. */
+export const ACTION_DURATION = 8000;
 /** The exit keyframes' length (tokens.css `--dur-fast`: exits are faster than entries). */
 export const TOAST_EXIT_MS = 150;
 /** Removal fallback: a hidden tab fires no animationend. */
@@ -366,7 +376,15 @@ export function ToastHost() {
       if (options.kind === 'error') haptic('warn');
       else if (options.kind === 'success') haptic('success');
     });
-    return () => registerToastListener(null);
+    dismisser = (key) =>
+      setItems((prev) => {
+        const up = prev.find((t) => t.key === key && t.leaving === null);
+        return up === undefined ? prev : leaveToast(prev, up.id, 'fade');
+      });
+    return () => {
+      registerToastListener(null);
+      dismisser = null;
+    };
   }, []);
 
   // Stable identities: an inline closure here would restart every visible
@@ -480,7 +498,8 @@ function ToastCard({
   onFocusChange,
   onElement,
 }: ToastCardProps) {
-  const duration = item.duration ?? DEFAULT_DURATION;
+  const duration =
+    item.duration ?? (item.actionLabel === undefined ? DEFAULT_DURATION : ACTION_DURATION);
   const sign = toastSign(item.kind);
   const leaving = item.leaving !== null;
   const clockRef = useRef<ToastClock | null>(null);

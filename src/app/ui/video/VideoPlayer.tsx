@@ -2,7 +2,9 @@
  * The in-card players (SPEC §7 Video), mounted when the facade is tapped and
  * fed a src captured at that moment: an edit to the row ("Start here"
  * rewrites its url) never reloads a playing video. Each takes focus when it
- * mounts, so a keyboard user isn't dropped to <body> as the facade goes.
+ * mounts, so a keyboard user isn't dropped to <body> as the facade goes, and
+ * says when it has something to show (`onReady`): until then the card keeps
+ * the facade's picture behind it.
  */
 import { useEffect, useRef, useState } from 'react';
 import { ExternalLink, Icon } from '../icons';
@@ -20,11 +22,13 @@ export function YoutubePlayer({
   label,
   videoId,
   onSeconds,
+  onReady,
 }: {
   src: string;
   label: string;
   videoId: string;
   onSeconds: OnSeconds;
+  onReady: () => void;
 }) {
   const frameRef = useRef<HTMLIFrameElement>(null);
   const onFrameLoad = useYoutubeClock(frameRef, videoId, onSeconds);
@@ -40,7 +44,10 @@ export function YoutubePlayer({
       allowFullScreen
       // YouTube refuses an embed that sends no referrer (Error 153).
       referrerPolicy="strict-origin-when-cross-origin"
-      onLoad={onFrameLoad}
+      onLoad={() => {
+        onFrameLoad();
+        onReady();
+      }}
     />
   );
 }
@@ -55,7 +62,15 @@ export function YoutubePlayer({
  * the browser sizes it 100 % but keeps its zoom (it would drop a transform),
  * so Drive's controls stay whole there too.
  */
-export function DrivePlayer({ src, label }: { src: string; label: string }) {
+export function DrivePlayer({
+  src,
+  label,
+  onReady,
+}: {
+  src: string;
+  label: string;
+  onReady: () => void;
+}) {
   const frameRef = useRef<HTMLIFrameElement>(null);
   const [fit, setFit] = useState<DriveFit | null>(null);
   useEffect(() => {
@@ -85,6 +100,7 @@ export function DrivePlayer({ src, label }: { src: string; label: string }) {
           ? undefined
           : { width: `${fit.width}px`, height: `${fit.height}px`, zoom: fit.scale }
       }
+      onLoad={onReady}
     />
   );
 }
@@ -115,6 +131,7 @@ export function FilePlayer({
   openUrl,
   onSeconds,
   onSoundOnly,
+  onReady,
 }: {
   src: string;
   label: string;
@@ -122,6 +139,7 @@ export function FilePlayer({
   openUrl: string;
   onSeconds: OnSeconds;
   onSoundOnly: () => void;
+  onReady: () => void;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const openRef = useRef<HTMLAnchorElement>(null);
@@ -171,11 +189,13 @@ export function FilePlayer({
         // HEVC .mov in a browser without HEVC: the sound plays, the picture doesn't.
         if (video.videoWidth === 0) onSoundOnly();
       }}
+      onLoadedData={onReady}
       onTimeUpdate={(event) => onSeconds(Math.floor(event.currentTarget.currentTime))}
       onError={(event) => {
         const hadFocus = videoRef.current !== null && document.activeElement === videoRef.current;
         setProblem({ kind: fileProblemOf(event.currentTarget.error?.code), hadFocus });
         onSeconds(null);
+        onReady();
       }}
     />
   );

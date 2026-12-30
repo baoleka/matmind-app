@@ -15,7 +15,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addToast,
+  ACTION_DURATION,
   DEFAULT_DURATION,
+  dismissToast,
   isToastExitAnimation,
   leaveToast,
   liftToasts,
@@ -359,6 +361,33 @@ const pointer = (el: FakeElement, x: number, y: number, t: number) => ({
 });
 const classOf = (el: FakeElement | undefined): string => el?.getAttribute('class') ?? '';
 
+describe('dismissToast: what a notice said, or offered, no longer holds', () => {
+  it('the one of that key leaves, and no other; with none there, nothing happens', async () => {
+    const live = await mountHost();
+    const shown = (): string[] =>
+      live
+        .cards()
+        .filter((card) => !classOf(card).includes('k-toast--leaving'))
+        .map((card) => card.byClass('k-toast__msg')?.textContent ?? '');
+    try {
+      act(() => {
+        toast('Your changes are kept.', { key: 'kept', actionLabel: 'Keep editing' });
+        toast('Technique saved', { kind: 'success' });
+      });
+      act(() => dismissToast('another'));
+      expect(shown()).toEqual(['Your changes are kept.', 'Technique saved']);
+      act(() => dismissToast('kept'));
+      expect(shown()).toEqual(['Technique saved']);
+      // Said again later: shown again.
+      act(() => toast('Your changes are kept.', { key: 'kept' }));
+      expect(shown()).toEqual(['Technique saved', 'Your changes are kept.']);
+    } finally {
+      await live.cleanup();
+    }
+    expect(() => dismissToast('kept')).not.toThrow();
+  });
+});
+
 describe('liftToasts: a screen with something at its bottom raises the stack over it', () => {
   afterEach(() => liftToasts(0));
 
@@ -431,6 +460,18 @@ describe('ToastHost live (fake DOM): timer, pause, exit, swipe', () => {
     expect(live.cards()).toHaveLength(0);
   });
 
+  it('with a button, 8 s: long enough to read it and to reach it; a caller’s own time wins (2026-12-29)', () => {
+    const undo = { actionLabel: 'Undo', onAction: () => undefined };
+    act(() => toast('Discarded', undo));
+    advance(7999);
+    expect(classOf(live.cards()[0])).toBe('k-toast');
+    advance(1);
+    expect(classOf(live.cards()[0])).toBe('k-toast k-toast--leaving');
+    act(() => toast('Chain cancelled', { ...undo, duration: 6000 }));
+    advance(6000);
+    expect(classOf(live.cards().at(-1))).toBe('k-toast k-toast--leaving');
+  });
+
   it('A3: an evicted card renders the depth it left from as data-exiting; live cards carry none', () => {
     act(() => {
       toast('one');
@@ -500,7 +541,7 @@ describe('ToastHost live (fake DOM): timer, pause, exit, swipe', () => {
     advance(10_000);
     expect(classOf(card)).toBe('k-toast');
     fire(card, 'onBlur', { relatedTarget: null, currentTarget: card });
-    advance(DEFAULT_DURATION);
+    advance(ACTION_DURATION);
     expect(classOf(card)).toBe('k-toast k-toast--leaving');
   });
 

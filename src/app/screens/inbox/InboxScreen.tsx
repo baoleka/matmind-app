@@ -12,7 +12,7 @@ import { Button } from '../../ui/kit/Button';
 import { EmptyState } from '../../ui/kit/EmptyState';
 import { Screen } from '../../ui/kit/Screen';
 import { Spinner } from '../../ui/kit/Spinner';
-import { useOncePerVisit } from '../library/useLibraryNav';
+import { pageAddress, useOncePerVisit } from '../library/useLibraryNav';
 import { INBOX_COPY } from './inboxCopy';
 import { InboxItem } from './InboxItem';
 import { InboxList } from './InboxList';
@@ -29,17 +29,20 @@ function openedFromList(state: unknown): boolean {
  * Back to the list: through history when the list opened the note (it returns
  * with its scroll), else the list takes the note's place, so that Back from it
  * never opens a note that is filed. Once per visit: a double tap would leave
- * the Inbox.
+ * the Inbox. Only from the note: an Apply that lands once you have gone
+ * elsewhere takes you nowhere.
  */
 function useBackToList(): () => void {
   const navigate = useNavigate();
-  const fromList = openedFromList(useLocation().state);
+  const { pathname, search, state } = useLocation();
+  const fromList = openedFromList(state);
   const take = useOncePerVisit();
   return useCallback(() => {
-    if (!take()) return;
+    const at = pageAddress();
+    if ((at !== '' && at !== pathname + search) || !take()) return;
     if (fromList) void navigate(-1);
     else void navigate('/inbox', { replace: true });
-  }, [take, fromList, navigate]);
+  }, [take, fromList, navigate, pathname, search]);
 }
 
 function NotePage({ id }: { id: string }) {

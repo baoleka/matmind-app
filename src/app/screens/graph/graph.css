@@ -2,10 +2,11 @@
  * Graph screen (SPEC §7) — the map: stations, the stops of an open one, and
  * the lines between them; then the screen's chrome. Rules are token-only
  * (tokens.css, no raw colours). The runtime channels the graph writes per
- * frame / per node (--zoom, --alpha, --hue, --ring, --dim, --lv, --g-line,
- * --g-rim, --dur-chain, --g-fade) are not design tokens, but their defaults sit
- * in tokens.css under "Graph v2 runtime channels", because f4-design asserts
- * every custom property a var() under src reads is declared there.
+ * frame / per node (--zoom, --alpha, --hue, --ring, --dim, --n-rim, --lv,
+ * --g-line, --g-rim, --dur-chain, --g-fade) are not design tokens, but their
+ * defaults sit in tokens.css under "Graph v2 runtime channels", because
+ * f4-design asserts every custom property a var() under src reads is declared
+ * there.
  *
  * The overlays style themselves: graph-nav.css, graph-learn.css.
  *
@@ -191,6 +192,12 @@
 .g-route .g-rim,
 .g-route .g-line {
   animation: none;
+}
+
+/* A strip's track runs a little into the line that goes on from it: end to
+   end, a hairline of the map crossed the two. */
+.g-strip .g-line {
+  stroke-linecap: square;
 }
 
 .g-end {
@@ -436,19 +443,19 @@
   font-size: calc(13px / var(--zoom));
 }
 
-.n-pos-inner[data-side='t'] .n-name {
+.n-pos-inner[data-side^='t'] .n-name {
   top: auto;
   bottom: calc(100% + 4px / var(--zoom));
 }
 
-.n-pos-inner[data-side='r'] .n-name {
+.n-pos-inner[data-side^='r'] .n-name {
   top: 50%;
   left: calc(100% - 14px + 4px / var(--zoom));
   translate: 0 -50%;
   text-align: left;
 }
 
-.n-pos-inner[data-side='l'] .n-name {
+.n-pos-inner[data-side^='l'] .n-name {
   top: 50%;
   right: calc(100% - 14px + 4px / var(--zoom));
   left: auto;
@@ -462,8 +469,8 @@
 }
 
 .n-pos-inner:is(.is-hint, .is-focus, .is-here, .is-answer, [data-pick]):is(
-    [data-side='r'],
-    [data-side='l']
+    [data-side^='r'],
+    [data-side^='l']
   )
   .n-name {
   margin: 0 calc(4px / var(--zoom));
@@ -541,17 +548,20 @@
 }
 
 /* The rim, and the ground that keeps the line from showing through: both at
-   full strength, whatever the inside says. */
+   full strength, whatever the inside says. The ground takes the rim's colour
+   at its very edge, or it showed between the rim and the inside as a hairline
+   circle. */
 .n-mark {
+  --n-rim: color-mix(in oklab, var(--hue) calc(var(--dim) * 100%), var(--map));
   position: absolute;
   top: 50%;
   left: 4px;
   width: 28px;
   height: 28px;
   margin-top: -14px;
-  border: 3px solid color-mix(in oklab, var(--hue) calc(var(--dim) * 100%), var(--map));
+  border: 3px solid var(--n-rim);
   border-radius: 50%;
-  background: var(--station);
+  background: radial-gradient(closest-side, var(--station) calc(100% - 0.5px), var(--n-rim));
 }
 
 .n-tech-inner[data-side='l'] .n-mark {
@@ -595,6 +605,11 @@
     0 0 0 4.5px var(--text-1);
 }
 
+/* The name stands off it. */
+.n-tech-inner.is-selected .n-label {
+  margin-inline: 3px;
+}
+
 /* Ring = ease factor, Detail tier only; a selection's ink goes outside it. */
 .react-flow[data-tier='detail'] .n-mark {
   box-shadow: 0 0 0 calc(var(--ring) * 1px) color-mix(in oklab, var(--hue) 45%, var(--map));
@@ -605,6 +620,10 @@
     0 0 0 calc(var(--ring) * 1px) color-mix(in oklab, var(--hue) 45%, var(--map)),
     0 0 0 calc(var(--ring) * 1px + 2px) var(--map),
     0 0 0 calc(var(--ring) * 1px + 4px) var(--text-1);
+}
+
+.react-flow[data-tier='detail'] .n-tech-inner.is-selected .n-label {
+  margin-inline: calc(var(--ring) * 1px + 2px);
 }
 
 .n-badges {
@@ -778,7 +797,9 @@
   display: block;
 }
 
-/* From its corner of the capsule, up and away (lines/names.ts `badgeBox`). */
+/* From its corner of the capsule, away from the name and from a neighbour's
+   count (lines/placeNames.ts `placeCounts`, `badgeBox`): up at the right, up at
+   the left, down at the right, down at the left. */
 .react-flow[data-tier='map'] .n-due {
   right: auto;
   bottom: 100%;
@@ -788,18 +809,27 @@
   transform-origin: 0 100%;
 }
 
-.react-flow[data-tier='map'] .n-pos-inner[data-side='r'] .n-due {
+.react-flow[data-tier='map'] .n-pos-inner:is([data-side='r'], [data-side='b-']) .n-due {
   right: calc(100% - 14px);
   left: auto;
   translate: calc(8px / var(--zoom)) calc(8px / var(--zoom));
   transform-origin: 100% 100%;
 }
 
-.react-flow[data-tier='map'] .n-pos-inner[data-side='t'] .n-due {
+.react-flow[data-tier='map'] .n-pos-inner:is([data-side='t'], [data-side='l-']) .n-due {
   top: 100%;
   bottom: auto;
   translate: calc(-8px / var(--zoom)) calc(-8px / var(--zoom));
   transform-origin: 0 0;
+}
+
+.react-flow[data-tier='map'] .n-pos-inner:is([data-side='r-'], [data-side='t-']) .n-due {
+  top: 100%;
+  right: calc(100% - 14px);
+  bottom: auto;
+  left: auto;
+  translate: calc(8px / var(--zoom)) calc(-8px / var(--zoom));
+  transform-origin: 100% 0;
 }
 
 /* Techniques stay MOUNTED at Map but invisible and inert (C8): mounting them
@@ -946,7 +976,7 @@
    a tour runs the disc's opacity glides over --g-fade, so the reveal fades in
    (0.6 → its level; --g-fade survives reduced motion). */
 .n-tech-inner.is-ghost .n-mark {
-  border-color: color-mix(in oklab, var(--hue) 60%, var(--map));
+  --n-rim: color-mix(in oklab, var(--hue) 60%, var(--map));
 }
 
 .n-tech-inner.is-ghost .n-disc {
@@ -1414,6 +1444,10 @@
   cursor: pointer;
 }
 
+.g-toolrow:active:not(:disabled) {
+  background: var(--raise);
+}
+
 .g-toolrow > svg {
   flex: none;
 }
@@ -1642,6 +1676,11 @@
   padding-bottom: var(--sp-4);
 }
 
+/* Right under the title. */
+.g-filter > :first-child > .k-section-label {
+  margin-top: 0;
+}
+
 .g-filter-chips {
   display: flex;
   flex-wrap: wrap;
@@ -1665,6 +1704,11 @@
   font-size: var(--fs-ui);
   font-weight: 600;
   cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.g-filter-chip:active {
+  transform: scale(0.94);
 }
 
 /* 44 px hit area around the 40 px chip (plan §3.2): the pad reaches into the

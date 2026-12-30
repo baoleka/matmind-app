@@ -1,8 +1,9 @@
 /* ─── Weekly theme picker (SPEC §7 "Weekly theme") ─────────────────────────
    wt-* BEM on the v2 tokens only. The rows are the kit's .k-row (a
-   role="checkbox" button), so they keep its height, separators and pressed
-   state; only the check box is new, in ink like every other choice. The
-   footer's "Set theme" is the sheet's one main action. */
+   role="checkbox" button) in its flush, wrapping list, so they keep its
+   height, separators and pressed state and a score is never cut; only the
+   check box is new, in ink like every other choice. The footer's "Set theme"
+   is the sheet's one main action. */
 
 .wt-picker {
   display: flex;
@@ -29,19 +30,18 @@
   color: var(--danger);
 }
 
-.wt-group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-2);
+/* The picker's own gap is the room above a heading. */
+.wt-group .k-section-label {
+  margin-top: var(--sp-2);
 }
 
 .wt-list {
-  padding: 0;
   overflow: hidden;
 }
 
+/* The separator starts under the text, past the check box. */
 .wt-row {
-  padding-inline: var(--sp-4);
+  --row-sep-inset: calc(var(--row-pad-x) + 24px + var(--sp-3));
 }
 
 /* The kit row's text column is a <div> in ListRow; here it sits inside a
@@ -85,6 +85,8 @@
   display: flex;
   flex-direction: column;
   gap: var(--sp-2);
-  padding: var(--sp-3) 0 calc(var(--sp-3) + var(--safe-b));
+  margin-inline: calc(var(--sp-4) * -1);
+  padding: var(--sp-3) var(--sp-4) calc(var(--sp-3) + var(--safe-b));
+  border-top: 1px solid var(--border);
   background: var(--ground);
 }

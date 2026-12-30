@@ -42,6 +42,7 @@ function PasswordForm({ onChanged }: { onChanged: () => void }) {
   const [problem, setProblem] = useState<string | null>(null);
 
   const change = async (): Promise<void> => {
+    if (busy) return;
     const wrong = passwordProblem(current, next, confirm);
     setProblem(wrong);
     if (wrong !== null) return;
@@ -76,21 +77,18 @@ function PasswordForm({ onChanged }: { onChanged: () => void }) {
         onChange={setCurrent}
         label={SETTINGS_COPY.currentPassword}
         autoComplete="current-password"
-        disabled={busy}
       />
       <PasswordField
         value={next}
         onChange={setNext}
         label={SETTINGS_COPY.newPassword}
         autoComplete="new-password"
-        disabled={busy}
       />
       <PasswordField
         value={confirm}
         onChange={setConfirm}
         label={SETTINGS_COPY.confirmPassword}
         autoComplete="new-password"
-        disabled={busy}
       />
       {problem !== null && (
         <p className="k-field__error" role="alert">

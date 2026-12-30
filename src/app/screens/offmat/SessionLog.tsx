@@ -17,6 +17,7 @@ import {
 import {
   FORCE_EXERCISES,
   hrRecovery,
+  type ForceKey,
   type PlannedSession,
   type WeekLog,
 } from '../../../shared/offmatWeek';
@@ -30,6 +31,8 @@ export interface SessionLogProps {
   monday: string;
   session: PlannedSession;
   log: WeekLog;
+  /** The reps last logged, by exercise (`lastForce`): what to beat, shown in the circuit's empty boxes. */
+  lastReps?: Partial<Record<ForceKey, number>>;
 }
 
 const DAYS = [0, 1, 2, 3, 4, 5, 6] as const;
@@ -125,7 +128,7 @@ function RunLog({ monday, session, log }: SessionLogProps) {
           inputKey={`hr.${run}.after`}
         />
       </div>
-      <p className="om-derived k-num" aria-live="polite">
+      <p className="om-derived" aria-live="polite">
         {COPY.recovery(recovery === null ? '—' : `${recovery} ${COPY.bpm}`, log.hill[run])}
       </p>
     </>
@@ -172,7 +175,7 @@ function HiitLog({ monday, session, log }: SessionLogProps) {
   );
 }
 
-function ForceLog({ monday, session, log }: SessionLogProps) {
+function ForceLog({ monday, session, log, lastReps = {} }: SessionLogProps) {
   const write = writer(monday);
   const id = session.session.id as ForceId;
   const entry = log.force[id];
@@ -211,6 +214,8 @@ function ForceLog({ monday, session, log }: SessionLogProps) {
               exercise === 'pull'
                 ? PULL_VARIANT_NAME[variant.value]
                 : FORCE_EXERCISE[exercise].name;
+            const last =
+              lastReps[exercise === 'pull' ? (`pull_${variant.value}` as const) : exercise];
             return (
               <tr key={exercise}>
                 <th scope="row" id={rowId} className="om-table__name">
@@ -223,6 +228,7 @@ function ForceLog({ monday, session, log }: SessionLogProps) {
                     label={name}
                     labelledBy={`${rowId} om-fx-${id}-n`}
                     value={entry.reps[exercise] ?? null}
+                    placeholder={last === undefined ? undefined : COPY.lastReps(last)}
                     min={0}
                     max={999}
                     scope={monday}
@@ -238,7 +244,7 @@ function ForceLog({ monday, session, log }: SessionLogProps) {
   );
 }
 
-export function SessionLog({ monday, session, log }: SessionLogProps) {
+export function SessionLog({ monday, session, log, lastReps }: SessionLogProps) {
   const write = writer(monday);
   const kind = session.session.kind;
   return (
@@ -258,7 +264,9 @@ export function SessionLog({ monday, session, log }: SessionLogProps) {
       </div>
       {kind === 'run' && <RunLog monday={monday} session={session} log={log} />}
       {kind === 'hiit' && <HiitLog monday={monday} session={session} log={log} />}
-      {kind === 'force' && <ForceLog monday={monday} session={session} log={log} />}
+      {kind === 'force' && (
+        <ForceLog monday={monday} session={session} log={log} lastReps={lastReps} />
+      )}
     </section>
   );
 }

@@ -7,9 +7,10 @@
  * - `useEditorParams` — the editors are search params. Opening one PUSHES an
  *   entry marked `libraryEditor`; closing it pops that entry (history back)
  *   instead of replacing it, so no duplicate entry is left behind and the
- *   page comes back exactly where it was. An editor reached by a link from
- *   elsewhere (no mark: a deep link, Review's "Add a trigger") closes by
- *   stripping its param with a replace, as before.
+ *   page comes back exactly where it was. The card's own page pushes its
+ *   editor the same way (`cardEditor`), so Save and Cancel come back to the
+ *   card. An editor reached by any other link (no mark: a deep link, Review's
+ *   "Add a trigger") closes by stripping its param with a replace, as before.
  * - `useListBack` — a position opened from the list goes back through
  *   history (the list returns with its query, sort and scroll); one reached
  *   any other way (a deep link, the graph's "Open in Library") links to the
@@ -26,11 +27,15 @@
  * Every history step that could fire twice (a double tap on Cancel or Back)
  * is guarded per VISIT to an entry (`useOncePerVisit`): a second
  * `navigate(-1)` would leave the screen, yet a Forward back onto the same
- * entry must close / go back again.
+ * entry must close / go back again. And an editor is opened from, and closes,
+ * its own entry only (`isAtEntry`): the second tap of a double tap opens no
+ * twin over it, and a save still being written when Back was pressed lands on
+ * the page under it.
  */
 import { useCallback, useLayoutEffect, useRef, type RefObject } from 'react';
 import { useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router';
 import type { PageHeaderBack } from '../../ui/kit/PageHeader';
+import { isAtEntry } from '../../ui/layout/entryKey';
 import {
   isRestorableKey,
   SCROLL_RESTORE_FRAMES,
@@ -50,6 +55,8 @@ export interface EditorParams {
   open: (key: EditorParam, value: string) => void;
   /** Close whichever editor is open (see the header). */
   close: () => void;
+  /** Close it once its card is gone (deleted, merged): never back to that card's own page. */
+  closeGone: () => void;
 }
 
 /**
@@ -73,32 +80,49 @@ export function useOncePerVisit(): () => boolean {
   }, []);
 }
 
+/**
+ * The address the browser shows; '' where there is none. A navigation moves it
+ * at once and the screen after, in a transition: what lands in between reads
+ * here that the user has already gone.
+ */
+export function pageAddress(): string {
+  const at = typeof window === 'undefined' ? undefined : window.location;
+  return at === undefined ? '' : at.pathname + at.search;
+}
+
 export function useEditorParams(): EditorParams {
   const location = useLocation();
   const navigate = useNavigate();
-  const [, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const take = useOncePerVisit();
-  const pushed = hasEntryFlag(location.state, 'libraryEditor');
+  const fromCard = hasEntryFlag(location.state, 'cardEditor');
+  const pushed = fromCard || hasEntryFlag(location.state, 'libraryEditor');
+  const { key } = location;
 
   const open = useCallback(
     (param: EditorParam, value: string) => {
+      // The second tap of a double tap. Nothing shows until the card is read, so
+      // the page still takes it, and an editor over itself would close onto itself.
+      if (searchParams.get(param) === value || !isAtEntry(key)) return;
       setSearchParams((prev) => withParam(withoutEditorParams(prev), param, value), {
         state: entryState('libraryEditor'),
       });
     },
-    [setSearchParams],
+    [searchParams, key, setSearchParams],
   );
 
-  const close = useCallback(() => {
-    if (!take()) return;
-    if (pushed) {
-      void navigate(-1);
-      return;
-    }
-    setSearchParams((prev) => withoutEditorParams(prev), { replace: true });
-  }, [take, pushed, navigate, setSearchParams]);
+  const leave = useCallback(
+    (back: boolean) => {
+      if (!isAtEntry(key) || !take()) return;
+      if (back) void navigate(-1);
+      else setSearchParams((prev) => withoutEditorParams(prev), { replace: true });
+    },
+    [key, take, navigate, setSearchParams],
+  );
+  const close = useCallback(() => leave(pushed), [leave, pushed]);
+  const closeGone = useCallback(() => leave(pushed && !fromCard), [leave, pushed, fromCard]);
 
-  return { open, close };
+  return { open, close, closeGone };
 }
 
 /** The accessible name of a position page's back control (R-8). */

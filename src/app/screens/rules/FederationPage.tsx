@@ -352,6 +352,7 @@ function Match({ org }: { org: OrgId }) {
     <>
       {org === 'ibjjf' && (
         <table className="ru-table">
+          <caption>{COPY.matchLengths}</caption>
           <thead>
             <tr>
               <th scope="col">
@@ -450,11 +451,13 @@ export function FederationPage({ org, data, year, onEditDivision }: FederationPa
         </Callout>
       )}
       <nav className="ru-jump" aria-label={COPY.sections}>
-        {SECTIONS.map((s) => (
-          <button key={s} type="button" className="ru-jump__btn" onClick={() => jump(s)}>
-            {SECTION_NAME[s]}
-          </button>
-        ))}
+        <div className="k-chips">
+          {SECTIONS.map((s) => (
+            <button key={s} type="button" className="ru-jump__btn" onClick={() => jump(s)}>
+              {SECTION_NAME[s]}
+            </button>
+          ))}
+        </div>
       </nav>
       <Section id={sectionId('you')} title={COPY.forYou}>
         {profile === null ? (

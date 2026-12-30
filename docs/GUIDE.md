@@ -71,7 +71,8 @@ share sheet, or by importing a `.md`/`.txt`/`.docx` file. The note has the scree
 **Save to inbox** and Clear sit in a **dock** that rides just above the Android keyboard, so
 saving never means closing the keyboard first; with a physical keyboard, **Ctrl/⌘ + Enter**
 saves. Whatever there is to say about the note — it is saved, it holds a video link — stands over
-that button, so your text never moves, and Clear can be undone. When you're back online, Claude
+that button, so your text never moves, and Clear can be undone. A note you leave unsaved waits
+there, on that device, and a link you share joins it. When you're back online, Claude
 structures the raw text into position → technique format and proposes a merge, **checked against
 every card you have**: one card per move per position. A repeat of a card in the same position — the same
 name, an abbreviation (SLX, DLR, HQ…), a known synonym (knee cut = knee slide), or the move
@@ -88,7 +89,8 @@ open by themselves when one of them needs you. One switch leaves an entry out, a
 changes** writes all the others at once or, on a failure, nothing — and checks
 the names once more, so a card that arrived from your other device since is added to, never
 doubled. No AI? Convert manually — the pipeline never depends on it, and the technique editor
-stops a name that repeats a card of its position, offering to add your notes to it instead. A note
+stops a name that repeats a card of its position, offering to add your notes to it instead. Leave a
+note while the AI reads it and the read goes on: its row says so, then **Ready to file**. A note
 you discard comes back with **Undo**, or later from the Inbox's **Discarded** list, and while one
 waits to be filed, Today says so.
 
@@ -161,7 +163,8 @@ dictate what you remember in the one-line recall field. Online, Claude compares 
 own notes and suggests a grade and what you missed; the scheduling math stays deterministic
 and local. You grade on a **0–5 row split into Forgot and Recalled** (Blackout · Wrong ·
 Almost | Hard · Good · Easy). Each button previews when the card would come back ("→ 3 d"),
-and on desktop the digit keys grade. The session ends with an **insight summary**: what
+and on desktop the digit keys grade. Go and look at the technique or at the map before you grade:
+the card is still turned over when you come back. The session ends with an **insight summary**: what
 strengthened, what faded, the one technique to drill tonight, the cards that still need a
 trigger, and how often your grade agreed with the AI's when it graded. You can also mix
 positions to put confusable techniques side by side, or rescue a single position in five
@@ -172,8 +175,9 @@ minutes.
 The four-phase visualization timer (Grip Feel → Step-Through → Adversity Response → Technique
 Chaining) with the original prompts word for word, rebuilt for eyes-closed use: a large
 **countdown ring** that sweeps each second in the phase's colour, wake lock, a short vibration
-when a phase ends, huge type, and a tap anywhere to pause. The setup fits one screen, with Start
-always under the thumb; the technique opens a sheet you can search. **Imagery cues** (PETTLEP:
+when a phase ends, huge type, and a tap anywhere to pause. The setup fits one screen, as you last
+left it, with Start always under the thumb; the technique opens a sheet you can search.
+**Imagery cues** (PETTLEP:
 stance, environment, emotion) add one line under the prompts, and a switch turns them off. It finishes on
 the technique's cue, then **Grade what you recalled** opens the technique's steps as a
 self-test: the titles, the step numbers and the conditions stay in view as cues, each step and
@@ -188,7 +192,8 @@ a **HIIT 20/10** and two bodyweight **strength circuits**, placed on your free d
 start, with its steps at this week's dose and "Why this exercise"; once ticked, it opens on its
 log: the day, the RPE, the distances and heart rates, the rounds or the reps. Your **belt** tapes
 a stripe for each one done. **Guided timers** have the screen to themselves, beep 3-2-1 before each
-step and vibrate on each change, keeping the screen on, and "Log to my week" ticks the session.
+step and vibrate on each change, keeping the screen on; a run survives a reload, or Android closing
+the app, and waits paused where it was. "Log to my week" ticks the session.
 **Progress** charts twelve weeks, and **Compete** counts down to your next competition: what this
 week is, the checklist, the game plan, then what there is to look up, your margin under each
 federation's weight class among it. Today's card says what today holds; `g w` opens it on a desktop.
@@ -209,7 +214,8 @@ The Library opens on the two places filed there, the Inbox with what waits in it
 then lists every position with its techniques, what is due, and how well you know them, a stop a
 card. **Search** matches techniques, positions, concepts and rules, as everywhere else in the app,
 so a technique opens in one tap. You can **sort** it by Your order, A–Z, Most due or Recently
-edited; both ride in the URL, so Back brings the same list back, scrolled where you left it. On a
+edited; both ride in the URL, so Back brings the same list back, scrolled where you left it, and
+the Library opens in the order you last picked. On a
 phone a position opens on its own page, its techniques first, then its notes and videos; from
 840 px wide the list and the position sit **side by side**.
 
@@ -238,8 +244,11 @@ terminal.
 Every position and technique is editable in-app, its fields in groups: what it is (triggers,
 priorities, cues), its notes with a live preview as numbered steps beside them (`**If they post:**`
 renders as a branch), where it leads and the concepts behind it, its videos, and its options
-(gi only, a reference page, delete). Each technique's **Why** tab shows the BJJ Mental Models concepts it leverages,
-across all 12 layers — with AI suggestions you approve per concept.
+(gi only, a reference page, delete). Leave an editor without saving and your changes wait on that
+device: they are back the next time you open it. A field that changed meanwhile keeps its new
+value, and what you had typed there is set aside for you to read or copy. Each technique's **Why**
+tab shows the BJJ Mental Models concepts it leverages, across all 12 layers — with AI suggestions
+you approve per concept.
 
 ### ⚙️ Settings
 
@@ -257,7 +266,9 @@ and the Library goes two-pane; from 1024 px the graph opens techniques in a side
 shows your lists until then. With a mouse and keyboard, **`g` then a letter** jumps to any screen
 (`g t` Today, `g g` Graph, `g c` Capture, `g r` Review, `g l` Library, `g i` Inbox, `g s`
 Settings, `g h` Rehearse, `g w` Off the mat, `g u` Rules), **`/`** opens the search, and **`?`**
-lists every shortcut, the graph's and the review's included. Screens cross-fade as you move
+lists every shortcut, the graph's and the review's included. **Ctrl/⌘ + Enter** is the main button
+of what you are typing: it saves in Capture and in the editors, and turns a review card over (or
+checks your recall). Each page has its own name on its tab. Screens cross-fade as you move
 between them, and cut instantly with reduced motion.
 
 ## Built to survive the gym
@@ -290,7 +301,7 @@ between them, and cut instantly with reduced motion.
 Full contract in [**SPEC.md**](SPEC.md) — including the sync protocol rules and the
 migration algorithm, each traceable to an adversarial-review finding.
 
-**Verification**: 6,272 unit tests (incl. golden SM-2 parity against the legacy implementation,
+**Verification**: 6,550 unit tests (incl. golden SM-2 parity against the legacy implementation,
 a golden layout for the graph skeleton, and docs contracts that check the SPEC, this guide and
 the README against the code), a migration verifier with 25 assertions against the real legacy
 data, and a 54-step headless browser smoke (the review card's reveal and grade row, the

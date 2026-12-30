@@ -21,6 +21,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { RuleItem } from '../../../shared/rules/questions';
 import { qualityFor, type Quality } from '../../../shared/srs';
+import { haptic } from '../../pwa/haptics';
 import { ChevronRight, CircleCheck, Icon, X } from '../../ui/icons';
 import { isTypingTarget, modalDialogOpen } from '../../ui/layout/shortcuts';
 import { Button } from '../../ui/kit/Button';
@@ -100,6 +101,8 @@ export function QuestionCard({
     if (chosen !== null) return;
     setChosen(code);
     const right = code === item.answer;
+    // As the map's quiz: a right answer is felt, a wrong one is never punished.
+    if (right) haptic('success');
     onAnswered({ quality: qualityFor(right), answer: code, right });
   };
 

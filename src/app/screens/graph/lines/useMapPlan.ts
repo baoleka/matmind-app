@@ -14,7 +14,7 @@ import { GRID, STATION } from '../layout/grid';
 import { drawnOf, foldLine, type DrawnInput, type DrawnMap } from '../layout/drawn';
 import { stripOf } from '../layout/strip';
 import { linksOf, stripLinksOf } from './links';
-import type { NamedStation, Side } from './names';
+import type { NamedStation, Place } from './names';
 import type { ClosedPlanInput, OpenPlanInput, Plan, Stage } from './plan';
 import { askPlan, planFor, plansVersion, subscribePlans } from './plans';
 
@@ -23,7 +23,7 @@ export interface MapPlan {
   closed: ReadonlyMap<string, readonly XY[]>;
   /** The lines that leave the open strips, where they are drawn. */
   open: ReadonlyMap<string, readonly XY[]>;
-  sides: ReadonlyMap<string, Side>;
+  sides: ReadonlyMap<string, Place>;
 }
 
 /** Between a station's edge and the top of its strip's plate: the names start under it. */
@@ -108,7 +108,7 @@ export function openAsk(
 }
 
 const NO_LINES: ReadonlyMap<string, readonly XY[]> = new Map();
-const NO_SIDES: ReadonlyMap<string, Side> = new Map();
+const NO_SIDES: ReadonlyMap<string, Place> = new Map();
 
 const linesById = (plan: Plan | undefined): ReadonlyMap<string, readonly XY[]> =>
   plan === undefined ? NO_LINES : new Map(plan.lines.map((line) => [line.id, line.points]));

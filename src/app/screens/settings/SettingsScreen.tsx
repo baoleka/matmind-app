@@ -71,10 +71,17 @@ export default function SettingsScreen() {
  * settingsStore.weeklyTarget; Today and the Review summary read it through
  * `weeklyTarget.use()`, so a tap here re-evaluates their week line live —
  * nothing is stored per week, history is simply re-read against the new
- * target. The buttons are disabled at the bounds.
+ * target. At a bound its button says so (`aria-disabled`) and does nothing: a
+ * disabled one would drop the focus of whoever is pressing it.
  */
 function TrainingSection() {
   const target = weeklyTarget.use();
+  const atMin = target <= WEEKLY_TARGET_MIN;
+  const atMax = target >= WEEKLY_TARGET_MAX;
+  const aim = (days: number): void => {
+    haptic('tick');
+    weeklyTarget.set(days);
+  };
   return (
     <section>
       <SectionLabel as="h2">{SETTINGS_COPY.training}</SectionLabel>
@@ -89,8 +96,8 @@ function TrainingSection() {
                 type="button"
                 className="k-iconbtn"
                 aria-label="Fewer days"
-                disabled={target <= WEEKLY_TARGET_MIN}
-                onClick={() => weeklyTarget.set(Math.max(WEEKLY_TARGET_MIN, target - 1))}
+                aria-disabled={atMin || undefined}
+                onClick={() => !atMin && aim(target - 1)}
               >
                 <Icon icon={Minus} />
               </button>
@@ -101,8 +108,8 @@ function TrainingSection() {
                 type="button"
                 className="k-iconbtn"
                 aria-label="More days"
-                disabled={target >= WEEKLY_TARGET_MAX}
-                onClick={() => weeklyTarget.set(Math.min(WEEKLY_TARGET_MAX, target + 1))}
+                aria-disabled={atMax || undefined}
+                onClick={() => !atMax && aim(target + 1)}
               >
                 <Icon icon={Plus} />
               </button>
@@ -209,22 +216,25 @@ async function downloadExport(): Promise<void> {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
+// Safari 15.2–16 has a StorageManager without estimate(): calling it threw here
+// and every visit showed the crash card (max review run 5,
+// SettingsScreen.tsx:478). No estimate → no line.
+const canEstimate = (): boolean =>
+  typeof navigator !== 'undefined' && typeof navigator.storage?.estimate === 'function';
+
 /** What the app keeps on this device, of what it may; null where the browser won't say. */
-function useStorageEstimate(): { usage: number; quota: number } | null {
-  const [storage, setStorage] = useState<{ usage: number; quota: number } | null>(null);
+function useStorageEstimate(): { usage: number; quota: number } | 'asking' | null {
+  const [storage, setStorage] = useState<{ usage: number; quota: number } | 'asking' | null>(() =>
+    canEstimate() ? 'asking' : null,
+  );
   useEffect(() => {
-    // Safari 15.2–16 has a StorageManager without estimate(): calling it threw
-    // here and every visit showed the crash card (max review run 5,
-    // SettingsScreen.tsx:478). No estimate → no line.
-    if (typeof navigator === 'undefined' || typeof navigator.storage?.estimate !== 'function') {
-      return;
-    }
+    if (!canEstimate()) return;
     void navigator.storage
       .estimate()
       .then((est) => {
         setStorage({ usage: est.usage ?? 0, quota: est.quota ?? 0 });
       })
-      .catch(() => undefined); // estimate can reject (private mode) — just hide the line
+      .catch(() => setStorage(null)); // estimate can reject (private mode) — just hide the line
   }, []);
   return storage;
 }
@@ -253,10 +263,16 @@ function BackupSection() {
           {SETTINGS_COPY.download}
         </Button>
         <p className="st-note">{SETTINGS_COPY.downloadHint}</p>
-        {storage !== null && storage.quota > 0 && (
-          <p className="st-note">
-            {SETTINGS_COPY.storage(formatBytes(storage.usage), formatBytes(storage.quota))}
-          </p>
+        {/* Its line is held while the browser counts: it used to push the page down. */}
+        {storage === 'asking' ? (
+          <p className="st-note st-await--all">…</p>
+        ) : (
+          storage !== null &&
+          storage.quota > 0 && (
+            <p className="st-note">
+              {SETTINGS_COPY.storage(formatBytes(storage.usage), formatBytes(storage.quota))}
+            </p>
+          )
         )}
       </Card>
     </section>

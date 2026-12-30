@@ -4,6 +4,7 @@
  * per attire), the route's views, and what the hub, a federation page and
  * the comparison render for a blue belt — and before a division is set.
  */
+import { readFileSync } from 'node:fs';
 import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
@@ -12,6 +13,7 @@ import { compScope } from '../src/shared/offmatEntry';
 import { foldOffmat } from '../src/shared/offmatWeek';
 import type { Belt, RulesProfile } from '../src/shared/rules/types';
 import { CAN_I_PARAM, rulesCanIPath } from '../src/app/nav';
+import { cascadedValue, type ElementModel } from './helpers/cssCascade';
 
 vi.mock('../src/app/db/offmat', () => ({
   setOffmatEntries: vi.fn(() => Promise.resolve(3)),
@@ -26,6 +28,12 @@ const { FederationPage } = await import('../src/app/screens/rules/FederationPage
 const { ComparePage, compareRows, differs } = await import('../src/app/screens/rules/ComparePage');
 const { viewOf } = await import('../src/app/screens/rules/RulesScreen');
 const { DivisionForm, parseBorn } = await import('../src/app/screens/rules/DivisionForm');
+const { SourceLine } = await import('../src/app/screens/rules/RulesBits');
+
+const RULES_CSS = readFileSync(
+  new URL('../src/app/screens/rules/rules.css', import.meta.url),
+  'utf8',
+);
 
 const TODAY = '2026-10-27';
 const YEAR = 2026;
@@ -306,8 +314,63 @@ describe('a federation page', () => {
     expect(html).toContain('Your reaping foot goes past their far side (the body limit) → DQ');
     expect(html).toContain('2-2-2-3-4-4');
     // Every block cites the official document.
-    expect(html).toContain('IBJJF Rules Book');
+    expect(html.replace(/<[^>]+>/g, '')).toContain('IBJJF Rules Book · ');
     expect(html).toContain('rel="noopener noreferrer"');
+  });
+
+  it('the match lengths say what they count, and "2 points" is one figure', () => {
+    const html = page('ibjjf');
+    expect(html).toContain('<caption>Match length, in minutes</caption>');
+    expect(html).toContain('<td class="k-num">2 points</td>');
+    const cell: ElementModel = {
+      tag: 'td',
+      classes: ['k-num'],
+      parent: { tag: 'table', classes: ['ru-table'] },
+    };
+    expect(cascadedValue(RULES_CSS, 'white-space', cell)).toBe('nowrap');
+  });
+
+  it('the jump row fades at the screen’s edges, on a ground that does not', () => {
+    // The chips stopped dead at the page's margin, "Match" cut in two.
+    const html = page('ibjjf');
+    expect(html).toMatch(
+      /<nav class="ru-jump" aria-label="Sections"><div class="k-chips"><button[^>]*>For you</,
+    );
+    const nav: ElementModel = { tag: 'nav', classes: ['ru-jump'] };
+    expect(cascadedValue(RULES_CSS, 'background', nav)).toBe('var(--bg)');
+    expect(cascadedValue(RULES_CSS, 'margin-inline', nav)).toBe('calc(var(--gutter) * -1)');
+    expect(cascadedValue(RULES_CSS, 'mask-image', nav)).toBeNull();
+    // A section lands clear of it: 64 px of row, then 16 of room.
+    const section: ElementModel = { tag: 'section', classes: ['ru-section'] };
+    expect(cascadedValue(RULES_CSS, 'scroll-margin-top', section)).toBe(
+      'calc(var(--safe-t) + var(--touch) + var(--sp-8))',
+    );
+  });
+
+  it('a label stands as far from its section as on every other page', () => {
+    const section: ElementModel = { tag: 'section', classes: ['ru-section'] };
+    const label: ElementModel = { tag: 'h2', classes: ['k-section-label'], parent: section };
+    // 24 px of page over it, 12 − 4 under it.
+    expect(cascadedValue(RULES_CSS, 'gap', { tag: 'div', classes: ['ru-screen'] })).toBe(
+      'var(--sp-6)',
+    );
+    expect(cascadedValue(RULES_CSS, 'gap', section)).toBe('var(--sp-3)');
+    expect(cascadedValue(RULES_CSS, 'margin', label)).toBe('0 0 calc(var(--sp-1) * -1)');
+  });
+
+  it('a source’s sign follows its title’s last word, onto the next line if need be', () => {
+    const html = renderToStaticMarkup(
+      <SourceLine src={{ doc: 'ibjjf-rules-2024', loc: '3.1 p. 17' }} />,
+    );
+    expect(html).toMatch(
+      /class="ru-source__link">IBJJF Rules <span class="ru-source__end">Book<svg[^>]*>.*<\/svg><\/span><\/a>/,
+    );
+    const end: ElementModel = { tag: 'span', classes: ['ru-source__end'] };
+    expect(cascadedValue(RULES_CSS, 'white-space', end)).toBe('nowrap');
+    // A box of its own put the sign at the far edge of a title of two lines.
+    expect(
+      cascadedValue(RULES_CSS, 'display', { tag: 'a', classes: ['ru-source__link'] }),
+    ).toBeNull();
   });
 
   it('ADCC says its rules are the European Opens’, notes the Americas, and gives professionals, Trials and Worlds apart', () => {
@@ -339,6 +402,32 @@ describe('the comparison', () => {
     expect(differsAt('bodyTriangle')).toBe(true);
     expect(differsAt('points.sweep')).toBe(false);
     expect(find('tech.heel_hook')?.cells.adcc.text).toBe('Illegal');
+  });
+
+  it('a verdict is level with its federation’s name, with a glyph or without', () => {
+    const cell = (kids: string): ElementModel => ({
+      tag: 'div',
+      classes: [kids],
+    });
+    for (const kind of ['ru-verdicts__item', 'ru-compare__cell']) {
+      const dd: ElementModel = { tag: 'dd', classes: [], parent: cell(kind) };
+      const badge: ElementModel = { tag: 'span', classes: ['k-badge', 'ru-verdict'], parent: dd };
+      expect(cascadedValue(RULES_CSS, 'align-self', badge), kind).toBe('flex-start');
+      expect(cascadedValue(RULES_CSS, 'min-height', badge), kind).toBe(
+        'calc(var(--lh-small) + 4px)',
+      );
+    }
+    expect(RULES_CSS).toMatch(
+      /\.ru-verdicts__item dd,\s*\.ru-compare__cell dd:has\(> \.ru-verdict\) \{\s*display: flex;\s*flex-direction: column;/,
+    );
+    // The names take the same 2 px over and under.
+    expect(RULES_CSS).toMatch(
+      /\.ru-compare__cell:has\(> dd > \.ru-verdict\) dt \{\s*padding-block: 2px;/,
+    );
+    // Beside a name of two lines it keeps to the middle.
+    const head: ElementModel = { tag: 'div', classes: ['ru-verdict-row__head'] };
+    const alone: ElementModel = { tag: 'span', classes: ['k-badge', 'ru-verdict'], parent: head };
+    expect(cascadedValue(RULES_CSS, 'align-self', alone)).toBeNull();
   });
 
   it('renders the three federations for every row', () => {

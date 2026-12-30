@@ -35,6 +35,7 @@ import {
 } from '../src/app/ui/video/videoUiLogic';
 import { parseYoutubeMessage, readYoutubeTime } from '../src/app/ui/video/youtubeClock';
 import { parseVideoUrl } from '../src/shared/video';
+import { cascadedValue } from './helpers/cssCascade';
 import { code } from './helpers/staticImports';
 
 const NOW = '2026-08-24T10:00:00.000Z';
@@ -213,7 +214,8 @@ describe('VideoCard markup', () => {
     );
     expect(html).toContain('<span class="k-visually-hidden">Starts at </span>');
     expect(html).toContain('<span class="k-num">12:30</span>');
-    expect(html).toContain('aria-label="Edit video" aria-expanded="false"');
+    // Its name shows to a pointer too: a pencil alone does not say what it edits.
+    expect(html).toContain('aria-label="Edit video" title="Edit video" aria-expanded="false"');
     expect(html).toContain('aria-label="Play SLX entry detail from 12:30"');
     expect(html).toContain(`href="https://www.youtube.com/watch?v=${YT_ID}&amp;t=750"`);
     expect(html).toContain('target="_blank" rel="noopener noreferrer"');
@@ -492,6 +494,13 @@ describe('video.css after the alias sweep (phase4 spec §6.1)', () => {
     const used = [...new Set([...VIDEO_CSS.matchAll(/var\((--[a-z0-9-]+)\)/g)].map((m) => m[1]))];
     expect(used.length).toBeGreaterThan(10);
     expect(used.filter((name) => !declared.has(name))).toEqual([]);
+  });
+
+  it('"Open in…" has the weight of the app’s other links', () => {
+    const link = (css: string, name: string): string | null =>
+      cascadedValue(css, 'font-weight', { tag: 'a', classes: [name] });
+    expect(link(VIDEO_CSS, 'v-open')).toBe('600');
+    expect(link(readSrc('app/ui/tokens.css'), 'k-link')).toBe('600');
   });
 
   it('the video components reference no legacy alias either', () => {

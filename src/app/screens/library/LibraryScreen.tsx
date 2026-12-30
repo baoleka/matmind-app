@@ -11,18 +11,20 @@
  *
  * The list itself is LibraryList.tsx. Its state lives in the URL: `?q=` is the
  * search text, written with replace (typing never stacks entries); `?sort=` is
- * pushed (a deliberate change earns a back step) and omitted for the default
- * order. Both ride along into a position's URL, so the list beside the detail
+ * pushed (a deliberate change earns a back step), and an address without one
+ * shows the last order picked on this device (librarySort.ts). Both ride along
+ * into a position's URL, so the list beside the detail
  * keeps its filter and the way back restores it. The input keeps its own draft
  * of `?q=`: the router commits locations in a Transition, and a text input
  * controlled by a transition value loses keystrokes (and IME composition).
  *
  * "+" creates a position (`?new=position`, a linkable editor). The Inbox's
  * "Convert manually" lands here with router state `techniqueEditorPrefill`
- * (inboxLogic): the technique editor opens prefilled and saving marks the
- * Inbox item merged.
+ * (inboxLogic): the technique editor opens prefilled, saving marks the Inbox
+ * item merged, and Cancel goes back to the note.
  */
 import { Activity, Fragment, useRef, useState } from 'react';
+import { AnimatePresence } from 'motion/react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { updateInboxItem, usePositionList } from '../../db/repo';
 import { countNoun } from '../../../shared/plural';
@@ -35,19 +37,20 @@ import { EmptyState } from '../../ui/kit/EmptyState';
 import { IconButton } from '../../ui/kit/IconButton';
 import { Screen } from '../../ui/kit/Screen';
 import { Spinner } from '../../ui/kit/Spinner';
+import { isAtEntry } from '../../ui/layout/entryKey';
 import type { TechniqueEditorPrefill } from '../inbox/inboxLogic';
+import { EditorCover } from './EditorSheet';
 import {
+  EDITOR_PARAMS,
   entryState,
   LIBRARY_QUERY_PARAM,
-  LIBRARY_SORT_PARAM,
   libraryPositionPath,
   listSearch,
-  parseLibrarySort,
   withParam,
-  type LibrarySort,
 } from './libraryLogic';
 import { LibraryList, LibraryPlaces } from './LibraryList';
-import { LibraryPositionView, PositionEditors } from './LibraryPositionView';
+import { LibraryPositionView } from './LibraryPositionView';
+import { useLibrarySort } from './librarySort';
 import { PositionEditor } from './PositionEditor';
 import { TechniqueEditor } from './TechniqueEditor';
 import {
@@ -55,6 +58,7 @@ import {
   SameViewScroll,
   useEditorParams,
   useListBack,
+  useOncePerVisit,
   usePaneScroll,
 } from './useLibraryNav';
 import './library.css';
@@ -106,12 +110,7 @@ export default function LibraryScreen() {
     setDraft({ text: next, url: urlQuery });
     setSearchParams((prev) => withParam(prev, LIBRARY_QUERY_PARAM, next), { replace: true });
   };
-  const sort = parseLibrarySort(searchParams.get(LIBRARY_SORT_PARAM));
-  const writeSort = (next: LibrarySort) => {
-    setSearchParams((prev) =>
-      withParam(prev, LIBRARY_SORT_PARAM, next === 'default' ? null : next),
-    );
-  };
+  const [sort, writeSort] = useLibrarySort();
 
   const openPosition = (id: string) => {
     if (wide && id === positionId) return;
@@ -124,13 +123,20 @@ export default function LibraryScreen() {
   };
 
   // The Inbox's "Convert manually" lands here with router state → open the
-  // technique editor prefilled; saving marks the Inbox item merged.
+  // technique editor prefilled; saving marks the Inbox item merged and stays
+  // here, with the card; Cancel goes back to the note.
   const prefill = readPrefillState(location.state);
+  const oncePerVisit = useOncePerVisit();
+  const takePrefill = (): boolean => isAtEntry(location.key) && oncePerVisit();
   const closePrefillEditor = () => {
-    void navigate(location.pathname + location.search, { replace: true, state: null });
+    if (takePrefill()) void navigate(-1);
   };
   const onPrefillSaved = () => {
     if (prefill === null) return;
+    // Before the editor's own close, which then has nothing left to do.
+    if (takePrefill()) {
+      void navigate(location.pathname + location.search, { replace: true, state: null });
+    }
     void updateInboxItem(prefill.inboxItemId, { status: 'merged' }).catch(() => {
       // The item stays pending — the user can still discard it from the Inbox.
     });
@@ -181,25 +187,54 @@ export default function LibraryScreen() {
     );
   // The open position's own editors render only while it is live (a deleted
   // or unknown id shows "Position not found", never an editor for it).
-  const positionLive =
-    positionId !== null && list !== undefined && list.some((e) => e.position.id === positionId);
+  const livePositionId = list?.some((e) => e.position.id === positionId) ? positionId : null;
+  const editTechniqueId = searchParams.get('edit');
+  const isAsked = EDITOR_PARAMS.some((param) => searchParams.has(param));
   // Every editor lives HERE, one keyed slot that both layouts render as the
   // same child: crossing 840 px (a rotation, a fold, a resize) swaps the
-  // tree around it, never the editor — its draft survives.
+  // tree around it, never the editor — its draft survives. A closed one stays,
+  // as it was, until its sheet has slid away (the Sheet's own exit).
   const editors = (
     <Fragment key="editors">
-      {creating && <PositionEditor onClose={editor.close} />}
-      {prefill !== null && (
-        <TechniqueEditor
-          defaultPositionId=""
-          prefill={{ name: prefill.name, notesMd: prefill.notesMd }}
-          onSaved={onPrefillSaved}
-          onClose={closePrefillEditor}
-        />
-      )}
-      {positionId !== null && positionLive && (
-        <PositionEditors positionId={positionId} listHref={`/library${listQuery}`} />
-      )}
+      {/* From a card's own page: its position is not read yet. */}
+      {list === undefined && isAsked && <EditorCover />}
+      <AnimatePresence>
+        {creating && <PositionEditor key="new-position" onClose={editor.close} />}
+        {prefill !== null && (
+          <TechniqueEditor
+            key={`inbox:${prefill.inboxItemId}`}
+            defaultPositionId=""
+            draftKey={`inbox:${prefill.inboxItemId}`}
+            prefill={{ name: prefill.name, notesMd: prefill.notesMd }}
+            onSaved={onPrefillSaved}
+            onClose={closePrefillEditor}
+          />
+        )}
+        {livePositionId !== null && searchParams.get('editpos') === '1' && (
+          <PositionEditor
+            key={`position:${livePositionId}`}
+            positionId={livePositionId}
+            onClose={editor.close}
+            onDeleted={() => void navigate(`/library${listQuery}`, { replace: true })}
+          />
+        )}
+        {livePositionId !== null && searchParams.get('new') === '1' && (
+          <TechniqueEditor
+            key={`new:${livePositionId}`}
+            defaultPositionId={livePositionId}
+            onClose={editor.close}
+          />
+        )}
+        {livePositionId !== null && editTechniqueId !== null && editTechniqueId !== '' && (
+          <TechniqueEditor
+            key={`technique:${editTechniqueId}`}
+            techniqueId={editTechniqueId}
+            defaultPositionId={livePositionId}
+            onClose={editor.close}
+            onGone={editor.closeGone}
+          />
+        )}
+      </AnimatePresence>
     </Fragment>
   );
   // What the page shows around the user's place (SameViewScroll): the split
@@ -208,6 +243,7 @@ export default function LibraryScreen() {
   const view = `${wide ? 'split' : location.pathname}?q=${urlQuery}`;
 
   if (wide) {
+    const open = list?.find((e) => e.position.id === positionId);
     return (
       <>
         <SameViewScroll view={view} />
@@ -215,6 +251,7 @@ export default function LibraryScreen() {
         <Screen
           variant="wide"
           title="Library"
+          pageTitle={open?.position.name}
           subtitle={subtitle}
           headerRight={newPosition}
           search={false}

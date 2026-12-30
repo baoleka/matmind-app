@@ -9,8 +9,9 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { act, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   answerAnnouncement,
   askWhyText,
@@ -33,6 +34,7 @@ import {
 } from '../src/app/screens/inbox/inboxLogic';
 import type { InboxItemRow, StructureEntry, StructureProposal } from '../src/shared/types';
 import { DECK_CARDS, DECK_POSITIONS, deckCard, T0 } from './helpers/dedupDeck';
+import { FakeElement, installFakeDom, reactProps } from './helpers/fakeDom';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel: string): string => readFileSync(join(ROOT, rel), 'utf8');
@@ -75,8 +77,8 @@ const ITEM: InboxItemRow = {
   deleted_at: null,
 };
 
-function renderPreview(p: MergePlan): string {
-  return renderToStaticMarkup(
+function preview(p: MergePlan): ReactElement {
+  return (
     <MergePreview
       item={ITEM}
       plan={p}
@@ -89,9 +91,11 @@ function renderPreview(p: MergePlan): string {
       totals={planTotals(p, DECK_POSITIONS, DECK_CARDS)}
       cards={63}
       onChooseEntry={() => ({ plan: p, totals: planTotals(p, DECK_POSITIONS, DECK_CARDS) })}
-    />,
+    />
   );
 }
+
+const renderPreview = (p: MergePlan): string => renderToStaticMarkup(preview(p));
 
 const text = (html: string): string => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 
@@ -347,6 +351,109 @@ describe('the Apply gate and the one filled button', () => {
   });
 });
 
+describe('live: what a tap opens is in view (fake DOM)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  async function mount(node: ReactElement) {
+    const dom = installFakeDom();
+    vi.stubGlobal('navigator', { vibrate: () => true });
+    vi.stubGlobal('HTMLElement', FakeElement);
+    vi.stubGlobal('HTMLButtonElement', class extends FakeElement {});
+    const { createRoot } = await import('react-dom/client');
+    const container = dom.document.createElement('div');
+    const root = createRoot(container as unknown as Element);
+    const all = (): FakeElement[] => [...container.walk()];
+    Object.assign(dom.document, {
+      getElementById: (id: string) => all().find((el) => el.getAttribute('id') === id) ?? null,
+    });
+    const proto = FakeElement.prototype as unknown as Record<string, unknown>;
+    proto.querySelector = function (this: FakeElement, tag: string) {
+      return [...this.walk()].find((el) => el.localName === tag) ?? null;
+    };
+    await act(async () => root.render(node));
+    const buttons = (label: string): FakeElement[] =>
+      all().filter((el) => el.localName === 'button' && el.textContent === label);
+    return {
+      all,
+      buttons,
+      click: async (label: string) => {
+        const [el] = buttons(label);
+        if (el === undefined) throw new Error(`no "${label}"`);
+        await act(async () => (reactProps(el).onClick as () => void)());
+      },
+      scrolled: () =>
+        all().flatMap((el) => el.scrolled.map((how) => [el.textContent, how] as const)),
+      close: async () => {
+        await act(async () => root.unmount());
+        Reflect.deleteProperty(proto, 'querySelector');
+        dom.uninstall();
+      },
+    };
+  }
+
+  it('"Go to the question" puts its title at the top, what it asks and its answers under it (3.4)', async () => {
+    const page = await mount(preview(plan('closed_guard', HIP_BUMP)));
+    try {
+      expect(page.scrolled()).toEqual([]);
+      await page.click('Go to the question');
+      expect(page.scrolled()).toEqual([['Same card as “Hip Bump Sweep”?', { block: 'start' }]]);
+    } finally {
+      await page.close();
+    }
+    const css = read('src/app/screens/dedup/dedup.css');
+    expect(/\.dd-ask__title \{([^}]*)\}/.exec(css)?.[1]).toContain('scroll-margin-top:');
+  });
+
+  it('"Go to the name" stays in the middle: the field and what it repeats around it', async () => {
+    const kept = decideEntry(plan('half_guard_top', KNEE_CUT), '0.0', 'new', DECK_CARDS);
+    const page = await mount(preview(kept));
+    try {
+      await page.click(DEDUP_COPY.goToName);
+      expect(page.scrolled()).toEqual([['', { block: 'center' }]]);
+    } finally {
+      await page.close();
+    }
+  });
+
+  it('"+ 2 more lines" opens them, "Fewer lines" folds them back (3.5)', async () => {
+    // The note's own side shows eight of its lines, the card's four.
+    const long = {
+      ...HIP_BUMP,
+      notesMd: Array.from({ length: 10 }, (_, n) => `- Line ${n + 1};`).join('\n'),
+    };
+    const page = await mount(preview(plan('closed_guard', long)));
+    const said = (): string => page.all()[0]?.textContent ?? '';
+    const more = DEDUP_COPY.moreLines(2);
+    try {
+      expect(more).toBe('+ 2 more lines');
+      expect(said()).toContain('Line 8;');
+      expect(said()).not.toContain('Line 9;');
+      expect(page.buttons(more)[0]?.getAttribute('aria-expanded')).toBe('false');
+      await page.click(more);
+      expect(said()).toMatch(/Line 8;.*Line 9;.*Line 10;/);
+      expect(page.buttons(DEDUP_COPY.fewerLines)[0]?.getAttribute('aria-expanded')).toBe('true');
+      await page.click(DEDUP_COPY.fewerLines);
+      expect(said()).not.toContain('Line 9;');
+      expect(page.buttons(more)).toHaveLength(1);
+    } finally {
+      await page.close();
+    }
+  });
+});
+
+describe('nothing left to apply (3.10)', () => {
+  it('the button says so, in place of "Apply 0 changes"', () => {
+    const known = plan('closed_guard', {
+      action: 'new',
+      name: 'Hip Bump Sweep',
+      notesMd: deckCard('hip_bump_sweep').notes_md,
+    });
+    const html = renderPreview(known);
+    expect(html).toMatch(/<button[^>]*k-btn--primary[^>]*disabled=""[^>]*>Nothing new to apply</);
+    expect(text(html)).not.toContain('Apply 0');
+  });
+});
+
 describe('review 2026-10-20: what the screen says', () => {
   it('a name to change is in the summary, never beside "no repeats"', () => {
     const kept = decideEntry(plan('half_guard_top', KNEE_CUT), '0.0', 'new', DECK_CARDS);
@@ -430,9 +537,7 @@ describe('review 2026-10-20, round 2: what the screen says', () => {
       { name: 'Knee Cut' },
     );
     const words = text(renderPreview(p));
-    expect(words).toContain(
-      '“Knee Slide” is already a card here: Apply adds the new lines to it.',
-    );
+    expect(words).toContain('“Knee Slide” is already a card here: Apply adds the new lines to it.');
     expect(words).not.toContain('Rename 1 entry to apply.');
     // The summary counts it with the cards Apply adds to (never "no repeats").
     expect(words).toContain('Checked against your 63 cards · 1 goes into an existing card');

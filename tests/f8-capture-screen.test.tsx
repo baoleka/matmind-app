@@ -13,17 +13,23 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { act, useEffect, useLayoutEffect, useState } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import CaptureScreen, {
   afterSheetEntryPopped,
-  isSaveChord,
   SavedPanel,
-  saveChordLabel,
   stripShareQuery,
 } from '../src/app/screens/capture/CaptureScreen';
+import { isSaveChord, saveChordLabel } from '../src/app/ui/kit/enterKey';
 import { AttachVideoSheet, attachRows } from '../src/app/screens/capture/AttachVideoSheet';
 import { CAPTURE_COPY } from '../src/app/screens/capture/captureCopy';
+import {
+  CAPTURE_DRAFT_KEY,
+  captureDraft,
+  DRAFT_REST_MS,
+  EMPTY_DRAFT,
+  type CaptureDraft,
+} from '../src/app/screens/capture/captureDraft';
 import { INBOX_COPY } from '../src/app/screens/inbox/inboxCopy';
 import { sheetHistoryKey, sheetHistoryState } from '../src/app/ui/kit/Sheet';
 import { SignedInShell } from '../src/app/ui/layout/SignedInShell';
@@ -33,7 +39,14 @@ import { makeApiError } from '../src/app/api/client';
 import { keySequences, SHORTCUTS } from '../src/app/ui/layout/shortcuts';
 import { parseVideoUrl, type ParsedVideo } from '../src/shared/video';
 import type { InboxItemRow, InboxSource, PositionRow, TechniqueRow } from '../src/shared/types';
-import { installFakeDom, reactProps, type FakeElement } from './helpers/fakeDom';
+import {
+  fireListeners,
+  installFakeDom,
+  reactProps,
+  recordListeners,
+  FakeElement,
+  type RecordedListener,
+} from './helpers/fakeDom';
 import { code } from './helpers/staticImports';
 import { listDir } from './helpers/walk';
 
@@ -44,6 +57,9 @@ const data = vi.hoisted(() => ({
   rows: undefined as { positions: PositionRow[]; techniques: TechniqueRow[] } | undefined,
   /** Every createInboxItem call, in order. */
   created: [] as { text: string; source: InboxSource }[],
+  /** Hold each save until the test lets it land. */
+  holdCreate: false,
+  createWaits: [] as (() => void)[],
   /** The pending "Structure now" AI calls: settle one by hand, read its signal. */
   structure: [] as {
     resolve: (proposal: unknown) => void;
@@ -52,14 +68,19 @@ const data = vi.hoisted(() => ({
   }[],
   /** The AI call answers late, whatever the abort (fetch rejects on abort by default). */
   answersAfterAbort: false,
-  /** Every updateInboxItem call (the proposal a run stores), in order. */
-  updates: [] as { id: string; patch: unknown }[],
-  /** Hold each updateInboxItem pending until the test lets it finish. */
+  /** Every proposeInboxItem call (the proposal a run stores), in order. */
+  updates: [] as { id: string; proposal: string }[],
+  /** Hold each proposeInboxItem pending until the test lets it finish. */
   holdUpdates: false,
   updateWaits: [] as (() => void)[],
   /** Hold syncBeforeAi (the sync before the AI call) until the test lets it finish. */
   holdSync: false,
   syncWaits: [] as (() => void)[],
+  /** Draw sheets as plain boxes: the fake DOM has no <dialog> and no layout. */
+  plainSheet: false,
+  /** Every addMedia call's label, and its video. */
+  labels: [] as (string | undefined)[],
+  videos: [] as string[],
   /** Every toast(message, options) call. */
   toasts: [] as { message: string; kind?: unknown; actionLabel?: string; onAction?: () => void }[],
 }));
@@ -100,6 +121,15 @@ vi.mock('../src/app/ui/kit/Toast', async (importOriginal) => {
   };
 });
 
+vi.mock('../src/app/ui/kit/Sheet', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/app/ui/kit/Sheet')>();
+  return {
+    ...actual,
+    Sheet: (props: Parameters<typeof actual.Sheet>[0]) =>
+      data.plainSheet ? <div role="dialog">{props.children}</div> : <actual.Sheet {...props} />,
+  };
+});
+
 vi.mock('dexie-react-hooks', () => ({ useLiveQuery: () => data.rows }));
 
 vi.mock('../src/app/db/repo', async (importOriginal) => {
@@ -107,8 +137,13 @@ vi.mock('../src/app/db/repo', async (importOriginal) => {
   return {
     ...actual,
     useOpenInboxCount: () => undefined,
-    updateInboxItem: (id: string, patch: unknown): Promise<void> => {
-      data.updates.push({ id, patch });
+    addMedia: async (_owner: unknown, video: ParsedVideo, label?: string): Promise<string> => {
+      data.labels.push(label);
+      data.videos.push(video.providerId);
+      return '01JMEDIA';
+    },
+    proposeInboxItem: (id: string, proposal: string): Promise<void> => {
+      data.updates.push({ id, proposal });
       if (!data.holdUpdates) return Promise.resolve();
       return new Promise<void>((resolve) => {
         data.updateWaits.push(resolve);
@@ -116,8 +151,10 @@ vi.mock('../src/app/db/repo', async (importOriginal) => {
     },
     createInboxItem: async (text: string, source: InboxSource = 'typed'): Promise<InboxItemRow> => {
       data.created.push({ text, source });
+      const n = data.created.length;
+      if (data.holdCreate) await new Promise<void>((land) => data.createWaits.push(land));
       return {
-        id: `01J${data.created.length}`,
+        id: `01J${n}`,
         raw_text: text,
         source,
         status: 'pending',
@@ -238,16 +275,19 @@ interface SignInGate {
   setAuthed: ((authed: boolean) => void) | null;
 }
 
-/** App's sign-in swap in small: the shell, and the login screen beside it. */
 /** The window's address follows the router's navigations, as BrowserRouter's does. */
-function AddressFollows() {
+function AddressFollows({ onReady }: { onReady: (go: (to: string) => void) => void }) {
   const at = useLocation();
+  const navigate = useNavigate();
   useLayoutEffect(() => {
     // The harness's stub (mountCapture), never a real address.
     Object.assign(window.location, { pathname: at.pathname, search: at.search });
   }, [at]);
+  useLayoutEffect(() => onReady((to) => void navigate(to)), [navigate, onReady]);
   return null;
 }
+
+/** App's sign-in swap in small: the shell, and the login screen beside it. */
 
 function GatedCapture({ onGate }: { onGate: (setAuthed: (authed: boolean) => void) => void }) {
   const [authed, setAuthed] = useState(true);
@@ -270,8 +310,16 @@ interface Live {
   textarea: () => FakeElement;
   /** Runs an element's React handler inside act and lets the promise chains settle. */
   fire: (el: FakeElement, handler: string, event?: unknown) => Promise<void>;
+  /** To another address of the app, as a link or a share would go. */
+  navigate: (to: string) => Promise<void>;
   replaceState: ReturnType<typeof vi.fn>;
   vibrate: ReturnType<typeof vi.fn>;
+  /** What the page and its window listen to; `hide` sends the page away. */
+  hide: (how: 'visibilitychange' | 'pagehide') => void;
+  /** Brought back whole by the browser's Back, as it stood (its back/forward cache). */
+  bringBack: () => Promise<void>;
+  /** Another window of the app keeps `note` in this one's place; '' lets go of it. */
+  elsewhere: (note: string | CaptureDraft) => Promise<void>;
   text: () => string;
   close: () => void;
 }
@@ -313,10 +361,20 @@ async function mountCapture(url: string, stubs: WindowStubs = {}): Promise<Live>
   const { createRoot } = await import('react-dom/client');
   const container = dom.document.createElement('div');
   const root = createRoot(container as unknown as Element);
+  // After React has taken its own listeners: only the screen's are left to hear.
+  const onWindow = recordListeners(globalThis.window);
+  const listeners: Record<'visibilitychange' | 'pagehide', RecordedListener[]> = {
+    visibilitychange: recordListeners(dom.document),
+    pagehide: onWindow,
+  };
+  let go: (to: string) => void = () => undefined;
+  const onReady = (to: (path: string) => void): void => {
+    go = to;
+  };
   await act(async () => {
     root.render(
       <MemoryRouter initialEntries={[url]}>
-        <AddressFollows />
+        <AddressFollows onReady={onReady} />
         {stubs.gate !== undefined ? (
           <GatedCapture
             onGate={(setAuthed) => {
@@ -358,8 +416,27 @@ async function mountCapture(url: string, stubs: WindowStubs = {}): Promise<Live>
       });
       await settle();
     },
+    navigate: async (to) => {
+      await act(async () => go(to));
+      await settle();
+    },
     replaceState: history.replaceState,
     vibrate,
+    hide: (how) => {
+      Object.assign(dom.document, { visibilityState: 'hidden' });
+      fireListeners(listeners[how], how);
+    },
+    bringBack: async () => {
+      Object.assign(dom.document, { visibilityState: 'visible' });
+      await act(async () => fireListeners(onWindow, 'pageshow', { persisted: true }));
+      await settle();
+    },
+    elsewhere: async (note) => {
+      const now = typeof note === 'string' ? { ...EMPTY_DRAFT, text: note } : note;
+      localStorage.setItem(CAPTURE_DRAFT_KEY, now.text === '' ? '' : JSON.stringify(now));
+      await act(async () => fireListeners(onWindow, 'storage', { key: CAPTURE_DRAFT_KEY }));
+      await settle();
+    },
     text: () => container.textContent,
     close: () => {
       act(() => root.unmount());
@@ -404,6 +481,8 @@ const dismiss = (live: Live): FakeElement => {
 afterEach(() => {
   data.rows = undefined;
   data.created = [];
+  data.holdCreate = false;
+  data.createWaits = [];
   data.structure = [];
   data.toasts = [];
   data.answersAfterAbort = false;
@@ -412,6 +491,12 @@ afterEach(() => {
   data.updateWaits = [];
   data.holdSync = false;
   data.syncWaits = [];
+  data.plainSheet = false;
+  data.labels = [];
+  data.videos = [];
+  // In plain node the kept note lives in the module: the next test opens on none.
+  captureDraft.set(EMPTY_DRAFT);
+  vi.unstubAllGlobals();
 });
 
 // ─── C-1 / C-4: the draft ─────────────────────────────────────────────────────
@@ -649,6 +734,23 @@ describe('the save chord (C-3)', () => {
     }
   });
 
+  it('live: saved with the mouse, the next note can be typed; under a finger no keyboard opens', async () => {
+    for (const finePointer of [true, false]) {
+      const live = await mountCapture('/capture', { finePointer });
+      const focus = vi.spyOn(FakeElement.prototype, 'focus');
+      try {
+        await live.fire(live.textarea(), 'onChange', { target: { value: 'Pin the far hip' } });
+        focus.mockClear();
+        await live.fire(named(live, 'Save to inbox')[0]?.el as FakeElement, 'onClick', {});
+        expect(live.text()).toContain('Saved to inbox');
+        expect(focus.mock.contexts).toEqual(finePointer ? [live.textarea()] : []);
+      } finally {
+        focus.mockRestore();
+        live.close();
+      }
+    }
+  });
+
   it('live: the hint shows only with a fine pointer, spelled for the platform', async () => {
     const touch = await mountCapture('/capture');
     try {
@@ -822,6 +924,588 @@ describe('stripShareQuery (C-8, SR-6)', () => {
     } finally {
       live.close();
     }
+  });
+});
+
+// ─── The unsaved note, kept on the device (captureDraft.ts) ──────────────────
+
+describe('the note is kept until it is saved or cleared', () => {
+  /** A device whose storage works, unlike plain node's; `refuse` makes it full, or not any more. */
+  function stubStorage(): { kept: () => unknown; refuse: (on?: boolean) => void } {
+    const store = new Map<string, string>();
+    let full = false;
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        if (full) throw new DOMException('full', 'QuotaExceededError');
+        store.set(key, value);
+      },
+      removeItem: (key: string) => void store.delete(key),
+    });
+    return {
+      kept: () => {
+        const raw = store.get(CAPTURE_DRAFT_KEY) ?? '';
+        return raw === '' ? null : (JSON.parse(raw) as unknown);
+      },
+      refuse: (on = true) => {
+        full = on;
+      },
+    };
+  }
+  const type = (live: Live, value: string): Promise<void> =>
+    live.fire(live.textarea(), 'onChange', { target: { value } });
+  const typed = (live: Live): unknown => reactProps(live.textarea()).value;
+
+  it('live: left for the Inbox half-typed, it is there on the way back, the caret after it', async () => {
+    stubStorage();
+    const live = await mountCapture('/capture', { routes: true });
+    try {
+      expect(live.textarea().selection).toBeNull(); // an empty note: nothing to move past
+      await type(live, 'Knee cut: pin the far hip');
+      await live.fire(named(live, 'Inbox')[0]?.el as FakeElement, 'onClick');
+      expect(live.text()).toContain('The inbox screen');
+    } finally {
+      live.close();
+    }
+    const back = await mountCapture('/capture');
+    try {
+      expect(typed(back)).toBe('Knee cut: pin the far hip');
+      expect(named(back, 'Clear').map((b) => b.name)).toEqual(['Clear draft']);
+      expect(back.textarea().selection).toEqual({ start: 25, end: 25 });
+    } finally {
+      back.close();
+    }
+  });
+
+  it('live: stored once the typing rests, never at each key; at once when the page is hidden or goes', async () => {
+    const { kept } = stubStorage();
+    const live = await mountCapture('/capture');
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const key = (value: string): void =>
+      act(() => {
+        (reactProps(live.textarea()).onChange as (e: unknown) => void)({ target: { value } });
+      });
+    try {
+      key('K');
+      vi.advanceTimersByTime(DRAFT_REST_MS - 1);
+      key('Kn');
+      vi.advanceTimersByTime(DRAFT_REST_MS - 1);
+      expect(kept()).toBeNull();
+      vi.advanceTimersByTime(1);
+      expect(kept()).toEqual({ text: 'Kn', share: null, hadImport: false });
+      key('Knee');
+      live.hide('visibilitychange');
+      expect(kept()).toMatchObject({ text: 'Knee' });
+      key('Knee cut');
+      live.hide('pagehide');
+      expect(kept()).toMatchObject({ text: 'Knee cut' });
+      // Emptied by hand: gone at once, or a phone closing the app would bring it back.
+      key('  ');
+      expect(kept()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+      live.close();
+    }
+  });
+
+  it('live: saved or cleared, it does not come back', async () => {
+    const { kept } = stubStorage();
+    for (const end of ['save', 'clear'] as const) {
+      const live = await mountCapture('/capture');
+      try {
+        await type(live, `A note to ${end}`);
+        live.hide('visibilitychange');
+        expect(kept()).toMatchObject({ text: `A note to ${end}` });
+        if (end === 'save') {
+          await live.fire(live.textarea(), 'onKeyDown', keydown('Enter', { ctrl: true }));
+        } else {
+          await live.fire(named(live, 'Clear')[0]?.el as FakeElement, 'onClick');
+        }
+        expect(kept()).toBeNull();
+      } finally {
+        live.close();
+      }
+      expect(kept(), end).toBeNull();
+    }
+  });
+
+  it('live: a save that lands once Capture is left still lets go of it', async () => {
+    const { kept } = stubStorage();
+    const live = await mountCapture('/capture', { routes: true });
+    try {
+      await type(live, 'Saved on the way out');
+      const inbox = named(live, 'Inbox')[0]?.el as FakeElement;
+      const { onKeyDown } = reactProps(live.textarea());
+      const { onClick } = reactProps(inbox);
+      await act(async () => {
+        (onKeyDown as (e: unknown) => void)(keydown('Enter', { ctrl: true }));
+        (onClick as () => void)();
+      });
+      await settle();
+      expect(live.text()).toContain('The inbox screen');
+      expect(data.created).toHaveLength(1);
+      expect(kept()).toBeNull();
+    } finally {
+      live.close();
+    }
+  });
+
+  /** Attaches the link in the dock to the one card the picker lists. */
+  const attach = async (live: Live): Promise<void> => {
+    data.plainSheet = true;
+    data.rows = { positions: [position('hg', 'Half Guard', 0)], techniques: [] };
+    await live.fire(named(live, 'Attach')[0]?.el as FakeElement, 'onClick');
+    const row = named(live, 'Half Guard')[0]?.el;
+    if (row === undefined) throw new Error('no Half Guard in the picker');
+    await live.fire(row, 'onClick');
+  };
+
+  it('live: a pure link attached to a card is not kept, though the page goes at once', async () => {
+    const { kept } = stubStorage();
+    const search = `?title=Kimura&url=${encodeURIComponent(YOUTUBE_URL)}`;
+    const live = await mountCapture(`/capture${search}`, { search, routes: true });
+    try {
+      // Its title is not a note: only the link was shared, once that is cut.
+      await type(live, YOUTUBE_URL);
+      await attach(live);
+      expect(data.labels).toEqual(['Kimura']);
+      expect(live.els().some((el) => el.localName === 'textarea')).toBe(false);
+      expect(kept()).toBeNull();
+    } finally {
+      live.close();
+    }
+    expect(kept()).toBeNull();
+  });
+
+  it('live: Attach takes the video just shared, with its title; an older link of the note next, with none', async () => {
+    stubStorage();
+    const shared = (title: string, id: string) =>
+      `?title=${title}&url=${encodeURIComponent(`https://youtu.be/${id}`)}`;
+    const search = shared('Armbar', 'BBBBBBBBBBB');
+    captureDraft.set({ ...EMPTY_DRAFT, text: 'See https://youtu.be/AAAAAAAAAAA' });
+    const live = await mountCapture(`/capture${search}`, { search });
+    try {
+      await attach(live); // not the first link of the note, which waited there from before
+      expect(data.labels).toEqual(['Armbar']);
+      expect(data.videos).toEqual(['BBBBBBBBBBB']);
+      expect(typed(live)).toBe('See https://youtu.be/AAAAAAAAAAA\nArmbar');
+      await attach(live);
+      expect(data.labels).toEqual(['Armbar', '']);
+      expect(data.videos).toEqual(['BBBBBBBBBBB', 'AAAAAAAAAAA']);
+      expect(typed(live)).toBe('See \nArmbar');
+    } finally {
+      live.close();
+    }
+  });
+
+  it('live: a share joins the kept note, is stored with it at once, and leaves the address', async () => {
+    const { kept } = stubStorage();
+    captureDraft.set({ ...EMPTY_DRAFT, text: 'Ask coach about the knee shield' });
+    const search = `?title=Kimura&url=${encodeURIComponent(YOUTUBE_URL)}`;
+    const live = await mountCapture(`/capture${search}`, {
+      search,
+      state: { usr: null, key: 'share1', idx: 0 },
+    });
+    const both = `Ask coach about the knee shield\nKimura\n${YOUTUBE_URL}`;
+    try {
+      expect(typed(live)).toBe(both);
+      expect(kept()).toEqual({
+        text: both,
+        share: { title: 'Kimura', text: `Kimura\n${YOUTUBE_URL}` },
+        hadImport: false,
+      });
+      expect(live.replaceState.mock.calls).toEqual([
+        [{ usr: null, key: 'share1', idx: 0 }, '', '/capture'],
+      ]);
+      // Changed since: a reload brings the note as it is, never the share beside it.
+      await type(live, `Knee shield, with ${YOUTUBE_URL}`);
+      live.hide('pagehide');
+    } finally {
+      live.close();
+    }
+    const again = await mountCapture('/capture');
+    try {
+      expect(typed(again)).toBe(`Knee shield, with ${YOUTUBE_URL}`);
+      await again.fire(again.textarea(), 'onKeyDown', keydown('Enter', { ctrl: true }));
+      expect(data.created.map((c) => c.source)).toEqual(['share']);
+    } finally {
+      again.close();
+    }
+  });
+
+  it('live: with no storage to keep it, a share stays in the address until the save, as before', async () => {
+    const { refuse } = stubStorage();
+    refuse();
+    const search = `?text=${encodeURIComponent('Shared: knee cut')}`;
+    const live = await mountCapture(`/capture${search}`, { search });
+    try {
+      expect(typed(live)).toBe('Shared: knee cut');
+      expect(live.replaceState).not.toHaveBeenCalled();
+      await live.fire(live.textarea(), 'onKeyDown', keydown('Enter', { ctrl: true }));
+      expect(live.replaceState).toHaveBeenCalledTimes(1);
+    } finally {
+      live.close();
+    }
+  });
+
+  it('live: a second window left on the note never brings it back once it is saved in the first', async () => {
+    const { kept } = stubStorage();
+    captureDraft.set({ ...EMPTY_DRAFT, text: 'Open in two windows' });
+    const other = await mountCapture('/capture');
+    try {
+      await act(async () => captureDraft.set(EMPTY_DRAFT)); // saved in the first window
+      expect(typed(other)).toBe('');
+      other.hide('visibilitychange');
+    } finally {
+      other.close();
+    }
+    expect(kept()).toBeNull();
+  });
+
+  // The note is kept on the device now, so another Capture opens with it: saved there, it
+  // stood here still, and Save stored it a second time (review 2026-12-30).
+  it('live: Back to the page a share came over: the note as it is now, not one to save twice', async () => {
+    const { kept } = stubStorage();
+    const page = await mountCapture('/capture');
+    try {
+      await type(page, 'Ask about the knee shield');
+      page.hide('pagehide'); // the share opens a page of its own, over this one
+      const both = `Ask about the knee shield\n${YOUTUBE_URL}`;
+      const share = { title: 'Kimura', text: YOUTUBE_URL };
+      captureDraft.set({ text: both, share, hadImport: false });
+      await page.bringBack();
+      expect(typed(page)).toBe(both);
+      page.hide('pagehide');
+      captureDraft.set(EMPTY_DRAFT); // saved there
+      await page.bringBack();
+      expect(typed(page)).toBe('');
+      await page.fire(page.textarea(), 'onKeyDown', keydown('Enter', { ctrl: true }));
+      expect(data.created).toEqual([]);
+      // The share is gone with its note: the next one is typed.
+      await type(page, 'Another one');
+      await page.fire(page.textarea(), 'onKeyDown', keydown('Enter', { ctrl: true }));
+      expect(data.created).toEqual([{ text: 'Another one', source: 'typed' }]);
+      expect(kept()).toBeNull();
+    } finally {
+      page.close();
+    }
+  });
+
+  it('live: Back to a page whose place another window’s note had taken: it stands', async () => {
+    stubStorage();
+    const page = await mountCapture('/capture');
+    try {
+      await type(page, 'Underhook first');
+      page.hide('visibilitychange');
+      await page.elsewhere('Ask coach about the knee shield');
+      page.hide('pagehide'); // the share that comes over it joins that other note
+      await page.bringBack();
+      expect(typed(page)).toBe('Underhook first');
+    } finally {
+      page.close();
+    }
+  });
+
+  it('live: Back once its note was saved in the page over it, and another begun: that one', async () => {
+    stubStorage();
+    const page = await mountCapture('/capture');
+    try {
+      await type(page, 'Underhook first');
+      page.hide('pagehide');
+      // Out of sight a page hears nothing of the storage.
+      const next = { ...EMPTY_DRAFT, text: 'Ask coach about the knee shield' };
+      localStorage.setItem(CAPTURE_DRAFT_KEY, JSON.stringify(next));
+      await page.bringBack();
+      expect(typed(page)).toBe('Ask coach about the knee shield');
+    } finally {
+      page.close();
+    }
+  });
+
+  it('live: Back to a page whose note the storage refused: it stands', async () => {
+    const { refuse } = stubStorage();
+    const page = await mountCapture('/capture');
+    try {
+      refuse();
+      await type(page, 'Only in this page');
+      page.hide('pagehide');
+      await page.bringBack();
+      expect(typed(page)).toBe('Only in this page');
+    } finally {
+      page.close();
+    }
+  });
+
+  /** Saves `text`, leaves before the save has landed, and opens Capture again. */
+  async function savedLate(
+    text: string,
+    then: (again: Live, land: () => Promise<void>) => Promise<void>,
+  ) {
+    const first = await mountCapture('/capture', { routes: true });
+    data.holdCreate = true;
+    await type(first, text);
+    await first.fire(first.textarea(), 'onKeyDown', keydown('Enter', { ctrl: true }));
+    await first.navigate('/inbox');
+    first.close();
+    const again = await mountCapture('/capture', { routes: true });
+    try {
+      expect(typed(again)).toBe(text); // not stored yet: it could still fail
+      await then(again, async () => {
+        data.holdCreate = false;
+        await act(async () => data.createWaits[0]?.());
+        await settle();
+      });
+    } finally {
+      again.close();
+    }
+  }
+
+  it.each([
+    ['takes it', false],
+    ['refuses it', true],
+  ])(
+    'live: a save that lands once Capture is open again takes its note from there too: the storage %s',
+    async (_storage, isRefused) => {
+      const { kept, refuse } = stubStorage();
+      refuse(isRefused);
+      await savedLate('Knee cut: pin the hip', async (again, land) => {
+        await land();
+        expect(typed(again)).toBe('');
+        expect(kept()).toBeNull();
+      });
+      expect(data.created).toHaveLength(1);
+    },
+  );
+
+  it('live: but never what was typed over it since, rested or not', async () => {
+    const { kept } = stubStorage();
+    for (const rested of [true, false]) {
+      data.createWaits = [];
+      await savedLate('Knee cut: pin the hip', async (again, land) => {
+        await type(again, 'A second note');
+        if (rested) again.hide('visibilitychange');
+        await land();
+        expect(typed(again)).toBe('A second note');
+        await again.navigate('/inbox');
+        expect(kept()).toMatchObject({ text: 'A second note' });
+      });
+      captureDraft.set(EMPTY_DRAFT);
+    }
+  });
+
+  it('live: a note typed in another window never takes the place of the one on screen', async () => {
+    const { kept } = stubStorage();
+    const here = await mountCapture('/capture');
+    try {
+      await type(here, 'Half guard: the underhook first');
+      here.hide('visibilitychange');
+      const there = { ...EMPTY_DRAFT, text: 'Typed in the other window' };
+      await act(async () => captureDraft.set(there));
+      expect(typed(here)).toBe('Half guard: the underhook first');
+      await act(async () => captureDraft.set(EMPTY_DRAFT)); // that one saved, not this one
+      expect(typed(here)).toBe('Half guard: the underhook first');
+      // Saved here, it leaves the other's alone.
+      await act(async () => captureDraft.set(there));
+      await here.fire(here.textarea(), 'onKeyDown', keydown('Enter', { ctrl: true }));
+      expect(typed(here)).toBe('');
+      expect(kept()).toMatchObject({ text: 'Typed in the other window' });
+    } finally {
+      here.close();
+    }
+  });
+
+  // What follows: the kept note in several windows, and under a late save (review 2026-12-30).
+
+  it('live: a save lets go of what it saved, never of what was typed since', async () => {
+    const { kept } = stubStorage();
+    const saved = 'Knee cut: pin the hip';
+    const first = await mountCapture('/capture', { routes: true });
+    data.holdCreate = true;
+    await type(first, saved);
+    await first.fire(first.textarea(), 'onKeyDown', keydown('Enter', { ctrl: true }));
+    await type(first, `${saved}. Ask about the underhook`);
+    await first.navigate('/inbox');
+    first.close();
+    const again = await mountCapture('/capture', { routes: true });
+    try {
+      data.holdCreate = false;
+      await act(async () => data.createWaits[0]?.());
+      await settle();
+      expect(data.created.map((c) => c.text)).toEqual([saved]);
+      expect(typed(again)).toBe(`${saved}. Ask about the underhook`);
+      expect(kept()).toMatchObject({ text: `${saved}. Ask about the underhook` });
+    } finally {
+      again.close();
+    }
+  });
+
+  it('live: on Capture still, what was typed on while it saved is the next note', async () => {
+    const { kept } = stubStorage();
+    const live = await mountCapture('/capture');
+    try {
+      data.holdCreate = true;
+      await type(live, 'Knee cut');
+      await live.fire(live.textarea(), 'onKeyDown', keydown('Enter', { ctrl: true }));
+      await type(live, 'Knee cut\nAsk about the underhook');
+      data.holdCreate = false;
+      await act(async () => data.createWaits[0]?.());
+      await settle();
+      expect(typed(live)).toBe('Ask about the underhook');
+      live.hide('pagehide');
+      expect(kept()).toMatchObject({ text: 'Ask about the underhook' });
+    } finally {
+      live.close();
+    }
+  });
+
+  it('live: a save that lands on the note a share went on with leaves the share, and its source', async () => {
+    const { kept } = stubStorage();
+    const page = await mountCapture('/capture');
+    try {
+      data.holdCreate = true;
+      await type(page, 'Knee cut');
+      await page.fire(page.textarea(), 'onKeyDown', keydown('Enter', { ctrl: true }));
+      page.hide('pagehide'); // the share opens a page of its own, over this one
+      const share = { title: 'Kimura', text: YOUTUBE_URL };
+      captureDraft.set({ text: `Knee cut\n${YOUTUBE_URL}`, share, hadImport: false });
+      await page.bringBack();
+      data.holdCreate = false;
+      await act(async () => data.createWaits[0]?.());
+      await settle();
+      expect(typed(page)).toBe(YOUTUBE_URL);
+      page.hide('pagehide');
+      expect(kept()).toEqual({ text: YOUTUBE_URL, share, hadImport: false });
+    } finally {
+      page.close();
+    }
+  });
+
+  it('live: gone on with in another window, the note is here as it is there, and leaves with it', async () => {
+    const { kept } = stubStorage();
+    const page = await mountCapture('/capture');
+    try {
+      await type(page, 'Underhook first');
+      page.hide('visibilitychange');
+      const share = { title: 'Kimura', text: YOUTUBE_URL };
+      await page.elsewhere({ text: 'Underhook first, then up', share, hadImport: false });
+      expect(typed(page)).toBe('Underhook first, then up');
+      await page.elsewhere(''); // saved there
+      expect(typed(page)).toBe('');
+      page.hide('pagehide');
+      expect(kept()).toBeNull();
+    } finally {
+      page.close();
+    }
+  });
+
+  it('live: an empty Capture takes up the note another window keeps, never writes over it unseen', async () => {
+    const { kept } = stubStorage();
+    const page = await mountCapture('/capture');
+    try {
+      await page.elsewhere('Ask coach about the knee shield');
+      expect(typed(page)).toBe('Ask coach about the knee shield');
+      await type(page, 'Ask coach about the knee shield ');
+      page.hide('pagehide');
+      expect(kept()).toMatchObject({ text: 'Ask coach about the knee shield ' });
+      // Emptied by hand down to a space: empty all the same.
+      await type(page, ' ');
+      expect(kept()).toBeNull();
+      await page.elsewhere('Frames');
+      expect(typed(page)).toBe('Frames');
+    } finally {
+      page.close();
+    }
+  });
+
+  it('live: another note written over it in the other window: this one stays, and emptied it takes nothing along', async () => {
+    const { kept } = stubStorage();
+    const page = await mountCapture('/capture');
+    try {
+      await type(page, 'Underhook first');
+      page.hide('visibilitychange');
+      await page.elsewhere('Ask coach about the knee shield');
+      expect(typed(page)).toBe('Underhook first');
+      for (const blank of ['', ' ', '\n']) {
+        await type(page, blank);
+        expect(kept(), JSON.stringify(blank)).toMatchObject({
+          text: 'Ask coach about the knee shield',
+        });
+      }
+    } finally {
+      page.close();
+    }
+  });
+
+  it('live: written over in the other window, then undone and saved there: it leaves this one too', async () => {
+    stubStorage();
+    const page = await mountCapture('/capture');
+    try {
+      await type(page, 'Underhook first');
+      page.hide('visibilitychange');
+      await page.elsewhere('Ask coach');
+      await page.elsewhere('Underhook first');
+      await page.elsewhere('');
+      expect(typed(page)).toBe('');
+    } finally {
+      page.close();
+    }
+  });
+
+  it('live: a note begun with a space or an empty line keeps them', async () => {
+    stubStorage();
+    const page = await mountCapture('/capture');
+    try {
+      for (const start of [' ', '\n', '\n- Knee cut']) {
+        await type(page, start);
+        expect(typed(page)).toBe(start);
+      }
+    } finally {
+      page.close();
+    }
+  });
+
+  it('live: a note this page alone has never goes with one saved in another window', async () => {
+    const { refuse } = stubStorage();
+    const page = await mountCapture('/capture');
+    try {
+      refuse();
+      await type(page, 'Only in this page');
+      page.hide('visibilitychange');
+      refuse(false);
+      await page.elsewhere('');
+      expect(typed(page)).toBe('Only in this page');
+    } finally {
+      page.close();
+    }
+  });
+
+  it('live: saved in another window while a sign-in stood over it, it is not back after it', async () => {
+    stubStorage();
+    const gate: SignInGate = { setAuthed: null };
+    const page = await mountCapture('/capture', { gate });
+    try {
+      await type(page, 'Underhook first');
+      await act(async () => gate.setAuthed?.(false));
+      await settle();
+      localStorage.setItem(CAPTURE_DRAFT_KEY, ''); // nobody listens under the sign-in
+      await act(async () => gate.setAuthed?.(true));
+      await settle();
+      expect(typed(page)).toBe('');
+    } finally {
+      page.close();
+    }
+  });
+
+  it('a kept note that does not read is no note', () => {
+    for (const raw of ['', 'not json', 'null', '[]', '{}', '{"text":7}', '{"text":"  "}']) {
+      vi.stubGlobal('localStorage', { getItem: () => raw, setItem: () => undefined });
+      expect(captureDraft.get(), raw).toEqual(EMPTY_DRAFT);
+    }
+    vi.stubGlobal('localStorage', {
+      getItem: () => '{"text":"Frames","share":{"title":1},"hadImport":"yes"}',
+      setItem: () => undefined,
+    });
+    expect(captureDraft.get()).toEqual({ text: 'Frames', share: null, hadImport: false });
   });
 });
 
@@ -1245,6 +1929,9 @@ describe('the saved panel, the video offer and the import error (C-5, SM-2)', ()
       expect(error.getAttribute('class')).toBe('cp-error');
       expect(error.textContent).toBe('That kind of file can’t be read. Use .md, .txt or .docx.');
       expect(dockOf(live).contains(error)).toBe(true);
+      // Read, and typing on: it goes (2026-12-29).
+      await live.fire(live.textarea(), 'onChange', { target: { value: 'K' } });
+      expect(live.els().some((el) => el.getAttribute('role') === 'alert')).toBe(false);
     } finally {
       live.close();
     }
@@ -1380,6 +2067,65 @@ describe('the saved panel, the video offer and the import error (C-5, SM-2)', ()
       expect(live.text()).not.toContain('The inbox screen');
       expect(data.toasts).toEqual([]);
       expect(data.updates).toEqual([]);
+    } finally {
+      live.close();
+    }
+  });
+
+  it('live: an imported file, or a shared text, begins the next note and leaves a panel that structures (2026-12-29)', async () => {
+    const live = await mountCapture('/capture');
+    const importFile = async (text: string): Promise<void> => {
+      const input = live.find((el) => el.getAttribute('class') === 'cp-file', 'the file input');
+      await live.fire(input, 'onChange', {
+        target: { files: [{ name: 'notes.txt', text: async () => text }] },
+      });
+    };
+    const save = (): Promise<void> =>
+      live.fire(live.textarea(), 'onKeyDown', keydown('Enter', { ctrl: true }));
+    try {
+      await live.fire(live.textarea(), 'onChange', { target: { value: 'Note A' } });
+      await save();
+      const [structure] = named(live, 'Structure now');
+      if (structure === undefined) throw new Error('no Structure now');
+      await live.fire(structure.el, 'onClick');
+      await importFile('Note B, from a file');
+      expect(reactProps(live.textarea()).value).toBe('Note B, from a file');
+      expect(live.text()).toContain('Saved to inbox');
+      expect(data.structure[0]?.signal?.aborted).toBe(false);
+      await live.navigate('/capture?text=Note%20C');
+      expect(reactProps(live.textarea()).value).toBe('Note B, from a file\nNote C');
+      expect(live.text()).toContain('Saved to inbox');
+      expect(data.structure[0]?.signal?.aborted).toBe(false);
+      // An idle panel goes, as before: B's own, with nothing asked of it.
+      await save();
+      await importFile('Note D');
+      expect(live.text()).not.toContain('Saved to inbox');
+    } finally {
+      live.close();
+    }
+  });
+
+  it('live: "View in inbox" leaves a read under way to the note’s own page, and it pulls nobody back (2026-12-29)', async () => {
+    const live = await mountCapture('/capture', { routes: true });
+    try {
+      await live.fire(live.textarea(), 'onChange', { target: { value: 'Note A' } });
+      await live.fire(live.textarea(), 'onKeyDown', keydown('Enter', { ctrl: true }));
+      const [structure] = named(live, 'Structure now');
+      const [view] = named(live, CAPTURE_COPY.view);
+      if (structure === undefined || view === undefined) throw new Error('no panel');
+      await live.fire(structure.el, 'onClick');
+      await live.fire(view.el, 'onClick');
+      expect(live.text()).toContain('The inbox screen');
+      expect(data.structure[0]?.signal?.aborted).toBe(false);
+      await live.navigate('/capture');
+      await live.fire(live.textarea(), 'onChange', { target: { value: 'Note B' } });
+      await act(async () => {
+        data.structure[0]?.resolve({ entries: [] });
+      });
+      await settle();
+      expect(data.updates.map((update) => update.proposal)).toEqual(['{"entries":[]}']);
+      expect(live.text()).not.toContain('The inbox screen');
+      expect(reactProps(live.textarea()).value).toBe('Note B');
     } finally {
       live.close();
     }
@@ -1625,14 +2371,61 @@ describe('AttachVideoSheet (C-6)', () => {
     expect(attachRows([])).toEqual([]);
   });
 
-  it('nothing to attach it to yet, or nothing by that name: a line says which', () => {
+  it('nothing to attach it to yet: a line says so, and no list', () => {
     data.rows = { positions: [], techniques: [] };
     expect(render()).toContain(
-      `<p class="cp-attach__empty" role="status">${CAPTURE_COPY.attachEmpty}</p>`,
+      `<p class="cp-attach__line" role="status">${CAPTURE_COPY.attachEmpty}</p>`,
     );
-    expect(code(SHEET_TSX, 'AttachVideoSheet.tsx')).toContain(
-      "{query.trim() === '' ? CAPTURE_COPY.attachEmpty : CAPTURE_COPY.attachNone}",
-    );
+    expect(render()).not.toContain('k-card');
+  });
+
+  it('live: the list says where it stops, finds the rest by name, and says when nothing has it (3.9)', async () => {
+    data.plainSheet = true;
+    data.rows = {
+      positions: [position('mount', 'Mount', 0)],
+      techniques: Array.from({ length: 60 }, (_, n) =>
+        technique(`t${n}`, 'mount', n === 59 ? 'Entry to SLX' : `Move ${n}`, n),
+      ),
+    };
+    const live = await mountCapture('/capture');
+    const ask = (query: string): Promise<void> =>
+      live.fire(
+        live.find(
+          (el) => el.getAttribute('class')?.includes('k-search__input') === true,
+          'search field',
+        ),
+        'onChange',
+        { target: { value: query } },
+      );
+    const texts = (name: string): (string | null)[] =>
+      live
+        .els()
+        .filter((el) => (el.getAttribute('class') ?? '').split(' ').includes(name))
+        .map((el) => el.textContent);
+    const rows = () => texts('k-row__primary');
+    const lines = () => texts('cp-attach__line');
+    try {
+      await live.fire(live.textarea(), 'onChange', { target: { value: YOUTUBE_URL } });
+      await live.fire(
+        live.find((el) => el.localName === 'button' && el.textContent === 'Attach', 'Attach'),
+        'onClick',
+      );
+      expect(rows()).toHaveLength(40);
+      expect(lines()).toEqual(['21 more. Search to see the rest.']);
+      await ask('move');
+      expect(lines()).toEqual(['19 more. Add a word to see the rest.']);
+      await ask('single leg x');
+      expect(rows()).toEqual(['Entry to SLX']);
+      expect(lines()).toEqual([]);
+      await ask('entrt slx');
+      expect(rows()).toEqual(['Entry to SLX']);
+      expect(lines()).toEqual([CAPTURE_COPY.attachNear]);
+      await ask('zzzz');
+      expect(rows()).toEqual([]);
+      expect(lines()).toEqual([CAPTURE_COPY.attachNone]);
+    } finally {
+      live.close();
+    }
   });
 
   it('source: ListRow with indent/strong by kind; the inline paddingLeft / fontWeight are gone', () => {

@@ -217,7 +217,8 @@ export default function OffmatScreen() {
         frame = requestAnimationFrame(attempt);
         return;
       }
-      const target = log?.parentElement ?? document.getElementById(`om-sess-${focus}`);
+      // The whole card: the session's name first, its log under it.
+      const target = document.getElementById(`om-sess-${focus}`);
       if (target !== null) scrollUnderTabs(target);
       log?.focus({ preventScroll: true });
       setFocus(null);
@@ -274,6 +275,7 @@ export default function OffmatScreen() {
   return (
     <Screen
       title={inSession ? undefined : COPY.title}
+      pageTitle={COPY.title}
       subtitle={inSession ? undefined : COPY.subtitle}
       back={inSession ? undefined : { onBack }}
       variant={inSession ? 'session' : 'default'}
@@ -312,8 +314,8 @@ export default function OffmatScreen() {
         </div>
       )}
       {data === undefined ? (
-        <div className="om-loading" role="status" aria-label={COPY.loading}>
-          <Spinner />
+        <div className="om-loading">
+          <Spinner label={COPY.loading} />
         </div>
       ) : view === 'week' ? (
         <WeekView

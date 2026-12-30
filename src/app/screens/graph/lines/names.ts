@@ -10,6 +10,13 @@ import { textWidth, wrapped } from '../layout/text';
 /** Under, over, right, left. */
 export type Side = 'b' | 't' | 'r' | 'l';
 
+/**
+ * A name's side, and its station's due count with it: on the corner away from
+ * the name, or with a `-` on the other one away from it, where a neighbour is
+ * in the way of the first (graph.css `.n-due`).
+ */
+export type Place = Side | `${Side}-`;
+
 /** A name on the overview, in screen px (graph.css `.n-name`). */
 const NAME = { maxW: 96, line: 1.2, gap: 4 } as const;
 
@@ -34,7 +41,8 @@ export function nameSize(name: string, px: number): { w: number; h: number } {
 }
 
 /** Where the name of a station sits on the overview, in flow px. */
-export function nameBox(s: XY, size: { w: number; h: number }, side: Side, zoom: number): Rect {
+export function nameBox(s: XY, size: { w: number; h: number }, at: Place, zoom: number): Rect {
+  const side = at[0];
   const w = size.w / zoom;
   const h = size.h / zoom;
   const gap = NAME.gap / zoom;

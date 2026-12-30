@@ -43,6 +43,7 @@ import { Cue } from '../../ui/kit/Cue';
 import { Dock } from '../../ui/kit/Dock';
 import { GradeRow } from '../../ui/kit/GradeRow';
 import { Reveal } from '../../ui/kit/Reveal';
+import { pressesSave } from '../../ui/kit/enterKey';
 import { Situation } from '../../ui/kit/Situation';
 import { TextLink } from '../../ui/kit/TextLink';
 import { useFinePointer } from '../../ui/hooks/useFinePointer';
@@ -52,6 +53,7 @@ import { isOnMap } from '../../../shared/graph';
 import type { RecallGrade } from '../../../shared/types';
 import { CARD_COPY, type Situation as Question } from '../../../shared/situation';
 import { isQuality, previewGrade, type Quality } from '../../../shared/srs';
+import { keepOpenCard, leaveOpenCard, openCard } from './reviewDraft';
 import { cardFront, GRADES } from './reviewLogic';
 // F6b's canonical decision-tree renderer — one renderer over the shared AST
 // (a review-local duplicate would drift when the markdown grammar grows).
@@ -104,14 +106,19 @@ export function ReviewCard({
   onMap,
 }: ReviewCardProps) {
   const finePointer = useFinePointer();
-  const [revealed, setRevealed] = useState(false);
-  const [text, setText] = useState('');
-  const [ai, setAi] = useState<AiState>({ status: 'idle' });
+  // As it was left, when a link of its own was followed and Back brought it up again.
+  const [opened] = useState(() => openCard(card));
+  const [revealed, setRevealed] = useState(opened.revealed);
+  const [text, setText] = useState(opened.text);
+  const [ai, setAi] = useState<AiState>(opened.ai);
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     return () => abortRef.current?.abort();
   }, []);
+
+  useEffect(() => keepOpenCard(card, { revealed, text, ai }), [card, revealed, text, ai]);
+  useEffect(() => () => leaveOpenCard(card), [card]);
 
   const checkRecall = async (): Promise<void> => {
     const recalled = text.trim();
@@ -267,6 +274,13 @@ export function ReviewCardFront({
         rows={2}
         value={text}
         onChange={(e) => onText(e.target.value)}
+        // Ctrl / ⌘ + Enter: the button under it, whichever it is.
+        onKeyDown={(e) => {
+          if (!pressesSave(e)) return;
+          e.preventDefault();
+          if (checkable) onCheck();
+          else onReveal();
+        }}
         placeholder={byName ? CARD_COPY.keyPointsPlaceholder : CARD_COPY.askPlaceholder}
         aria-labelledby={askId}
         autoFocus={autoFocus}

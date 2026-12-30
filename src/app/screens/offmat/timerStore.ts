@@ -14,10 +14,11 @@
  *   `recover` for a recovery or a transition, `finish` at the end.
  *
  * The programme and its settings are per-device preferences
- * (`matmind.offmat-timer`); the sound switch is `matmind.offmat-sound`.
+ * (`matmind.offmat-timer`); the sound switch is `matmind.offmat-sound`. The
+ * run itself is kept on the device too (timerRun.ts), so a reload finds it
+ * where it was, paused.
  */
 import { useSyncExternalStore } from 'react';
-import type { OffSessionId } from '../../../shared/offmatEntry';
 import {
   playTones,
   primeAudio,
@@ -39,6 +40,7 @@ import type {
   TimerStatus,
   TimerView,
 } from './timerEngine';
+import { readKeptRun, writeKeptRun, type HeldRun, type TimerTarget } from './timerRun';
 
 // ─── Preferences ─────────────────────────────────────────────────────────────
 
@@ -99,11 +101,6 @@ function segmentHaptic(seg: Segment): HapticKind | null {
 
 // ─── State ───────────────────────────────────────────────────────────────────
 
-export interface TimerTarget {
-  monday: string;
-  session: OffSessionId;
-}
-
 interface StoreState {
   preset: PresetId;
   configs: TimerConfigs;
@@ -150,7 +147,34 @@ function build(preset: PresetId, configs: TimerConfigs, lastForce: LastForce): T
   return engine.initialState(engine.buildSegments(preset, configs, lastForce));
 }
 
+/**
+ * The board of a run taken up again; null when its programme has no such step.
+ * The settings are its own programme's: the others' may have changed since.
+ */
+function boardOf(run: HeldRun): StoreState | null {
+  const { preset, lastForce, target, startedAt } = run;
+  const configs = { ...timerPrefs.get().configs, [preset]: run.configs[preset] };
+  const machine = engine.pausedAt(engine.buildSegments(preset, configs, lastForce), run);
+  return machine === null
+    ? null
+    : {
+        preset,
+        configs,
+        lastForce,
+        machine,
+        target,
+        logged: false,
+        startedAt,
+        endSeen: false,
+        boardHidden: false,
+      };
+}
+
 function current(): StoreState {
+  if (state === null) {
+    const run = readKeptRun(Date.now());
+    state = run === null ? null : boardOf(run);
+  }
   if (state === null) {
     const prefs = timerPrefs.get();
     state = {
@@ -281,6 +305,7 @@ function apply(transition: engine.Transition, now: number): void {
   // Re-aim the cues from where the session now is (a resume, a new segment,
   // the end — tones already played are past; the future ones are replaced).
   scheduleCues(now);
+  if (transition.events.length > 0) keepRun(now);
   publish(now, true);
 }
 
@@ -302,8 +327,31 @@ function underWay(s: StoreState): boolean {
   return s.machine.status === 'running' || s.machine.status === 'paused';
 }
 
+/** Ended with something to log, and not in the week yet (a breathing has nothing). */
+const toLog = (s: Pick<TimerSnapshot, 'status' | 'preset' | 'logged'>): boolean =>
+  s.status === 'done' && !s.logged && engine.PRESET_KIND[s.preset] !== null;
+
+/** The run on the board, paused at `now`; null when it holds none that would be missed. */
+function heldRun(s: StoreState, now: number): HeldRun | null {
+  const { preset, configs, lastForce, target, startedAt, logged } = s;
+  // In the week already, even taken a step back since: nothing to log twice.
+  if (startedAt === null || logged) return null;
+  // A tick may be late: the step it is really at.
+  const machine = engine.pause(engine.tick(s.machine, now).state, now);
+  const { index, segAcc, totalAcc, status } = machine;
+  if (status !== 'paused' && !toLog({ status, preset, logged })) return null;
+  return { preset, configs, lastForce, target, startedAt, index, segAcc, totalAcc };
+}
+
+/** What a reload would lose, on the device; an end you have left is no session any more. */
+function keepRun(now: number): void {
+  const s = current();
+  writeKeptRun(s.endSeen ? null : heldRun(s, now), now);
+}
+
 /** Reset the session to the current programme and settings. */
 function rebuild(now: number): void {
+  writeKeptRun(null, now);
   cancelCues();
   const s = current();
   s.machine = build(s.preset, s.configs, s.lastForce);
@@ -426,6 +474,7 @@ export const timer = {
   pause(now: number): void {
     cancelCues();
     current().machine = engine.pause(current().machine, now);
+    keepRun(now);
     publish(now, true);
   },
   toggle(now: number): void {
@@ -449,10 +498,40 @@ export const timer = {
     const seg = m.segments[m.index];
     if (m.status === 'running' && seg !== undefined) cueSegment(seg);
     scheduleCues(now);
+    keepRun(now);
     publish(now, true);
   },
   reset(now: number): void {
     rebuild(now);
+  },
+  /**
+   * The run on the board, as `takeUp` gives it back; null when taking it off
+   * loses nothing: not started, in the week already, a breathing that ended.
+   */
+  hold(now: number): HeldRun | null {
+    return heldRun(current(), now);
+  },
+  /**
+   * An Undo: `run` is on the board again, paused where it was. Gives back, as
+   * `hold` does, the one begun since that it takes the place of.
+   */
+  takeUp(run: HeldRun, now: number): HeldRun | null {
+    const board = boardOf(run);
+    if (board === null) return null;
+    const instead = timer.hold(now);
+    cancelCues();
+    state = { ...board, boardHidden: current().boardHidden };
+    savePrefs(state);
+    keepRun(now);
+    publish(now, true);
+    return instead;
+  },
+  /**
+   * The page goes: it may not come back. One that does not run was kept as it
+   * stopped: written again, it would undo what another tab did with it since.
+   */
+  keep(now: number): void {
+    if (timer.isRunning()) keepRun(now);
   },
   setDone(now: number): void {
     primeAudio();
@@ -486,6 +565,7 @@ export const timer = {
     const s = current();
     if (s.startedAt !== startedAt || s.machine.status !== 'done') return false;
     s.logged = true;
+    keepRun(now);
     publish(now, true);
     return true;
   },
@@ -498,6 +578,7 @@ export const timer = {
     const s = current();
     if (s.machine.status !== 'done' || s.endSeen) return;
     s.endSeen = true;
+    keepRun(now);
     publish(now, true);
   },
   /** The Timer view hides at its own address: whether it was left, the next one to show tells. */
@@ -532,23 +613,22 @@ export function useTimer(): TimerSnapshot {
  */
 export const timerInSession = (): boolean => {
   const snap = timer.getSnapshot();
-  return (
-    snap.status === 'running' ||
-    snap.status === 'paused' ||
-    (snap.status === 'done' &&
-      !snap.logged &&
-      !snap.endSeen &&
-      engine.PRESET_KIND[snap.preset] !== null)
-  );
+  return snap.status === 'running' || snap.status === 'paused' || (toLog(snap) && !snap.endSeen);
 };
 
 export function useTimerInSession(): boolean {
   return useSyncExternalStore(timer.subscribe, timerInSession, timerInSession);
 }
 
-/** Test seam: forget the session (the next read rebuilds it from the prefs). */
-export function resetTimerForTesting(): void {
+/** Test seam: what a reload does — the next read finds the run the device kept. */
+export function reloadTimerForTesting(): void {
   cancelCues();
   state = null;
   snapshot = null;
+}
+
+/** Test seam: forget the session (the next read rebuilds it from the prefs). */
+export function resetTimerForTesting(): void {
+  reloadTimerForTesting();
+  writeKeptRun(null, 0);
 }

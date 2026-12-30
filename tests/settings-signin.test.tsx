@@ -10,7 +10,8 @@
  *    used to add "check your connection" over it (run 5, SettingsScreen.tsx:415).
  * 3. A StorageManager without `estimate()` (Safari before 17) hides the
  *    storage row: the call threw in an effect and Settings showed the crash
- *    card on every visit (run 5, SettingsScreen.tsx:478).
+ *    card on every visit (run 5, SettingsScreen.tsx:478). With one, the row
+ *    keeps its place while the browser counts.
  */
 import { act } from 'react';
 import { MemoryRouter } from 'react-router';
@@ -83,6 +84,8 @@ const IDLE = { state: 'idle', pending: 0, deadLettered: 0 } as const;
 
 async function mountSettings(): Promise<{
   button: (label: string) => FakeElement;
+  /** Every element, in document order. */
+  els: () => FakeElement[];
   dispatched: Event[];
   cleanup: () => void;
 }> {
@@ -124,6 +127,7 @@ async function mountSettings(): Promise<{
   };
   return {
     button,
+    els: () => [...container.walk()],
     dispatched,
     cleanup: () => {
       act(() => root.unmount());
@@ -213,6 +217,40 @@ describe('the storage estimate', () => {
       process.off('uncaughtException', onError);
       vi.unstubAllGlobals();
       vi.restoreAllMocks();
+    }
+  });
+
+  it('its line is held while the browser counts, and given back when it will not say', async () => {
+    for (const outcome of ['counted', 'refused'] as const) {
+      let answer: () => void = () => undefined;
+      vi.stubGlobal('navigator', {
+        storage: {
+          estimate: () =>
+            new Promise((resolve, reject) => {
+              answer = () =>
+                outcome === 'counted'
+                  ? resolve({ usage: 2_000_000, quota: 10_000_000_000 })
+                  : reject(new Error('private mode'));
+            }),
+        },
+      });
+      const { els, cleanup } = await mountSettings();
+      try {
+        const hint = (): FakeElement | undefined =>
+          els().find((e) => e.textContent === SETTINGS_COPY.downloadHint);
+        const after = (): FakeElement | null =>
+          (hint()?.parentElement?.lastChild ?? null) as FakeElement | null;
+        expect(after()?.getAttribute('class')).toBe('st-note st-await--all');
+        await act(async () => {
+          answer();
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        });
+        expect(after()?.getAttribute('class')).toBe('st-note');
+        expect(after()?.textContent.startsWith('This device uses')).toBe(outcome === 'counted');
+      } finally {
+        cleanup();
+        vi.unstubAllGlobals();
+      }
     }
   });
 });

@@ -16,10 +16,10 @@
  * (this position preselected), `?edit=<techniqueId>` → technique editor (id
  * URL-encoded in links; useSearchParams decodes on read). Opening and closing
  * go through useEditorParams (useLibraryNav.ts), which keeps the list's own
- * `?q=` / `?sort=`. The view only OPENS them: `PositionEditors` renders them,
- * from LibraryScreen's editors slot — the view itself sits at a different
- * place in the tree in each layout, so an editor inside it would remount,
- * and lose a dirty draft, whenever the window crosses 840 px.
+ * `?q=` / `?sort=`. The view only OPENS them: LibraryScreen renders them, in
+ * its editors slot — the view itself sits at a different place in the tree in
+ * each layout, so an editor inside it would remount, and lose a dirty draft,
+ * whenever the window crosses 840 px.
  *
  * `positionId` arrives DECODED: the router decodes the param (ids contain
  * '/', '&', '.', even '%'), and LibraryScreen passes it on as is (nav.ts).
@@ -53,8 +53,6 @@ import { usePositionDetail } from './libraryData';
 import type { TechniqueListEntry } from './libraryData';
 import { listSearch, techniqueDisplayName, techniquePath } from './libraryLogic';
 import { NotesPreview } from './NotesPreview';
-import { PositionEditor } from './PositionEditor';
-import { TechniqueEditor } from './TechniqueEditor';
 import { useEditorParams } from './useLibraryNav';
 import './library.css';
 
@@ -193,7 +191,7 @@ export function LibraryPositionView({
       <EmptyState
         icon={BookOpen}
         title="Position not found"
-        body="It may have been renamed or deleted on another device."
+        body="It may have been deleted on another device."
         action={
           <Button variant="secondary" onClick={() => void navigate(listHref)}>
             Back to Library
@@ -291,46 +289,5 @@ export function LibraryPositionView({
       </section>
     </>,
     { title: position.name, subtitle: positionKindLabel(position), actions },
-  );
-}
-
-export interface PositionEditorsProps {
-  /** The open position (decoded, and live — LibraryScreen renders this only then). */
-  positionId: string;
-  /** Where a deleted position's page goes: the list, with its `?q=` / `?sort=`. */
-  listHref: string;
-}
-
-/**
- * The position route's editors (`?editpos=1`, `?new=1`, `?edit=<id>` — see the
- * header). LibraryScreen renders them in its editors slot, which keeps one
- * place in the tree in both layouts: rotating a tablet, unfolding a phone or
- * resizing a window across 840 px keeps an open editor and its draft.
- */
-export function PositionEditors({ positionId, listHref }: PositionEditorsProps) {
-  const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const editor = useEditorParams();
-  const editTechniqueId = searchParams.get('edit');
-  return (
-    <>
-      {searchParams.get('editpos') === '1' && (
-        <PositionEditor
-          positionId={positionId}
-          onClose={editor.close}
-          onDeleted={() => void navigate(listHref, { replace: true })}
-        />
-      )}
-      {searchParams.get('new') === '1' && (
-        <TechniqueEditor defaultPositionId={positionId} onClose={editor.close} />
-      )}
-      {editTechniqueId !== null && editTechniqueId !== '' && (
-        <TechniqueEditor
-          techniqueId={editTechniqueId}
-          defaultPositionId={positionId}
-          onClose={editor.close}
-        />
-      )}
-    </>
   );
 }

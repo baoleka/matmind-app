@@ -394,7 +394,15 @@
   gap: var(--sp-3);
 }
 
+.t-concept__go {
+  flex: none;
+  align-self: center;
+  margin-left: calc(var(--sp-2) * -1);
+  color: var(--text-3);
+}
+
 .t-concept__name {
+  flex: 1;
   font-size: var(--fs-ui);
   line-height: var(--lh-ui);
   font-weight: 600;
@@ -464,6 +472,11 @@
 
 .t-line__stop--tap {
   cursor: pointer;
+}
+
+.t-line__stop--tap:active .t-line__name {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 /* A station is the map's: a rounded sign in ink, hollow. */

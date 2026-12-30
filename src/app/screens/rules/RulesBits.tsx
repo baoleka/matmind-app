@@ -59,11 +59,15 @@ export function VerdictBadge({
 export function SourceLine({ src }: { src: SourceRef }) {
   if (!isRuleDocId(src.doc)) return <p className="ru-source">{src.loc}</p>;
   const doc = RULE_DOCS[src.doc];
+  const last = doc.title.lastIndexOf(' ') + 1;
   return (
     <p className="ru-source">
       <a href={doc.url} target="_blank" rel="noopener noreferrer" className="ru-source__link">
-        {doc.title}
-        <Icon icon={ExternalLink} size={16} />
+        {doc.title.slice(0, last)}
+        <span className="ru-source__end">
+          {doc.title.slice(last)}
+          <Icon icon={ExternalLink} size={16} />
+        </span>
       </a>
       <span aria-hidden="true"> · </span>
       {src.loc}

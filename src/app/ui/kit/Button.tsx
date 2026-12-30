@@ -16,7 +16,10 @@ export interface ButtonProps {
   full?: boolean;
   /** 56px hero size. */
   size?: 'md' | 'lg';
-  /** Shows an inline spinner and disables interaction. */
+  /**
+   * At work: an inline spinner, and a tap (or a second Enter in its form) does
+   * nothing. It keeps its focus, as `ariaDisabled` does.
+   */
   loading?: boolean;
   ariaLabel?: string;
   /** Id of the line that says more than the label (`aria-describedby`), as on Toggle. */
@@ -54,13 +57,15 @@ export function Button({
     <button
       type={type}
       className={classes}
-      disabled={disabled || loading}
+      disabled={disabled}
       aria-label={ariaLabel}
       aria-describedby={describedBy}
       aria-busy={loading || undefined}
-      aria-disabled={ariaDisabled || undefined}
-      onClick={() => {
-        if (ariaDisabled) return;
+      aria-disabled={ariaDisabled || loading || undefined}
+      onClick={(event) => {
+        // Enter in a field presses its form's button: this holds that back too.
+        if (loading) event.preventDefault();
+        if (ariaDisabled || loading) return;
         haptic('tick');
         onClick?.();
       }}

@@ -287,6 +287,8 @@ export function PositionCardBody({ card, arranging, dispatch }: PositionCardBody
       <Under card={card} />
       {card.focus === null ? (
         <LeadsTo
+          // A row of its own per station: it starts at its beginning.
+          key={card.id}
           destinations={card.leadsTo}
           onGo={(id) => {
             haptic('tick');

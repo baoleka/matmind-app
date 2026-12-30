@@ -318,6 +318,7 @@ export function Stepper({ label, value, fallback, min, max, write, fewer, more }
   const atMax = shown >= max;
   const go = (delta: number): void => {
     if ((delta < 0 && atMin) || (delta > 0 && atMax)) return;
+    haptic('tick');
     const next = Math.min(max, Math.max(min, shown + delta));
     step.run(next, () => write(next));
   };

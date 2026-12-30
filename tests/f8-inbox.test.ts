@@ -486,6 +486,20 @@ describe('buildApplyPlan', () => {
     expect(apply.acceptedCount).toBe(0);
   });
 
+  it('a position deleted while its preview was open is made again: no card under a grave (review 2026-12-30)', () => {
+    const entries = [{ action: 'new' as const, name: 'Leg Drag', notesMd: '- Pull it across' }];
+    const plan = buildMergePlan(
+      { targets: [{ positionId: 'half_guard_bottom', entries }], summary: '' },
+      [halfGuard],
+      [],
+    );
+    const apply = buildApplyPlan(plan, [{ ...halfGuard, deleted_at: T0 }], []);
+    const [made] = apply.positions;
+    expect(made).toMatchObject({ name: halfGuard.name, kind: halfGuard.kind });
+    expect(made?.id).not.toBe(halfGuard.id);
+    expect(apply.techniques.map((row) => row.position_id)).toEqual([made?.id]);
+  });
+
   it('suffixes new technique ids against ALL known ids, including tombstones', () => {
     const dead = technique('knee_cut_2', 'half_guard_bottom', 'Knee Cut 2', { deleted_at: T0 });
     const halfGuardTop = position('half_guard_top', 'Half Guard Top');

@@ -457,8 +457,41 @@ describe('rings never inherit the retrievability opacity (WCAG 1.4.11 / 2.4.7)',
     // So does a stop's rim, over the line it is on.
     const { mark } = stopParts(flowRoot('region'), ['is-dim']);
     expect(on('opacity', mark)).toBeNull();
-    expect(on('border', mark)).toContain('calc(var(--dim) * 100%), var(--map)');
-    expect(on('background', mark)).toBe('var(--station)');
+    expect(on('border', mark)).toBe('3px solid var(--n-rim)');
+    expect(on('--n-rim', mark)).toContain('calc(var(--dim) * 100%), var(--map)');
+    expect(on('background', mark)).toMatch(/^radial-gradient\(closest-side, var\(--station\) /);
+  });
+
+  it('no hairline circle between a rim and its inside: the ground ends in the rim’s own colour', () => {
+    // The two are separate boxes that meet: the last half px of the ground
+    // showed through the smoothed edges of both.
+    for (const inner of [[], ['is-dim'], ['is-ghost'], ['is-selected']]) {
+      const { mark } = stopParts(flowRoot('region', 'is-tour'), inner);
+      expect(on('background', mark), inner.join()).toBe(
+        'radial-gradient(closest-side, var(--station) calc(100% - 0.5px), var(--n-rim))',
+      );
+      // Whatever recolours the rim recolours that edge: nothing sets it apart.
+      expect(on('border-color', mark), inner.join()).toBeNull();
+    }
+    const ghost = stopParts(flowRoot('region', 'is-tour'), ['is-ghost']).mark;
+    expect(on('--n-rim', ghost)).toBe('color-mix(in oklab, var(--hue) 60%, var(--map))');
+  });
+
+  it('a selected technique’s name stands off its ring, at every ring width', () => {
+    // The button's own padding leaves 6 px between the disc and the name.
+    const room = (tier: Tier, inner: readonly string[]) =>
+      on('margin-inline', stopParts(flowRoot(tier), inner).label);
+    expect(room('region', [])).toBeNull();
+    expect(room('detail', [])).toBeNull();
+    // 4.5 px of ring at Region; at Detail the ease ring (1 to 4 px) is under it.
+    expect(room('region', ['is-selected'])).toBe('3px');
+    expect(on('box-shadow', stopParts(flowRoot('region'), ['is-selected']).mark)).toContain(
+      '0 0 0 4.5px var(--text-1)',
+    );
+    expect(room('detail', ['is-selected'])).toBe('calc(var(--ring) * 1px + 2px)');
+    expect(on('box-shadow', stopParts(flowRoot('detail'), ['is-selected']).mark)).toContain(
+      '0 0 0 calc(var(--ring) * 1px + 4px) var(--text-1)',
+    );
   });
 
   it('the tour ghost fades the disc and the name, never the button that draws the focus ring', () => {
@@ -950,6 +983,7 @@ describe('Graph v2 runtime channels block (tokens.css)', () => {
       ['--ripple', 'var(--text-3)'],
       ['--fill-h', '0%'],
       ['--fill-base', 'var(--surface)'],
+      ['--n-rim', 'var(--hue)'],
       ['--lv', '1'],
       ['--g-line', '6px'],
       ['--g-rim', '10px'],

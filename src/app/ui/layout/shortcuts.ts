@@ -81,6 +81,9 @@ export const SEARCH_KEY = '/';
 /** The key that opens the shortcuts sheet (`e.key`, so an unshifted `?` layout works too). */
 export const HELP_KEY = '?';
 
+/** The main button of what you are typing (`isSaveChord`, kit/enterKey.ts). */
+const SAVE_CHORD = 'Control+Enter / Meta+Enter';
+
 export const SHORTCUTS: readonly Shortcut[] = [
   ...NAV_LABELS.map(([second, label]): Shortcut => ({
     keys: `${NAV_CHORD} ${second}`,
@@ -108,8 +111,11 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { keys: 'ArrowLeft', label: 'Chain tour: previous', scope: 'graph' },
   { keys: 'p / l', label: 'Chain tour: auto-pacing / loop', scope: 'graph' },
   { keys: 'h / n', label: 'Chain tour: mark hit / miss', scope: 'graph' },
+  { keys: SAVE_CHORD, label: 'Typed recall: check it, or reveal', scope: 'review' },
   { keys: '0 / 1 / 2 / 3 / 4 / 5', label: 'Grade the card', scope: 'review' },
-  { keys: 'Control+Enter / Meta+Enter', label: 'Capture: save the draft', scope: 'screen' },
+  { keys: SAVE_CHORD, label: 'Capture: save the draft', scope: 'screen' },
+  { keys: SAVE_CHORD, label: 'Card or position editor: save', scope: 'screen' },
+  { keys: 'ArrowDown / ArrowUp', label: 'Search: move through the results', scope: 'screen' },
   {
     keys: '1 / 2 / 3 / 4',
     label: 'Rules drill: pick an answer (then Enter: next question)',
@@ -119,8 +125,8 @@ export const SHORTCUTS: readonly Shortcut[] = [
 
 /**
  * Where each scope is active, in the sheet's words. `screen` is for a single
- * screen's own keys (Capture's Ctrl / ⌘ + Enter, bound on its draft); a
- * scope with no binding is not shown.
+ * screen's own keys (Capture's Ctrl / ⌘ + Enter, bound on its draft; an
+ * editor's; the search's arrows); a scope with no binding is not shown.
  */
 export const SCOPE_LABELS: Readonly<Record<ShortcutScope, string>> = {
   global: 'Everywhere',

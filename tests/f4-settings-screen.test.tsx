@@ -14,8 +14,10 @@ import { act, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { HAPTIC_PATTERNS } from '../src/app/pwa/haptics';
 import SettingsScreen from '../src/app/screens/settings/SettingsScreen';
 import { AccountSection, passwordProblem } from '../src/app/screens/settings/AccountSection';
+import { weeklyTarget } from '../src/app/screens/settings/settingsStore';
 import {
   hapticsHint,
   resyncBlockReasons,
@@ -25,6 +27,11 @@ import {
 import { SettingsStats, statTiles } from '../src/app/screens/settings/StatsSection';
 import { BlockedReasons } from '../src/app/screens/settings/SyncSection';
 import { computeSrsStats } from '../src/app/screens/settings/settingsLogic';
+import {
+  DEFAULT_WEEKLY_TARGET,
+  WEEKLY_TARGET_MAX,
+  WEEKLY_TARGET_MIN,
+} from '../src/shared/constants';
 import { PROFILE_BELTS, type ProfileBelt } from '../src/shared/offmatEntry';
 import { getTextSize, setTextSize } from '../src/app/screens/settings/textSizeStore';
 import { setHapticsEnabled } from '../src/app/screens/settings/hapticsStore';
@@ -39,6 +46,7 @@ import type {
   SyncStatus,
   TechniqueRow,
 } from '../src/shared/types';
+import { cascadedValue, type ElementModel } from './helpers/cssCascade';
 import { installFakeDom, reactProps, type FakeElement } from './helpers/fakeDom';
 import { code } from './helpers/staticImports';
 import { entryKind, listDir } from './helpers/walk';
@@ -425,11 +433,30 @@ describe('Stats: tiles, mastery chips, Hardest 5 (S-5..S-7)', () => {
       new Date().toISOString(),
     );
 
-  it('while loading: a note, no tiles and no Hardest 5', () => {
-    const html = renderSettings();
-    expect(text(section(html, 'Stats'))).toContain('Loading…');
-    expect(html).not.toContain('st-stats');
-    expect(html).not.toContain('>Hardest 5<');
+  it('while loading: the same boxes, so nothing under them moves when the figures land', () => {
+    // A line, "Loading…", stood there: Account, Danger zone and About went down
+    // by 680 px under a finger already on its way to them.
+    const boxes = (html: string): number[] =>
+      [/class="st-stat"/g, /class="st-mastery__chip"/g, /class="k-row k-row--tappable"/g].map(
+        (one) => count(section(html, 'Stats') + section(html, 'Hardest 5'), one),
+      );
+    const waiting = renderSettings();
+    data.inputs = INPUTS;
+    expect(boxes(waiting)).toEqual([5, 5, 5]);
+    expect(boxes(waiting)).toEqual(boxes(renderSettings()));
+    // Held out of sight: no figure is read, or read out, that is not one.
+    expect(waiting).toMatch(/<section class="st-await" aria-busy="true"><h2[^>]*>Stats</);
+    expect(waiting).toMatch(/<section class="st-await st-await--all"><h2[^>]*>Hardest 5</);
+    const stats: ElementModel = { tag: 'section', classes: ['st-await'] };
+    for (const figure of ['st-stat__value', 'st-mastery__count']) {
+      const at = (parent?: ElementModel): string | null =>
+        cascadedValue(SETTINGS_CSS, 'visibility', { tag: 'span', classes: [figure], parent });
+      expect(at(stats), figure).toBe('hidden');
+      expect(at(), figure).toBeNull();
+    }
+    expect(
+      cascadedValue(SETTINGS_CSS, 'visibility', { tag: 'section', classes: ['st-await--all'] }),
+    ).toBe('hidden');
   });
 
   it('five .st-stat tiles in the legacy order, and no ListRow inside .st-stats', () => {
@@ -527,9 +554,9 @@ describe('Stats: tiles, mastery chips, Hardest 5 (S-5..S-7)', () => {
     );
     expect(count(html, /class="st-stat"/g)).toBe(5);
     expect(count(html, /class="k-row k-row--tappable"/g)).toBe(5);
-    expect(
-      renderToStaticMarkup(<SettingsStats stats={null} onOpenTechnique={() => undefined} />),
-    ).toContain('<p class="st-note">Loading…</p>');
+    // Read: nothing of it is held back any more.
+    expect(html).not.toContain('st-await');
+    expect(html).not.toContain('aria-busy');
   });
 });
 
@@ -937,8 +964,57 @@ describe('the weekly-target stepper keeps its contract (S-9)', () => {
       /<button type="button" class="k-iconbtn" aria-label="Fewer days">[\s\S]*?lucide-minus[\s\S]*?<strong class="k-num" aria-live="polite">5<\/strong><button type="button" class="k-iconbtn" aria-label="More days">[\s\S]*?lucide-plus/,
     );
     expect(training).not.toContain('k-row__chevron');
-    expect(SETTINGS_TSX).toContain('weeklyTarget.set(Math.max(WEEKLY_TARGET_MIN, target - 1))');
-    expect(SETTINGS_TSX).toContain('weeklyTarget.set(Math.min(WEEKLY_TARGET_MAX, target + 1))');
+  });
+
+  it('live: a tap moves it by a day, from 1 to 7, and is felt (2026-12-29)', async () => {
+    fakeEngine({ state: 'idle', pending: 0, deadLettered: 0 });
+    const dom = installFakeDom();
+    const vibrate = vi.fn(() => true);
+    vi.stubGlobal('navigator', { vibrate });
+    const { createRoot } = await import('react-dom/client');
+    const container = dom.document.createElement('div');
+    const root = createRoot(container as unknown as Element);
+    const tap = async (name: string): Promise<void> => {
+      const el = [...container.walk()].find((e) => e.getAttribute('aria-label') === name);
+      if (el === undefined) throw new Error(`no "${name}"`);
+      await act(async () => (reactProps(el).onClick as () => void)());
+    };
+    try {
+      await act(async () => {
+        root.render(
+          <MemoryRouter initialEntries={['/settings']}>
+            <SettingsScreen />
+          </MemoryRouter>,
+        );
+      });
+      const days: number[] = [];
+      for (const name of ['More days', 'More days', 'Fewer days']) {
+        await tap(name);
+        days.push(weeklyTarget.get());
+      }
+      expect(days).toEqual([6, WEEKLY_TARGET_MAX, 6]);
+      expect(vibrate.mock.calls).toEqual(Array.from({ length: 3 }, () => [HAPTIC_PATTERNS.tick]));
+      const atEnd = (name: string): string | null =>
+        [...container.walk()]
+          .find((e) => e.getAttribute('aria-label') === name)
+          ?.getAttribute('aria-disabled') ?? null;
+      expect(atEnd('Fewer days')).toBeNull();
+      for (let i = 0; i < 5; i += 1) await tap('Fewer days');
+      expect(weeklyTarget.get()).toBe(WEEKLY_TARGET_MIN);
+      // At its end it says so and does nothing, but stays there to be left: a
+      // `disabled` button dropped the focus of whoever was pressing it.
+      expect(atEnd('Fewer days')).toBe('true');
+      const felt = vibrate.mock.calls.length;
+      await tap('Fewer days');
+      expect(weeklyTarget.get()).toBe(WEEKLY_TARGET_MIN);
+      expect(vibrate).toHaveBeenCalledTimes(felt);
+      expect(atEnd('More days')).toBeNull();
+    } finally {
+      act(() => root.unmount());
+      dom.uninstall();
+      vi.unstubAllGlobals();
+      weeklyTarget.set(DEFAULT_WEEKLY_TARGET);
+    }
   });
 });
 
@@ -1004,6 +1080,50 @@ describe('Settings ConfirmButton: the 5-second two-step confirm and its fuse (S-
       });
       expect(bootstrap).toHaveBeenCalledTimes(1);
       expect(wrapper(button('Reload from the server'))).toBe('k-fuse k-fuse--block');
+    } finally {
+      act(() => root.unmount());
+      dom.uninstall();
+    }
+  });
+
+  it('live: the reload shows it is working until it has landed, and takes no other tap (2026-12-29)', async () => {
+    let land = (): void => undefined;
+    fakeEngine(
+      { state: 'idle', pending: 0, deadLettered: 0 },
+      () => new Promise<void>((resolve) => (land = resolve)),
+    );
+    const dom = installFakeDom();
+    const { createRoot } = await import('react-dom/client');
+    const container = dom.document.createElement('div');
+    const root = createRoot(container as unknown as Element);
+    const button = (label: string): FakeElement => {
+      const el = [...container.walk()].find(
+        (e) => e.localName === 'button' && e.textContent === label,
+      );
+      if (el === undefined) throw new Error(`no button "${label}"`);
+      return el;
+    };
+    const tap = (label: string): Promise<void> =>
+      act(async () => (reactProps(button(label)).onClick as () => void)());
+    try {
+      await act(async () => {
+        root.render(
+          <MemoryRouter initialEntries={['/settings']}>
+            <SettingsScreen />
+          </MemoryRouter>,
+        );
+      });
+      await tap('Reload from the server');
+      await tap('Tap again to reload');
+      const busy = button('Reload from the server');
+      expect(busy.byClass('k-spinner__disc')).not.toBeNull();
+      expect(busy.getAttribute('aria-busy')).toBe('true');
+      expect(busy.getAttribute('aria-disabled')).toBe('true');
+      await act(async () => land());
+      const done = button('Reload from the server');
+      expect(done.byClass('k-spinner__disc')).toBeNull();
+      expect(done.hasAttribute('aria-disabled')).toBe(false);
+      expect(data.toast.mock.calls.at(-1)?.[1]).toEqual({ kind: 'success' });
     } finally {
       act(() => root.unmount());
       dom.uninstall();

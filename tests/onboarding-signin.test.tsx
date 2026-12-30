@@ -8,11 +8,14 @@
  * token and show "Could not reach the server" over the password form, so a
  * device whose sync was stuck could never sign in (max review run 5,
  * App.tsx:326). A session refused during that download goes back to the
- * form, its token cleared.
+ * form, its token cleared. And the cursor stays in the field while a password
+ * is checked, or goes to the first field of the form just opened.
  */
+import { readFileSync } from 'node:fs';
 import { act } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { installFakeDom, reactProps, type FakeElement } from './helpers/fakeDom';
+import { ruleBody } from './helpers/cssCascade';
+import { FakeElement, installFakeDom, reactProps } from './helpers/fakeDom';
 
 const calls = vi.hoisted(() => ({
   stored: [] as string[],
@@ -20,6 +23,9 @@ const calls = vi.hoisted(() => ({
   syncs: 0,
   /** The first sync's failure: offline, or the new session refused (401). */
   firstFailure: 'offline' as 'offline' | 'refused',
+  logins: 0,
+  /** What the server answers a login, held back until the test lets it go. */
+  answer: null as Promise<unknown> | null,
 }));
 
 vi.mock('../src/app/api/client', async (importOriginal) => {
@@ -28,7 +34,10 @@ vi.mock('../src/app/api/client', async (importOriginal) => {
     ...actual,
     apiAuthStatus: () => Promise.resolve({ passwordSet: true }),
     deriveKey: () => Promise.resolve('a'.repeat(64)),
-    apiAuthLogin: () => Promise.resolve({ ok: true, sessionToken: 'token-new' }),
+    apiAuthLogin: () => {
+      calls.logins += 1;
+      return calls.answer ?? Promise.resolve({ ok: true, sessionToken: 'token-new' });
+    },
     setStoredToken: (token: string) => {
       calls.stored.push(token);
     },
@@ -63,6 +72,9 @@ afterEach(() => {
   calls.cleared = 0;
   calls.syncs = 0;
   calls.firstFailure = 'offline';
+  calls.logins = 0;
+  calls.answer = null;
+  vi.restoreAllMocks();
 });
 
 const settle = (): Promise<void> =>
@@ -70,13 +82,29 @@ const settle = (): Promise<void> =>
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
 
-async function signInOnce(): Promise<{
+interface Gate {
   onDone: ReturnType<typeof vi.fn>;
   find: (pred: (el: FakeElement) => boolean, what: string) => FakeElement;
   fire: (el: FakeElement, handler: string, event: unknown) => Promise<void>;
   els: () => FakeElement[];
   cleanup: () => void;
-}> {
+}
+
+const field = (gate: Gate, label: string): FakeElement =>
+  gate.find(
+    (el) => el.localName === 'input' && el.getAttribute('aria-label') === label,
+    `the field "${label}"`,
+  );
+
+const submit = (gate: Gate): Promise<void> =>
+  gate.fire(
+    gate.find((el) => el.localName === 'form', 'the form'),
+    'onSubmit',
+    { preventDefault: () => undefined },
+  );
+
+/** The lock screen, open. */
+async function openGate(): Promise<Gate> {
   const dom = installFakeDom();
   const navigatorBefore = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
   Object.defineProperty(globalThis, 'navigator', {
@@ -113,24 +141,25 @@ async function signInOnce(): Promise<{
       root.render(<Onboarding onDone={onDone} />);
     });
     await settle();
-    const password = find(
-      (el) => el.localName === 'input' && el.getAttribute('aria-label') === 'Password',
-      'the password field',
-    );
-    await fire(password, 'onChange', { target: { value: 'correct horse' } });
-    await fire(
-      find((el) => el.localName === 'form', 'the form'),
-      'onSubmit',
-      {
-        preventDefault: () => undefined,
-      },
-    );
-    await settle();
   } catch (error) {
     cleanup();
     throw error;
   }
   return { onDone, find, fire, els, cleanup };
+}
+
+/** The same, a password typed and sent. */
+async function signInOnce(): Promise<Gate> {
+  const gate = await openGate();
+  try {
+    await gate.fire(field(gate, 'Password'), 'onChange', { target: { value: 'correct horse' } });
+    await submit(gate);
+    await settle();
+  } catch (error) {
+    gate.cleanup();
+    throw error;
+  }
+  return gate;
 }
 
 it('a failed first download keeps the session and offers Try again, which finishes', async () => {
@@ -178,4 +207,65 @@ it('a session refused during the download goes back to the form, its token clear
   } finally {
     cleanup();
   }
+});
+
+it('a wrong password leaves the cursor in its field: it is never disabled while it is checked', async () => {
+  let answer: (result: unknown) => void = () => undefined;
+  calls.answer = new Promise((resolve) => {
+    answer = resolve;
+  });
+  const gate = await signInOnce();
+  try {
+    const password = field(gate, 'Password');
+    // Under way: the button says so, the field stays as it is.
+    expect(gate.els().some((el) => el.textContent === 'Unlocking…')).toBe(true);
+    for (const taken of ['disabled', 'readonly']) expect(password.hasAttribute(taken)).toBe(false);
+    // Enter again meanwhile sends nothing more.
+    await submit(gate);
+    expect(calls.logins).toBe(1);
+    answer({ ok: false, kind: 'wrong' });
+    await settle();
+    expect(
+      gate.find((el) => el.getAttribute('role') === 'alert', 'the error line').textContent,
+    ).toBe('Wrong password. Try again.');
+    expect(field(gate, 'Password')).toBe(password);
+    // And the next try goes.
+    await submit(gate);
+    expect(calls.logins).toBe(2);
+  } finally {
+    gate.cleanup();
+  }
+});
+
+it('"Forgot password?" puts the cursor in the access token, "Back to login" in the password', async () => {
+  const gate = await openGate();
+  try {
+    const focused: (string | null)[] = [];
+    vi.spyOn(FakeElement.prototype, 'focus').mockImplementation(function (this: FakeElement) {
+      focused.push(this.getAttribute('aria-label'));
+    });
+    const link = (name: string): FakeElement =>
+      gate.find((el) => el.localName === 'button' && el.textContent === name, name);
+    await gate.fire(link('Forgot password? Reset with your access token'), 'onClick', {});
+    expect(focused).toEqual(['Access token']);
+    await gate.fire(link('Back to login'), 'onClick', {});
+    expect(focused).toEqual(['Access token', 'Password']);
+  } finally {
+    gate.cleanup();
+  }
+});
+
+it('shows the app’s own icon, and fills the page without scrolling it', async () => {
+  const gate = await openGate();
+  try {
+    const logo = gate.find((el) => el.localName === 'img', 'the logo');
+    expect(logo.getAttribute('src')).toBe('/icon.svg');
+    expect(logo.getAttribute('alt')).toBe('');
+  } finally {
+    gate.cleanup();
+  }
+  const css = readFileSync(new URL('../src/app/ui/tokens.css', import.meta.url), 'utf8');
+  // It is a page tall, and the tab bar it does not have took its room under it.
+  expect(ruleBody(css, '\n.k-onboarding {')).toContain('min-height: 100dvh');
+  expect(ruleBody(css, '#root:has(> .k-onboarding)')).toContain('padding-bottom: 0');
 });

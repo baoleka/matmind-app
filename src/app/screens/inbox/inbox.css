@@ -173,12 +173,16 @@
   overflow-wrap: anywhere;
 }
 
-/* Why, right under the head and in line with its words. */
+/* Why, or what was left out: right under the head and in line with its words. */
+.ib-why,
+.ib-entry .ib-name {
+  margin: calc(var(--sp-3) * -1) 0 0 calc(20px + var(--sp-2));
+}
+
 .ib-why {
   display: flex;
   flex-direction: column;
   gap: var(--sp-1);
-  margin: calc(var(--sp-3) * -1) 0 0 calc(20px + var(--sp-2));
 }
 
 .ib-why > p {
@@ -190,7 +194,6 @@
 }
 
 .ib-name {
-  margin: 0;
   color: var(--text-1);
   font-size: var(--fs-body);
   line-height: var(--lh-body);
@@ -253,12 +256,18 @@
   padding-top: var(--sp-2);
 }
 
-/* Type and Leads to side by side while each keeps 9.5rem (a rem floor, so a
-   larger text size drops them to one column), never more than two tracks (a
-   third, empty one would sit beside them on a wide card). */
+/* Type and Leads to side by side while each keeps 13rem, the room of the
+   longest position's name and its arrow ("Half Guard Bottom" was cut on a
+   390 px phone); a rem floor, so a larger text size drops them to one column,
+   never wider than the card (260 px of 256 at 320 px and XL).
+   Never more than two tracks (a third, empty one would sit beside them on a
+   wide card). */
 .ib-fields {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(max(9.5rem, calc((100% - var(--sp-3)) / 2)), 1fr));
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, max(13rem, calc((100% - var(--sp-3)) / 2))), 1fr)
+  );
   gap: var(--sp-4) var(--sp-3);
 }
 

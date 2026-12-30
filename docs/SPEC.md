@@ -140,8 +140,12 @@ matmind/
 │   │                  useWallClock.ts hooks/useFinePointer.ts           [P3]
 │   │                  hooks/useMediaQuery.ts hooks/useSmartBack.ts      [P4]
 │   │                  hooks/useSessionMode.ts hooks/useOnline.ts        [ux]
-│   │                  hooks/useWritingMode.ts
+│   │                  hooks/useWritingMode.ts hooks/useOpeningFocus.ts  [ux]
+│   │                  hooks/useHeld.ts (a value as it was before a write) [ux]
+│   │                  hooks/usePageTitle.ts (a page's name in the browser, §7 Shell) [ux]
+│   │                  whenIdle.ts (code loaded while nobody waits, §7 Shell) [ux]
 │   │                  layout/{ScrollRestore.tsx,useScrollRestore.ts}    [P4]
+│   │                  layout/entryKey.ts (whose history entry this is)  [ux]
 │   │                  layout/{shortcuts.ts,useShortcuts.ts,ShortcutsSheet.tsx}
 │   │                  layout/{transitions.ts,TabPill.tsx,tabbar.css}
 │   ├── pwa/           haptics.ts wakeLock.ts                            [F4]
@@ -159,13 +163,18 @@ matmind/
 │       │              StatsSection.tsx settingsCopy.ts
 │       │              BeltRow.tsx (your belt)                           [belt]
 │       ├── review/    ReviewScreen.tsx ReviewCard.tsx reviewLogic.ts    [F5]
+│       │              reviewDraft.ts (the card you left, as you left it) [ux]
 │       ├── graph/     (React Flow map: store, layout, camera, sheets)   [F6a/P1]
 │       │              lines/ (the metro map's lines, their planner and its worker) [ux]
 │       │              dock.ts overlays/ (what stands around the map), MapSearch, MapTools
 │       ├── technique/ (detail sheet: Steps/Why/Flow, self-test)         [F6b]
 │       ├── library/   (browse + editors)                                [F7]
+│       │              editorDraft.ts (what an editor has not saved yet) [ux]
+│       │              librarySort.ts (the last order picked)
 │       ├── capture/   inbox/                                            [F8]
-│       ├── rehearse/  RehearseScreen.tsx RehearseSetup.tsx              [F9]
+│       │              captureDraft.ts (the note not saved yet)          [ux]
+│       │              noteReads.ts keptAnswers.ts (a note the AI reads, your answers)
+│       ├── rehearse/  RehearseScreen.tsx RehearseSetup.tsx lastSetup.ts [F9]
 │       │              TechniquePicker.tsx (the sheet) rehearseCopy.ts rehearseLogic.ts beep.ts
 │       ├── weekly/    WeeklyThemePicker.tsx weeklyThemeLogic.ts         [weekly]
 │       │              LazyWeeklyThemePicker.tsx weekly.css (the picker, §7)
@@ -175,7 +184,7 @@ matmind/
 │       │              useOffmatData.ts offmatPrefs.ts offmatFormat.ts
 │       │              offmatWrite.ts offmatReveal.ts useOptimisticValue.ts
 │       │              offmatCopy.ts researchCopy.ts WhySheet.tsx LazyWhySheet.tsx
-│       │              timerEngine.ts timerStore.ts TimerView.tsx
+│       │              timerEngine.ts timerStore.ts timerRun.ts TimerView.tsx
 │       │              TimerRunner.tsx TimerMiniBar.tsx (the Timer view)
 │       │              SettingsSheet.tsx LazySettingsSheet.tsx (settings)
 │       │              ProgressView.tsx charts.tsx (the Progress view)
@@ -1266,7 +1275,7 @@ newDerivedKey}` (403 on wrong current — NOT 401, so the client's global re-onb
   logout in another tab), its detail the token that request carried, and from "Log out on
   this device", its detail `{reason: 'logout'}` (`authRequiredOutcome`). A 401 for a token
   another tab has since replaced changes nothing. Otherwise the token is cleared and the
-  unlock screen shows, with "Sign-in required: your token was rejected" only when the stored
+  unlock screen shows, with "Sign-in required: your session was rejected" only when the stored
   token itself was refused: a logout, or a 401 once nothing is stored (a request in flight
   across a logout, a second 401 after the first cleared the store), is quiet — "Log out on this
   device" clears the store before its request goes. A caller's
@@ -1296,6 +1305,11 @@ newDerivedKey}` (403 on wrong current — NOT 401, so the client's global re-onb
   unlock form inert — and opens again with the shell. The rail's padding keys on the tab bar
   only while no unlock screen is beside it (`#root:has(> .k-tabbar):not(:has(>
 .k-onboarding))`). Nothing mounts before the page's first sign-in.
+- **The gate's two forms** (unlock; create or reset) are each a form of their own that opens
+  with the cursor in its first field, and a field is never disabled while an answer is on its
+  way: that would drop the cursor, and a phone's keyboard with it, just as the password has to be
+  typed again. A second submit meanwhile sends nothing. The page fills the screen without
+  scrolling: `#root` keeps no room there for a tab bar it does not have.
 - `.dev.vars.example` documents `AUTH_TOKEN=dev-token` (recovery), `ANTHROPIC_API_KEY=`;
   `.dev.vars` gitignored.
 
@@ -1575,6 +1589,12 @@ these contracts live, the code comments point here):
   Transitions (`@supports not (view-transition-name: none)`) gets `.k-screen`'s 6 px rise
   instead, the one mount animation there; it runs on `--dur-base`, which both reduced-motion
   switches set to 0 ms.
+- **Loaded ahead** (`ui/whenIdle.ts`; 2026-12-29): each screen is its own chunk, and once the app
+  is idle, after the search's, Review's, the Library's and Capture's are loaded, one idle moment
+  each, so a first tap does not wait for its code. Only with the service worker in control, so
+  from its cache, never over the network; a load that fails says nothing, and the tap asks again.
+  Kept because it measured faster: at a quarter of the processor's speed, a first opening took
+  514 / 527 / 329 ms instead of 688 / 741 / 408 (medians of nine, two builds side by side).
 - **Scroll restoration** (`layout/useScrollRestore.ts` via `<ScrollRestore/>`; react-router's
   `<ScrollRestoration>` needs a data router and throws under `BrowserRouter`): keyed on
   `location.key` ONLY — a kit Sheet's history entry and the graph's selection spread
@@ -1608,7 +1628,12 @@ these contracts live, the code comments point here):
   `g t` Today, `g g` Graph, `g c` Capture, `g r` Review, `g l` Library, `g i` Inbox, `g s`
   Settings, `g h` Rehearse, `g w` Off the mat, `g u` Rules —, `/` opens the search (Search,
   below) and `?` the shortcuts sheet (a modal kit Sheet grouping
-  `SHORTCUTS` by scope; Capture's Ctrl / ⌘ + Enter is listed under "Other screens"). The sheet
+  `SHORTCUTS` by scope). **Ctrl / ⌘ + Enter is the main button of what you are typing**
+  (`pressesSave`, `ui/kit/enterKey.ts`; 2026-12-29): Capture's Save, the typed recall's Check or
+  Reveal, an editor's Save. A form inside an editor, a video's link or label, is what you are
+  typing there: the chord is its Add or its Save, and leaves the editor open (review 2026-12-30:
+  it saved the card and dropped the link). Each screen calls that button's own handler, so it is
+  never a second action; the sheet lists them, and the search's arrows, by the screen they are on. The sheet
   is how the chords are found: the tab links carry no `aria-keyshortcuts`, because ARIA
   separates alternatives with spaces and has no key-sequence syntax ("g t" would announce two
   single-key shortcuts that do not exist); the attribute is for real single-key or modifier
@@ -1616,7 +1641,8 @@ these contracts live, the code comments point here):
   (`useShortcuts`) bails on `defaultPrevented`, a held Ctrl / Alt / Meta, a typing target (a
   field, a select, an editing host) and any open modal `<dialog>` — not one on its way out: the
   kit Sheet marks its dialog `data-closing` as soon as its exit starts, and the dialog stays
-  `:modal` for the 300–600 ms it animates out, so `OPEN_MODAL_DIALOG`
+  `:modal` for the ~0.2 s it animates out (over once it is out of sight, `sheetExitSpring`: a
+  modal holds the page behind until then), so `OPEN_MODAL_DIALOG`
   (`ui/kit/modalDialog.ts`, read by `useShortcuts`, the Sheet's own `coveredByModalDialog` and the graph's `GraphKeys`, so during an exit the graph's peel chain runs, never the non-modal sheet's own Escape)
   skips it and a `g l` typed right after Escape closed the `?` sheet navigates (B14, checked in
   Chromium at 1280) — and calls `preventDefault()` only for a key it acts on. It stands down wherever another surface owns the keyboard
@@ -1625,6 +1651,14 @@ these contracts live, the code comments point here):
   `?` still works; while a GradeRow outside the graph is mounted (Review, a self-test) nothing
   fires. `shortcutCollisions()` (tests/shortcuts.test.ts) proves no live global binding shares
   a first key with the graph's or the grade row's keys.
+- **Page titles** (`usePageTitle`, 2026-12-29): each page has its own name in the browser, on its
+  tab, in the list the Back button opens and in a bookmark: "Review · MatMind", or "Review" alone in
+  the installed app, whose window says MatMind already. `Screen` sets it from its `title`, or from
+  `pageTitle` where the heading is not the page's name (Today's says "Rest day") or there is none
+  (a session). The technique page gives its card's name, the wide Library the position open in it,
+  the sign-in screen the app's. The map stays mounted behind the other pages, so its name comes
+  from the address, in `App.tsx`, outside the graph's load path. A page never takes its name back:
+  the next one sets its own.
 - **Escape precedence** (one layer per press, the top one first):
   1. the top native modal `<dialog>` — every modal kit Sheet (the editors, the shortcuts sheet,
      Capture's attach picker, …) gets Escape as the dialog's `cancel` and closes (a dirty
@@ -1718,7 +1752,8 @@ these contracts live, the code comments point here):
   that week's `weekly_themes` row (`repo.setWeeklyTheme`, §3: synced, the last pick wins); **a
   week without a pick carries the latest earlier one** (`activeTheme`, `carried`), so Review
   never blocks: Today asks "Keep this theme?" with Keep (this week's row, the same
-  positions, so a running session is kept) and Change, while the carried theme runs on. A Keep
+  positions, so a running session is kept) and Change, the two side by side at every width,
+  while the carried theme runs on. A Keep
   (Today's, or an untouched "Set theme") confirms the theme in force: over this week's row it
   writes nothing, and with none it writes the row stamped at the epoch — any real pick of the
   week beats it, so a device that had not pulled the other's pick no longer overwrites it with
@@ -1734,8 +1769,8 @@ these contracts live, the code comments point here):
   thematic page with at least one card in scope, grouped Positions / Thematic pages, sorted by
   need (due desc → mean retrievability asc → name), each with its score — "14 cards (2 entries) ·
   3 due · 9 new · last theme 3 wk ago" (`WEEKLY_THEME_COPY`; due = reviewed and overdue, new =
-  never reviewed, the last theme counted by spans, since a carried theme stays in force);
-  multi-select `role="checkbox"` rows, opened on the theme in force — every one of its positions
+  never reviewed, the last theme counted by spans, since a carried theme stays in force),
+  wrapped, never cut; multi-select `role="checkbox"` rows, opened on the theme in force — every one of its positions
   listed, even one left with no card in scope, so an untouched "Set theme" is a Keep — at most
   12; the sticky footer "Set theme (N cards)" counts the deduped union. Each opening starts over
   (`draftFor`: no selection, no save error from the last one; a closing keeps the draft, so the
@@ -1773,7 +1808,7 @@ these contracts live, the code comments point here):
   takes a decision, so its tap opens Settings, which lists it. Sync now itself lives in Settings.
   The body is one column, and two from 1024 px (`Screen variant="columns"`): the week and its
   drill, then the rest. In order:
-  1. **The week's sign** (`WeekCard`, the kit's `Plate`, region "Today's reviews" in every state):
+  1. **The week's sign** (`WeekCard`, the kit's `Plate`, region "Today’s reviews" in every state):
      the theme's positions as a station's name (up to three lines at the sign's size, smaller
      beyond), each the way to its Library page `/library/<enc>` with what it has due beside it
      (SM-2 due among its theme cards, own + entries: a score, never a review of its own); Change,
@@ -1978,7 +2013,7 @@ these contracts live, the code comments point here):
   (`tests/copy-lint.test.ts`); `situationFor(t)` reads the technique alone. The back, the
   grading and `recordReview` are the same for both kinds of card. The recall line is ALWAYS
   there, offline too (autofocused only on a fine pointer, so a phone keyboard never covers the
-  situation). Offline, AI off, or an empty
+  situation; Ctrl / ⌘ + Enter in it is the button under it). Offline, AI off, or an empty
   line → one "Reveal" button; online + AI on + text → "Check my recall" (`/api/ai/recall-grade`
   suggests a grade + got / missed points) and "Reveal without checking"; a failed or offline
   check reveals anyway with a verbatim message. The back (the kit Reveal's blur-in) keeps the
@@ -1990,7 +2025,11 @@ these contracts live, the code comments point here):
   its own page, since `/graph#<id>` would open the bare map — then the kit **GradeRow** in the
   Dock, with the AI's suggestion ringed. `review_log` stores
   `recalled_text` (the trimmed line, offline too) and `ai_suggested_quality` (only when a check
-  returned). Card enter / exit is the `springs.ui` slide (`CardStage`): the first card of a
+  returned). **A card you leave through its own links is found as you left it** (`reviewDraft.ts`,
+  2026-12-29): turned over, with what you said and the AI's check, already paid for; not turned
+  over, with its line. One card, in memory, given back to that same card for half an hour after it
+  was left; its grade lets go of it, as does the next card, or a grade from anywhere else (its due
+  time moved). Card enter / exit is the `springs.ui` slide (`CardStage`): the first card of a
   session appears in place, every later card slides in, and the back's Reveal and GradeRow
   enters play on every card, the first included (the stage never passes `initial={false}` to
   `AnimatePresence`: that flag would block every enter inside the first card).
@@ -2013,7 +2052,10 @@ these contracts live, the code comments point here):
   on 432–458 px phones, where the gaps are back to 6 px): "Blackout" stays inside its button from
   320 px up at every text size; below 328 px (a 320 px phone's
   288 px row, 286 px in the graph's recall card) the gaps go to 2 px, the 2 | 3 gap to 8 px and
-  captions to 10 px at -0.04em, so the six ≥ 44 px buttons fit down to a 284 px row. Digits
+  captions to 10 px at -0.04em, so the six ≥ 44 px buttons fit down to a 284 px row. The
+  interval under a caption takes the caption's size at every one of these steps, 12 px at most
+  below 452 px (four digits, "→ 2888 d", are wider than "Blackout"), and never
+  wraps: "→ 118 d" stood on two lines on a 390 px phone and made every button taller. Digits
   0–5 grade through a document CAPTURE listener while the row is mounted (not from a text field nor
   a type-ahead list — the search's results, the map's search, the Library's list, `data-typeahead`
   — not while a modal dialog covers the row, `coveredByModalDialog`; not with
@@ -2194,7 +2236,10 @@ these contracts live, the code comments point here):
   **Names on the overview** (`lines/names.ts`, `placeNames.ts`, planned with the lines): each
   station's name goes on the side where it is clear of the other names, of the stations and, where
   it can be, of the lines, and the camera frames the names with the map: every one is shown, whole,
-  at one size on screen. A station is called by its position's row, live or not, however a card
+  at one size on screen. Its due count stands on a corner of the capsule away from the name, and
+  takes the other such corner when a neighbour's count, capsule, name or bead is in its way there
+  (`placeCounts`): a count that covers another one cannot be read, and moving a count is cheaper
+  than moving a name. A station is called by its position's row, live or not, however a card
   holds its destination (the editor writes ids, migrated cards hold names); only a place with no row
   keeps the card's own words (`tests/graph-station-names.test.ts`). Tests: `tests/map-strip.test.ts`, `map-drawn`, `map-lines`, `map-scene`
   (every seed strip, 510 made-up ones, 300 made-up arrangements, four screens from 320 × 504 up).
@@ -2210,7 +2255,8 @@ these contracts live, the code comments point here):
   `--zoom`, which the TierController writes per frame on the viewport layers that read it, never on
   the layer of the lines: `zoomHosts`), and the lines keep about one width there in three steps
   (`data-far`). **Encoding** (one variable per channel, plan §4.4): shape = class (a position is a
-  pill, a technique a disc on its line), hue = technique type on rim + glyph, how full = SM-2
+  pill, a technique a disc on its line, ringed in ink when selected, its name set clear of the
+  ring), hue = technique type on rim + glyph, how full = SM-2
   stability (new = hollow, learning / reviewing / mastered = 33 / 66 / 100 %), in the technique's
   OWN colour (45 % of it until mastered, then solid), opacity of the inside of the disc =
   retrievability `0.9^(days since review / interval)` (floor 0.45; a new one is empty, so it has
@@ -2391,7 +2437,7 @@ these contracts live, the code comments point here):
   A-Game / No-Gi / All (grouped by position) / **Gaps** (positions with no technique, implicit
   ones flagged "not in library"; techniques that lead nowhere, submissions excluded; A-game
   never reviewed) / **Tonight** (Today's suggestion — Go, or **Rehearse chain** to
-  `pickFinish`'s target — and "This week's theme", the weekly theme's positions with "d due ·
+  `pickFinish`'s target — and "This week’s theme", the weekly theme's positions with "d due ·
   t total" (a map position presses through, a thematic page is a static row; no theme → "No
   theme yet: pick one on Today"), never Phase 3's "What's fading"); tap a row = go there (or that
   end, when the map waits for one), long-press = focus (both close a phone's lists; a focus the
@@ -2403,7 +2449,8 @@ these contracts live, the code comments point here):
   (see the learning modes below); with no way there a toast says so and the end is still asked.
   **Keyboard / a11y**: arrows traverse (↑ parent, ↓ first
   technique, ←/→ siblings, ⇧→ first leads-to) and DOM focus follows the selection, which a
-  polite live region announces; Enter/Space open or expand the focused node, `/` focuses
+  polite live region announces with what is due there ("…, 4 techniques, 1 due", as its badge
+  says; never beside a hidden name); Enter/Space open or expand the focused node, `/` focuses
   search; `f` focus, `1`/`2` focus depth, `r` recall, `m` lens, `q` quiz; in a tour →/Space
   reveal-or-next, ← prev, `p` pacing, `l` loop, `h`/`n` mark; on the recall card Space/Enter
   reveal, `g` got it, `x` missed, `s`/`u` confidence, `0`–`5` grade (the card's GradeRow runs
@@ -2451,7 +2498,8 @@ these contracts live, the code comments point here):
   with the rest, and whole on screen, its line included, with no floor (a floor would clip it); with
   no way there a toast says so and the end is still asked. **Leads to** (a position's card): a chip
   for each place it leads to, the most travelled first, which rings its station under the pointer
-  and glides there. **Arrows** at the free rect's edge point at off-screen due techniques, the
+  and glides there. On a phone the chips are one row that fades where it runs under the card's
+  edges, and each position's row starts at its beginning; on a desktop they wrap. **Arrows** at the free rect's edge point at off-screen due techniques, the
   tour's next position and the focus ("Back to focus"), below the row under the toolbar; due work is
   not pointed at behind a phone's sheet or lists, where the arrows would stand on the few names
   left. The **trail**, the last four things opened, is in that row. **Recall mode** (Tools, the technique sheet's Recall
@@ -2562,7 +2610,8 @@ these contracts live, the code comments point here):
   navigation. There is no modal technique sheet: P2-T7 deleted the modal wrapper and the
   `TechniqueSheetHost` that used it. Swipe left/right = prev/next sibling by priority, on both
   hosts (the route replaces its history entry). Header: the kit `SheetHeader` — its stop, its
-  position (in the sheet) and its type as the quiet path, with the **copy-link button**
+  position (in the sheet; on the page it is the line over the title, which keeps the last one
+  while a swipe's next card is read) and its type as the quiet path, with the **copy-link button**
   (navigator.share, clipboard fallback → toast) and the sheet's Close at its end; the name on the
   full width; the mastery status (the kit `MasteryGlyph`, filled to its level, pulsing when due,
   beside its words from `srsLabel`: what the card is, then what that means for the calendar —
@@ -2603,7 +2652,9 @@ these contracts live, the code comments point here):
   rows from this week on: the profile and the competitions — the division counts in the next
   competition's year, `divisionYear`, as on the hub), so the graph sheet's tap-to-open never
   waits for the rules model.
-  Tabs: **Steps** (the notes timeline, §10 card steps amendment: each section under its title
+  Tabs (the page keeps the one being read on its own history entry, `technique/tabEntry.ts`, so
+  Back finds it; a swipe or a new visit opens on Steps): **Steps** (the notes timeline, §10 card
+  steps amendment: each section under its title
   and step count, numbered discs in the card's category colour on a rail, details under their
   step, decision branches forking off as condition chips — amber, "Otherwise" grey — with their
   answer under them; a reference page reads as category dots; self-test (owner decision
@@ -2611,14 +2662,17 @@ these contracts live, the code comments point here):
   branch's answer, a loose note — behind its own kit Reveal veil, named by what the reader sees
   ("Reveal step 2[, <section>]", "Reveal answer: <condition>", "Reveal note 1"), the 14 px blur +
   contrast crush, content inert, while the titles, the step numbers, the conditions and the cue
-  stay visible as cues (a number is aria-hidden only while its veil names it; notes that change
+  stay visible as cues (the cue once, in the header; a number is aria-hidden only while its veil
+  names it; notes that change
   under an open test veil everything again; known limit, review 1: a branch NESTED in another's
   answer is part of that answer's veil, its condition too — the deck has none today);
   reveal one at a time, then rate 0-5 on the kit
-  GradeRow ("Rate your recall",
+  GradeRow, which the last reveal brings into view, no further than it takes (never in the graph's
+  sheet below its full height: it does not scroll there) ("Rate your recall",
   interval previews; digits 0–5 grade, also inside the graph's sheet, where the row's capture
   listener pre-empts the graph's keys) → real review via the SAME canAdvanceSrs path as
-  Review, the toast naming what was recorded (`reviewFeedback`); a veil that had focus hands it to
+  Review, the toast naming what was recorded (`reviewFeedback`), and the focus the grade row had
+  going to "Test yourself"; a veil that had focus hands it to
   the step it uncovered, so a keyboard or screen-reader user stays on the revealed text; Rehearse's
   "Grade what you recalled" lands here ALREADY in the self-test, every step and answer veiled —
   `/technique/<enc id>?test=1`, nav `techniqueSelfTestPath`, read once at mount into component
@@ -2643,7 +2697,8 @@ these contracts live, the code comments point here):
   "Rate your recall" GradeRow at once, previews stamped at mount — the same grade →
   recordReview path, no new write path, so the rehearse → grade loop never dead-ends),
   **Why** (concept cards grouped by layer, universal collapsed as
-  "fundamentals", tap → highlight nodes on graph; "suggest concepts" AI button in edit
+  "fundamentals", each with a chevron, tap → highlight nodes on graph ("See on the map" for a
+  screen reader); "suggest concepts" AI button in edit
   context), **Flow** (parent position → this → leads_to chain; siblings sorted by priority
   with triggers; priority is the kit `PriorityBadge` — "A-game" with the filled star, a neutral
   "B-game" — the one notation of the header, the Library list, the Review card's back and
@@ -2653,7 +2708,11 @@ these contracts live, the code comments point here):
     Google Drive (placeholder facade → Drive's `/preview` iframe) and a video file (placeholder
     → the browser's own `<video controls playsInline>`). Nothing loads before the tap; an
     offline tap toasts "Video needs a connection". The player's src is captured AT the tap, so
-    an edit to the row (Start here, the edit form) never reloads a playing video.
+    an edit to the row (Start here, the edit form) never reloads a playing video. The picture that
+    was tapped stays in the frame, a spinner in its disc, until the player has loaded and
+    `DRAW_MS` = 300 ms more: an iframe says it is loaded ahead of its first paint, and the frame
+    went blank in between (2026-12-29). A video file needs no spinner: the browser's own controls
+    stand over the picture.
   - **Opens in a new tab** (`rel="noopener noreferrer"`) — Instagram and any other link; a url
     this version can't read keeps a card without a link ("This link can't open here.").
   - **The start**: a chip under the player (Timer, "Starts at 12:30" for screen readers), the
@@ -2750,9 +2809,10 @@ scale()`: Drive lays out and paints at the final size, and when Drive's own ⛶ 
     fills unless the user typed in it, off for a link that can't start at a time; a line
     says what the link is and where it plays ("Google Drive · starts at 12:30",
     "tiktok.com · opens in a new tab"); a cut-off YouTube, Instagram or Drive id is refused
-    ("…looks cut off. Copy it again"); a failed add says so.
-    Video cards stop touch propagation so they never trigger the sibling swipe, and an active
-    iframe swallows its own touches — drag the sheet by other content. Edit → F7's editor.
+    ("…looks cut off. Copy it again"); a failed add says so, the link back in its box unless the
+    next one is already there.
+    Video cards and the add form stop touch propagation so they never trigger the sibling swipe,
+    and an active iframe swallows its own touches — drag the sheet by other content. Edit → F7's editor.
 - **Position sheet on graph** [F6a]: opened by "Notes" on a position's card or the long-press menu's
   "Open notes" (`?p=<id>`): name, notes preview, videos + paste-to-add, "Open in Library". Same
   surface as the technique sheet (non-modal on phone, the panel on desktop); a pane tap, Escape
@@ -2770,8 +2830,11 @@ scale()`: Drive lays out and paints at the final size, and when Drive's own ⛶ 
   included; the stops, the due count and the "Most due" order read review cards only
   (`repo.loadPositionList`). The **order** is one small choice at the end of the first section's
   heading (kit `InlineSelect`, named "Order"; `LIBRARY_SORTS`: Your order / A–Z / Most due /
-  Recently edited; `?sort=`, pushed, absent for the default). An empty Library says how it fills,
-  over the same two places.
+  Recently edited; `?sort=`, pushed). The last one picked is kept on the device (`librarySort.ts`,
+  `matmind.library-sort`; 2026-12-29): an address without `?sort=` (the tab bar's) shows it, one
+  with it shows its own. Picking another first writes the order shown into the address being left,
+  in place, so Back goes through each order again, never a step that changes nothing. An empty
+  Library says how it fills, over the same two places.
   **Search** (`?q=`, written with replace, so typing stacks no history): while the field holds
   words, what the app's one search finds takes the list's place (`LibraryResults`, loaded on the
   field's first focus; §7 "Search": the same engine, the same groups in the same order), so a
@@ -2802,14 +2865,57 @@ scale()`: Drive lays out and paints at the final size, and when Drive's own ⛶ 
   row: the neutral book, "Reference, not a review card", nothing at the end.
   **The editors** are search params (`?new=position`, `?editpos=1`, `?new=1`, `?edit=<id>`);
   opening one pushes a marked entry that closing pops (once per visit to that entry: a double tap
-  pops once, and Forward back onto the entry re-arms Cancel and the header's back). Every editor
+  pops once, and Forward back onto the entry re-arms Cancel and the header's back). An editor is
+  opened from, and closes, its own entry only (`isAtEntry`, `ui/layout/entryKey.ts`: the browser
+  moves at once, the screen after): a double tap opens one, and a save that lands after the phone's
+  Back goes no further, "Convert manually"'s too. Opened again by then (Forward, "Keep editing"),
+  the editor stays open: it is another form, not that save's to close. A card's own
+  page pushes its editor too (`CARD_EDITOR_ENTRY`, nav.ts; 2026-12-29), so Save and Cancel come
+  back to the card; deleted or merged from there, it leaves for its position, the card's page
+  having nothing left to show. The other links to the editor (the map's sheet, Check formatting,
+  Review's "Add a trigger") end in the Library, on the card's position. Every editor
   renders from ONE keyed slot of LibraryScreen that both layouts share, never inside the position
   view, so crossing 840px (a rotation, a fold, a resize) keeps an open editor and its draft. It is
-  a wide sheet (kit `Sheet` `wide`) with Cancel and Save on each side of its title, and its fields
-  come in groups (`EditorParts.tsx`), one column on a phone, short fields in pairs from 840px. Its
+  a wide sheet (kit `Sheet` `wide`) with Cancel and Save on each side of its title: the title
+  keeps to the middle of the page, Cancel's words start where the fields do, and its armed "Tap
+  again to discard" takes two lines on a phone, so the title neither moves nor meets Save, at
+  320 px and the largest text too (2026-12-29); armed by Escape, or by Android's Back, a line over
+  the fields says "Once more to discard your changes". Both ask it aloud as well: the button's
+  words are its name, the line is a live one. Its fields come in groups (`EditorParts.tsx`), one
+  column on a phone, short fields in pairs from 840px. Its
   words (`editorCopy.ts`) never name an id, a table or the sync.
+  **An editor opens as one sheet and slides away on close** (2026-12-29). Its row is read before
+  anything shows: nothing for `EDITOR_WAIT_MS` = 150 ms, then the sheet with a spinner, so a quick
+  read never draws a waiting sheet and then the real one. The page under it takes no taps from the
+  moment an editor is asked for until it has gone (`EditorCover`: before the position is read,
+  before the card is, and in the instant between the sheet drawn and its dialog open), or the
+  second tap of a double tap opens the row that has come under the finger (review 2026-12-30:
+  another card, 7 double taps in 12 with reduced motion). Closed, it stays mounted in its slot
+  (`<AnimatePresence>`) until its sheet's exit has played (§8 "Sheet v2"). What it shows is held as
+  it was when Save or Delete was tapped (`useHeld`, `EditorWork`), or on its way out a card just
+  saved would call itself a duplicate, and one just deleted would say it is gone. From a card's own
+  page the whole page changes with it, at once, as on every Back.
+  **What is changed and not saved is kept on the device** (`editorDraft.ts`,
+  `matmind.editor-drafts`, the last five editors; 2026-12-29): each changed field with what it said
+  when the editor opened, written 700 ms after typing rests, when the page hides and when the
+  editor goes. Opened again, the editor lays them over the card and says "Your unsaved changes are
+  back." over the fields. A field that was changed elsewhere meanwhile stays as it is now, and the
+  line names it — the rule Save already follows, field by field, so a sync that only touched the
+  row's time costs nothing. What was typed in it (its name, When, cue or notes; a choice is one tap
+  to make again) is set aside: folded under the line, "What you had typed", to read or to copy, and
+  kept as the rest is. Save, Cancel's two-tap discard (asked too when only that is there), a merge
+  and Delete let go of them; a save that lands once its form has gone, of what it saved only, never
+  of what was typed since in the editor open again. An
+  editor left without Save or Cancel (the phone's Back) says "Not saved yet. Your changes are
+  kept." with **Keep editing**, 8 s, which opens it again where it was; the notice goes as that
+  editor opens again, whichever way (`dismissToast`), and is said only of what the device does
+  hold: another window may have saved or discarded it. A sign-in that only hides
+  the screen says nothing. A new card's changes belong to its position (`new:<position>`), a note's
+  conversion to the note (`inbox:<id>`).
   The technique editor: **Basics** (the heading is for screen readers: the sheet's title says it)
-  holds the name, the position, the type, the priority (A-game (1) / B-game (2) / None), When and
+  holds the name (it has the cursor on a new card that has none yet, and so does a new
+  position's; a phone's keyboard starts each word of it with a capital, and its Enter says Done
+  and closes it), the position, the type, the priority (A-game (1) / B-game (2) / None), When and
   the cue, these two in boxes that grow with their sentence (kit `TextLine`), so a phone never
   shows half of it. **Notes** is the box and, live, the card as it will read (`EditorNotes`: the
   preview under the box on a phone, beside it from 840px), with one line on how to write them.
@@ -2817,11 +2923,14 @@ scale()`: Drive lays out and paints at the final size, and when Drive's own ⛶ 
   (`ConceptPicker`): the ones it has first, a tap takes one off; "Suggest concepts with AI", each
   idea with why, added or taken off on its own button; a search; then every concept by layer,
   folded until you ask. Picking by hand never waits for the AI: its trouble is one line under its
-  button. **Videos** edits, reorders (once there are two), removes and adds (a new card says "Save
+  button. How many ideas came, and how many concepts a search finds, are said in live lines that
+  are always there (one that mounts with its words is not read out).
+  **Videos** edits, reorders (once there are two), removes and adds (a new card says "Save
   the card first, then add its videos."). **Options** holds the **Review card** and **Gi only**
   switches, each a kit `SwitchRow` that says what it does, and Delete, a two-step that says what
   goes with it. A name being changed says what stays ("Only the name changes: its links and its
-  reviews stay."). Save waits for a name; pressed with no position, the Position field says "Pick
+  reviews stay."). Save waits for a name (Ctrl / ⌘ + Enter from any field is that button);
+  pressed with no position, the Position field says "Pick
   the position it starts from." and has the focus. The position editor has the same groups: the
   name, the kind with what it is ("A place on the map, with its techniques." / "Notes on a theme:
   in the Library, not on the map."), its type (the sign it wears on the map, so a position only),
@@ -3103,19 +3212,46 @@ notes:audit` (§2 scripts).
   **Clear** once there is text. Clear stands under the same thumb as Save, so it can be undone
   ("Draft cleared." with Undo, 8 s: the draft comes back, over whatever was typed since, with
   where it came from; tapped on another screen the toast followed to, it opens Capture with the
-  draft, which lives only while Capture is mounted, and tapped on the sign-in screen over a hidden
+  draft, and tapped on the sign-in screen over a hidden
   Capture, Capture takes it back as it shows, with no second history entry; a second Clear's toast
-  takes the first one's place, so its Undo brings back the draft it took — review 2026-12-17). With the viewport's `interactive-widget=resizes-content` the Android
+  takes the first one's place, so its Undo brings back the draft it took — review 2026-12-17).
+  **A note not saved yet is kept on the device** (`captureDraft.ts`, `matmind.capture-draft`: the
+  text, the last share it took in, whether a file came in; 2026-12-29), written 700 ms after typing
+  rests, when the page hides and when Capture is left, and read once as Capture opens, the caret
+  after it. Save, Clear and an Attach that leaves nothing let go of it: that note, never what was
+  typed after it nor another one kept in its place meanwhile. A window writes only what changed in
+  it, so a second one left open never brings back a note saved in the first.
+  More than one Capture can show it: a share opens a page of its own over the one that was there,
+  which Back brings back as it stood (the browser's back/forward cache), a slow save lands once
+  Capture is open again, and there are other windows. **A screen gives up its text only for a note
+  that has all of it**, or when that very note was let go of, and never a word typed there since:
+  gone on with in one window, the note is the same in the others, an empty Capture takes up the one
+  that is kept (typing there would write over it unseen), and saved or cleared it leaves them all,
+  or it would be saved twice. Another note written over it in one window leaves the others as they
+  are, and emptying one of those takes nothing from the device (review 2026-12-30, two rounds).
+  Brought back by Back, a page shows the note as the page over it went on with it, but only if it
+  was left with its own note on the device: with another window's in its place, the page over it had
+  opened on that one, and this one stands (second look, 2026-12-30). On a device that refuses to
+  store, a late save still takes its note from the Capture opened since in the same window.
+  Known limit: the device keeps ONE note, the last one changed, whatever the number of windows: of
+  two notes begun in two windows, the other stands in its own window only, until Capture is left.
+  With the viewport's `interactive-widget=resizes-content` the Android
   keyboard shrinks the layout viewport, so the dock rides above it, and while it is up the tab bar
   gives its row to the text (`useWritingMode`, §8 "A session": it follows the keyboard, never
   the focus). Ctrl/⌘ + Enter in the draft runs the Save button's own handler
   (`haptic('confirm')`; the shortcuts sheet lists it under "Other screens"); a `⌘↵ to save` /
-  `Ctrl+↵ to save` hint shows only with a fine pointer. Its words are `captureCopy.ts`.
+  `Ctrl+↵ to save` hint shows only with a fine pointer. Saved with a fine pointer, the cursor goes
+  back to the empty note; under a finger it does not, which would open the keyboard. What the dock
+  says went wrong (a file it cannot read, a note too long) goes once you type on. Its words are
+  `captureCopy.ts`.
   Android share-target lands here (§11): merge params
-  `[title, text, url].filter(nonEmpty, dedupeSubstring).join('\n')` into the draft; after
-  save or clear, `history.replaceState({ ...history.state }, …)` strips the query, keeping
+  `[title, text, url].filter(nonEmpty, dedupeSubstring).join('\n')` into the draft, a kept note
+  included. Once the note that took it in is on the device,
+  `history.replaceState({ ...history.state }, …)` strips the query, keeping
   react-router's `{ usr, key, idx }` (never `null`, which would break scroll restoration and
-  smart back for the rest of the session). File import: input accepting
+  smart back for the rest of the session): a reload brings the note, never the share a second
+  time beside a text changed since. Without a storage the query stays until save or clear, so a
+  reload still brings the share again. File import: input accepting
   `.md/.txt/.docx` — .docx parsed client-side with mammoth (extractRawText) → draft. A note
   over 1 MB of UTF-8 (`CAPTURE_TEXT_MAX_BYTES`) is refused at Save and at Import, in the dock's
   error line ("Too long to save: over 1 MB of text…", "That file is too long…"): a policy limit
@@ -3134,24 +3270,32 @@ notes:audit` (§2 scripts).
   cross: `cp-note--compact`) while that note has text — upright the line may wrap, sideways it is
   cut short with an ellipsis, its words whole in the status or alert; at 568 × 320 with the
   keyboard up the line being typed still shows cut through, the phone held upright is the way — a
-  success then does not leave Capture, which holds the only copy of that note: the panel says
-  "Structured: it waits in your inbox, to review there." (review 2026-12-17). The cross, the next
+  success then does not leave Capture, where that note is being typed: the panel says
+  "Structured: it waits in your inbox, to review there." (review 2026-12-17). The next note begun
+  is typed, imported or shared: none of the three closes a panel with something to say. The cross, the next
   save, leaving Capture and a sign-in that hides
   the shell (§5 "401") cancel a running "Structure now" (its request is aborted): it never
   navigates, its button is ready again, and the note stays in the inbox to structure
   later (a cancel that lands while the proposal is being written lets that write finish) — it
-  used to navigate anyway, unmounting Capture and losing the note typed meanwhile. An answer that
+  used to navigate anyway, unmounting Capture and losing the note typed meanwhile. **View in
+  inbox** does not cancel it: the read goes on for the note's own page (below), and pulls nobody
+  back to it. An answer that
   fails says so on the panel, and that the note waits in the inbox: to try again from here or
   there, or — the AI declined it, which trying again cannot cure — to convert it manually there
   (as the Inbox's callout says; review 2026-12-17). **Video attach**: when
   the draft contains a YouTube, Instagram, Google Drive or https video-file URL (share
   target or manual paste — `extractVideoMatch`; never a plain link, or every pasted link
   would raise it), the dock names it ("Google Drive video detected", "Video file
-  detected"…) and offers "Attach" → picker sheet (search over live positions/techniques;
-  matching a position surfaces its techniques — kit rows, a position `strong`, its techniques
+  detected"…) — of two, the one just shared while its link is in the note, else the note's
+  first (`noteVideo`: a kept note may hold an older link above it; review 2026-12-30) — and
+  offers "Attach" → picker sheet (`attachLogic.ts`: every live position, its
+  techniques under it, 40 rows at most, then how many more there are: "217 more. Search to see
+  the rest."; the search is the app's own, over the names and the position a card sits in — "slx
+  sweep", a short name, "half guard" for its whole family, one letter wrong and said so —, best
+  answer first, each family together; kit rows, a position `strong`, its techniques
   indented under it, naming their position only when it is not listed above) → `addMedia`
-  with the share title as label and the link's start kept ("Video attached to Kimura ·
-  starts at 1:30"). The link ends before any closing punctuation, in any script (closing
+  with the share's title as label (for the link that came with it, never one pasted beside it) and
+  the link's start kept ("Video attached to Kimura · starts at 1:30"). The link ends before any closing punctuation, in any script (closing
   brackets, quotation marks and the other marks by Unicode class — „…“, »…«, the danda, the
   Arabic comma, a markdown `**` — but never `# % & / @ \`, which links use, nor a dash or
   `_`, which a YouTube id may end with). The scan runs on every keystroke, in time linear in the
@@ -3168,9 +3312,10 @@ notes:audit` (§2 scripts).
   says what waits: the Library's card, Today's (item 2d, whenever something does) and Capture's
   link. Its words are `inboxCopy.ts`.
   **The list** (`InboxList`), newest first: each note by its own first words, two lines of them,
-  with how it came in and when ("Typed · 3h ago", `noteMeta`), and "Ready to file" once the AI has
-  read it. With nothing to file it says how a note gets here and offers Capture. Under it, folded,
-  **Discarded**: the notes you discarded, each with a Restore beside it; a tap on one reads it,
+  with how it came in and when ("Typed · 3h ago", `noteMeta`), "The AI is reading it…" while it
+  does, and "Ready to file" once the AI has read it. With nothing to file it says how a note gets
+  here and offers Capture. Under it, folded, **Discarded**: the notes you discarded, each with a
+  Restore beside it; a tap on one reads it,
   and Back finds the fold as it was left (kept on the list's own history entry, in place:
   `discardedFold.ts`; a fresh visit starts folded — review 2026-12-17), so the scroll comes back
   to the row.
@@ -3179,10 +3324,18 @@ notes:audit` (§2 scripts).
   file when the AI had read it (`repo.restoreInboxItem`).
   **A note** (`InboxItem`, `/inbox?item=<id>`): your text, with **Structure with AI**
   (`/api/ai/structure`) in the dock, its one filled button; "Convert manually" → prefilled
-  technique editor, and "Discard note", under the text. With AI off in Settings, Convert manually
-  takes the dock. Without a connection the AI's button is off and says why, and what still works.
+  technique editor (Save files the note and stays with the card in the Library, Cancel comes back
+  to the note, 2026-12-29), and "Discard note", under the text. With AI off in Settings, Convert
+  manually takes the dock. Without a connection the AI's button is off and says why, and what still works.
   What the AI did not do stays on the note until you try again, a `Callout` over the button with
-  what to do: it declined, its answer was cut off, it did not finish. A filed note opens on its
+  what to do: it declined, its answer was cut off, it did not finish. **A read goes on when its
+  note is left** (`noteReads.ts`, by note, in memory; 2026-12-29): the note opened again still
+  shows it, its button busy, so the same read is never asked, nor paid, twice; what went wrong
+  waits there too. One that is cancelled (Capture's, above) is over at once, whatever it was waiting
+  for, so the note can be read again. It is stored against the note as it is by then (`repo.proposeInboxItem`): a note
+  discarded meanwhile stays discarded, with the proposal for the day it is restored, and one filed
+  by hand is left alone. When it lands while you wait, the note becomes its preview and the
+  duplicate check's line is said, once, in a live line both have. A filed note opens on its
   text, a discarded one too, with Restore.
   **What it becomes** (`MergePreview`), before anything is written. A stored proposal shows a
   spinner until its editable plan is built from the local rows, never the ways of a note the AI
@@ -3193,7 +3346,8 @@ notes:audit` (§2 scripts).
   “Knee Slide”", "Update “…”", "Already in “…”", "Your call" —, why under it, a fact a line, and
   holds the one switch that leaves it out ("Include <name>");
   then **what it writes, as it will read on the card**: a new card's name, its When and its cue,
-  and the notes drawn as notes (`NotesPreview`), with "Edit notes" to write in them. Into a card
+  and the notes drawn as notes (`NotesPreview`), with "Edit notes" to write in them (the cursor is
+  in the box that opens). Into a card
   you have, the end of its own notes ("Current notes"), then what is added, under the word "Added"
   and on a green ground;
   then everything else it fills, folded under **Details**: a card's own name, the type, leads to,
@@ -3205,6 +3359,23 @@ notes:audit` (§2 scripts).
   lists stays selected as a disabled option, so an untouched apply writes it unchanged.
   An entry **left out** is its head, "Left out" with a cross, and its name, nothing to fill in, at
   full contrast: it is never dimmed (owner decision).
+  A preview left half-checked keeps your answers (`keptAnswers.ts`, in memory, by note and proposal:
+  another proposal starts over) until it is applied, so a look at a card costs nothing. Kept are the
+  preview as it was built and as you left it; opened again, the note is built from the cards as they
+  are then. An entry that comes out as it did is yours, exactly as you left it. One whose card
+  changed, came or went is checked again **in your words**, and what you did on it is done again
+  where it still fits: "A new card" against the cards you had it beside, never against one you have
+  not seen (that one is asked about, or takes the entry, like any other); "Goes to" while that card
+  is there; an entry left out stays out, whole, two mentions of one move included; "Add it anyway"
+  while the card says it all still. What you typed is never lost, and never written over what a card
+  was given since: a new card takes all your words; a card takes your notes' new lines, and your
+  word in a field where it says what it said then, or nothing (review 2026-12-30, two rounds: kept
+  as it stood, a preview left a near-duplicate unasked and put a card under a position deleted
+  since; kept as a list of answers, it wrote over a When given on the card meanwhile). Your cuts in
+  an AI `update` stand only while the card's notes are the ones you cut them against; an update
+  shown as an addition stays one, even if the card has since let go of the line it lacked: taken
+  for the update again, the one line you had kept of it would have replaced the card's notes
+  (second look, 2026-12-30). The cards an entry has been shown beside add up over the visits.
   "Apply n changes", in the dock, commits ATOMICALLY (one Dexie rw transaction spanning
   positions/techniques/srs_state/inbox_items/outbox, including the 'merged' status — a
   mid-apply failure rolls everything back, so retry can't mint _2
@@ -3214,7 +3385,9 @@ notes:audit` (§2 scripts).
   chains onto live notes_md (a concurrent remote edit is appended to, never clobbered).
   Name-only entries resolve within the target position only (the same technique from another
   starting position is another card, §3): no match downgrades to a create. Under the entries,
-  "Convert manually" and "Discard note" stay: the ways out of a proposal.
+  "Convert manually" and "Discard note" stay: the ways out of a proposal. An Apply, or a Discard,
+  that lands once you have gone elsewhere takes nobody back to the list: the way back checks the
+  browser's address (`pageAddress`), which moves before the screen does.
   **Duplicate check** (§3 "One card per move per position"; `inboxLogic.buildMergePlan`, the
   parts in `screens/dedup/`). The plan settles every entry against the live deck, recomputed at
   every build — opening an item writes nothing — in this order: a `newPosition` (or the
@@ -3272,7 +3445,8 @@ notes:audit` (§2 scripts).
   card, as it is. A **question** is the card itself, on the one tinted ground (`--info`, "Your
   call") and with nothing to fill in until it is answered: the h4 "Same card as “…”?", the
   side-by-side comparison — name, position, its When, or "Review asks" from `situationFor`, first
-  lines — the reason, and two secondary answers, "Yes, add to it" / "No, keep both"; after an
+  lines ("+ 3 more lines" opens the others, "Fewer lines" folds them back; the deck check's too) —
+  the reason, and two secondary answers, "Yes, add to it" / "No, keep both"; after an
   answer focus moves to the next question, else a name to change, else Apply — or back to the
   entry's head when Apply has nothing to do (`answerFocus`) — and a visually hidden status line
   says what happened and what Apply needs (`answerAnnouncement`: "Already in “…” — nothing new
@@ -3292,7 +3466,9 @@ notes:audit` (§2 scripts).
   in a live position of that name when one arrived by sync. In a question about an entry under a position this apply
   creates, its side reads "<position> (new position)". Apply's label is unchanged,
   it is disabled and `aria-describedby` the line above it ("Answer 1 question to apply." /
-  "Rename 1 entry to apply.") beside a ghost "Go to the question" / "Go to the name". The
+  "Rename 1 entry to apply.") beside a ghost "Go to the question" (its title at the top of the
+  screen, the comparison and the answers under it) / "Go to the name". With nothing to write
+  the button says so: "Nothing new to apply". The
   plan's first block is the summary line ("Checked against your 63 cards · 2 go into existing
   cards · 1 already there · 1 question for you · 1 name to change", or "— no repeats."). "Structure with AI" (and Capture's "Structure now") first runs a
   bounded sync (`syncBeforeAi`, ≤ 4 s, skipped offline) so the server's index holds this
@@ -3310,19 +3486,22 @@ notes:audit` (§2 scripts).
   untouched follows the live row; one taken-id set holds positions, techniques and every id the
   AI referenced (never minted: the server has that row); a blank name becomes "Untitled
   technique" (two blank names, two cards); a new position is created once per name, and only
-  for a card created in it. Folding a repeated move adds only its new blocks. The toast says where notes went ("Applied 3 changes. 2 went into existing cards.").
+  for a card created in it; a position deleted while its preview was open is made again, by its
+  name, for the card that goes there, never a card in a position that is gone. Folding a repeated move adds only its new blocks. The toast says where notes went ("Applied 3 changes. 2 went into existing cards.").
 - **Rehearse `/rehearse[/:techniqueId]`** [F9; learning upgrades Phase 3 —
   `docs/learning-loop-spec.md` §3.4]: before a session (`RehearseSetup`),
   one screen with no scrolling on a phone: the technique (default = Today's suggestion; review
   cards only — `/rehearse/<a reference page>` falls back to free practice) as a row with its
   cue, the session's length, phases, beep and imagery cues, and "Start session" in the `Dock`,
   so it is in view whatever the cue's length (with no phase picked it is off and says why). The
+  length and the phases are as last set on the device (`lastSetup.ts`, `matmind.rehearse-setup`;
+  2026-12-29; no phase kept reads as all of them). The
   row opens the sheet "Choose a technique" (`TechniquePicker`): free practice, then every review
   card, the most due first; its field asks the app's one search engine (§7 Search) over the name,
   the position, the trigger and the cue, and an answer its name does not explain shows the line
   that does. 4 phases (Grip Feel 60s / Step-Through 90s / Adversity 60s /
   Chaining 90s) — port phase names, durations, and ALL prompt lines verbatim from legacy
-  `tools/visualize.py`; quick mode halves durations; phase picker. Each phase has its own
+  `tools/visualize.py` (its straight apostrophes curled, as all the app's text); quick mode halves durations; phase picker. Each phase has its own
   rehearse-only colour token (`--phase-cyan/green/red/yellow`, `LEGACY_COLOR_VARS` by the legacy
   Rich colour name): Okabe-Ito sky blue / bluish green / vermillion / yellow tuned per theme, each
   ≥ 3:1 on the ring track (`--elevated`) and the page, every pair apart under protan / deutan
@@ -3380,7 +3559,8 @@ notes:audit` (§2 scripts).
   belt is stored, and while it loads the control holds its room out of sight; the **Weekly
   target** stepper: 1–7 active days a week, default 5, `matmind.weekly-target`, said as what it
   counts, "Days a week you review or rehearse"; "Fewer days" / "More
-  days" are `.k-iconbtn`s disabled at the bounds, and a tap re-evaluates the weeks-on-track
+  days" are `.k-iconbtn`s that say so at the bounds and keep their focus (`aria-disabled`), and a
+  tap re-evaluates the weeks-on-track
   line on Today and in the Review summary live), **Appearance** (Theme System / Dark / Light,
   `matmind.theme`; Text size S / M / L / XL, `matmind.text-size` — every type size scales, taps
   and spacing do not; "Reduce motion", `matmind.reduced-motion` — §8; and "Haptics",
@@ -3396,7 +3576,10 @@ notes:audit` (§2 scripts).
   total cards, reviewed at least once, total reviews, average
   quality, average ease — then the count by SRS status and the 5 hardest by ease, each a row
   into its technique page — legacy `--stats` parity; over live review cards only, so a
-  reference page and its old reviews count nowhere, §3), **Account and security** (§5: "Change
+  reference page and its old reviews count nowhere, §3; until the first read the same boxes
+  stand there with their figures out of sight, as does the line of what this device keeps, so
+  what is under them keeps its place when they land, but for one line where a count of three
+  digits makes the counts by status wrap), **Account and security** (§5: "Change
   password", its form folded until you open it, what is wrong said under its fields; "Log out
   other devices"; "Log out on this device", a two-step: the device keeps its cards), the **Danger
   zone** ("Reload from the server", a two-step: this device's copy is replaced by the server's, §4
@@ -3471,7 +3654,7 @@ notes:audit` (§2 scripts).
   day for assistive tech); then "The other sessions", in planned order, closed, and under them
   the lighter week: "N weeks without a lighter week" from 4 (a reminder; a warning from 6, as the
   planner) over the **Lighter week** `SwitchRow` (~70 %: 3 intervals, 1 HIIT block, 2 circuit
-  rounds). A session card is an APG accordion (an h3 button — the name
+  rounds). A session card is an APG accordion (an h3 button — the name, its heaviest line,
   holds the number, the meta "35 min · Tue 27 · D-18" never repeats it, and a done session's
   D-n counts from the day it was done —, only the next session open by default, open
   state remembered per device) with a done box —
@@ -3490,10 +3673,12 @@ notes:audit` (§2 scripts).
   rounds per block and blocks (steppers, the plan's value muted until logged; at a bound a
   button is `aria-disabled` and keeps its focus); the circuit's pull variant and reps per
   exercise (0 included — none managed — which the readers skip, as the planner; a table, each
-  field named by its row and column headers). Under the sessions: the **weigh-in**
+  field named by its row and column headers; an empty one shows the last reps logged, "last 12",
+  `lastForce`, and saves nothing of it). Under the sessions: the **weigh-in**
   (fasted, afternoon, the swing over the day, and "See your margins by federation" → Compete with
   that fold open), the **club sessions'** RPE (optional; a row each with its load in AU, one scale
-  open at a time, at first the last session up to today not rated yet; the week's load under them) and the **week notes** (drafts, §4). A number field takes a comma
+  open at a time, at first the last session up to today not rated yet; its hint says what an RPE
+  is; the week's load under them, "RPE × minutes" beside its AU) and the **week notes** (drafts, §4). A number field takes a comma
   or a dot and shows its own text while typed or invalid — a sync landing meanwhile never
   clobbers it; each valid keystroke is a HELD draft of its input (§4), written on blur or Enter
   (once), when the field goes away (Back, its log unmounting, the week rolling over — no blur
@@ -3528,14 +3713,26 @@ notes:audit` (§2 scripts).
   five moves in turn, 5:00 between blocks), the strength circuit (3 rounds of the six
   exercises: a set ends on "Set done", its clock counting up, then a 30 s transition) and
   Breathing 4/6 (6 cycles) — on MatMind's countdown ring (Rehearse's anatomy: a `StatRing`,
-  `.k-countdown` digits capped at 88 px), coloured by segment (`--om-seg-color`), with the
+  `.k-countdown` digits capped at 88 px beside the programmes), coloured by segment
+  (`--om-seg-color`), with the
   segment, its cue (the HR zone when a max HR is set, the HIIT move, "Last time: 12 reps"
   from the last circuit logged) and the next step; the controls (previous, start again, play /
   pause — the view's one filled button, outlined during a set —, next, sound; at the end "Log to my
   week" stands where Play was, "Breathe again" after the breathing, with previous, start again and
-  sound under it); then, but while it runs, the programmes (an APG radio group: one tab stop, the arrows pick, Alt / Ctrl / Meta +
+  sound under it). **In a session the board is read from a distance** (2026-12-29): the ring takes
+  the room there is (`sessionRing`: at most 340 px, the page less its margins, less 31.25 rem for
+  the words and the controls, never under 280), the digits follow the ring (31 % of it, whatever
+  the text size), the step's name is display type on one line down to a 320 px phone, whatever the
+  text size, its cue and the next step body text (the page's own size on a phone under 700 px
+  tall). The controls never move from a step to the next: the round's line, the
+  cue's lines (two, three for a HIIT move) and the next step's keep their room when they are empty.
+  On the run and the HIIT each step has a ring of its own (keyed, `@starting-style`), which enters
+  full and only empties; the breathing's follows the breath and the circuit's counts its sets, one
+  ring all along. "Paused" stands in the ring, under digits that do not move. Then, but while it
+  runs, the programmes (an APG radio group: one tab stop, the arrows pick, Alt / Ctrl / Meta +
   an arrow left to the browser; the same programme again changes nothing, running too — no
-  "pause first" for it) and their settings (steppers, `aria-disabled` at a bound, per
+  "pause first" for it) and their settings (steppers, two by two while a phone is wide enough
+  for it, `aria-disabled` at a bound, per
   device: `matmind.offmat-timer`; locked while a session is under way — paused too, so no
   change rebuilds it silently: "Start again" first), with "This week's dose" (the lighter or
   the taper version) and Apply. During a circuit, "Set done" stays in the page through each
@@ -3563,13 +3760,26 @@ notes:audit` (§2 scripts).
   switch, `matmind.offmat-sound`), vibrations by segment (§8: `interval`, `recover`, `finish`,
   under the Settings switch), and the screen kept on while it runs (`useWakeLock`). Leaving Off
   the mat PAUSES it — nothing elsewhere shows the clock — with a toast "Timer paused · Back to
-  timer" (the pause waits a task: StrictMode's remount is not a leave); reloading the page loses
-  the session, never its settings. At the end: the total time and **"Log to my week"** — it ticks
+  timer" (the pause waits a task: StrictMode's remount is not a leave). **A run is not lost to a
+  tap or a reload** (`timerRun.ts`, 2026-12-29). "Start again" and another programme, over a run
+  under way or one ended and not logged, act at once and say so ("4×4 run cleared." with Undo, 8 s:
+  the run is back, paused where it was, with its own programme's settings; the other programmes
+  keep theirs). A notice waits while the phone is locked, so a whole session may have been done by
+  the time Undo is pressed: that one is offered back in turn. The run is kept on the device
+  (`matmind.offmat-run`: its
+  programme, settings, step, times, the session it is for and when it started) at each step and
+  pause and, while it runs, as the page hides, so a reload, or Android closing the app, finds it
+  paused at that second; the time away is never counted. A tab that only shows it, paused, writes
+  nothing as it hides: it would undo what another tab did with it. Not past 6 h, nor once it is
+  logged (even taken a step back since: it would be logged twice), started over or left
+  at its end. Every notice on the Timer view comes in at the top of the page, in a session or not:
+  the controls, Start among them, stand low (review 2026-12-30). At the end: the total time and **"Log to my week"** — it ticks
   the session a card started the run for, in that card's week (done on the day the run started
   when it is in that week, else on its planned day), else the first of its kind not done in the
   week the run started, on that day; with its default RPE and, for the HIIT, the rounds and blocks
   set. Only once that write has landed is the run "logged", the card opened and the Week view
-  shown on its log, in the week it was filed in (a failure toasts and keeps the button) — unless
+  shown on it — the session's name under the view switch, its log under that, with the focus —, in
+  the week it was filed in (a failure toasts and keeps the button) — unless
   the board holds another run by then (Play, "Start again": nothing else is marked) or the Timer
   view is gone (nobody is pulled back to the week); Play on the finished board is a new run to
   log. The circuit recalls "Last time" whichever way it was picked.
@@ -3590,7 +3800,8 @@ notes:audit` (§2 scripts).
   Ctrl / Meta + an arrow left to the browser) and a polite readout under it says that week
   ("Week 42 · 12 – 18 Oct: 4,345 AU · club rated 4/4 · mean before 2,890 · +50%"; a logged
   week with nothing planned — a competition's taper, eve, D-Day — "no session planned", never
-  "no data"); a tap selects a week;
+  "no data"); a tap selects a week, the tap and not the touch: a finger that scrolls the page
+  from a chart leaves the week where it was;
   the drawing is `aria-hidden`, so no value is gated by it. Then the indicators, in the
   planner's order — 4×4 pace (+5 to 8 % on the flat), both 4×4 runs (the last 4 weeks where
   both were planned), heart-rate recovery (a bigger drop), HIIT 20/10 (from 8 to 10 rounds),
@@ -3598,7 +3809,8 @@ notes:audit` (§2 scripts).
   row), the afternoon weight (stable within ±0.5 kg) — each with its target, a verdict badge
   (Target reached / Improving / Keep an eye on it / Starting point / No data yet), the change
   since the start or the weeks to go, and a sparkline; and every value in a table (a
-  `<details>`, one row per logged week, tabular figures).
+  `<details>` whose summary is the kit's fold head, chevron included; one row per logged week,
+  tabular figures).
   **Compete view** (`/offmat/compete`; the planner's "Compét", `shared/offmatComp.ts`; "Always
   ready"): with no current competition, the form — a name (optional, 80 characters), a date (from
   a week ago: an earlier new date is refused, an old competition keeps its own when edited), the
@@ -3619,14 +3831,17 @@ notes:audit` (§2 scripts).
   `/rules/<federation>`, `COMP_TYPE_RULES` in
   `shared/rules/compTypes.ts`; not once it is over); once over, the review (a drafted text
   box) and "Archive and plan the next one" (drafts flushed first). Under it the checklist by phase
-  (`<details>`, today's group open with "Now", "n/m" ticked, the gi-only items for a gi event;
+  (`<details>` under the kit's fold head, today's group open with "Now", "n/m" ticked, the
+  gi-only items for a gi event;
   each box one `check.<id>` row, optimistic), then the game plan (four drafted lines: the entry,
   two target positions, the priority escape; "before D-15"; a fold, open until all four are
   written: "4/4 written"). The other current competitions
   (`currentCompetitions`) are listed with "Show", so two close together are a tap apart (the one
   shown starts afresh — keyed by its scope, no armed Delete or tick in flight carried over; one
   just added shows once the store brings it back, and if another device deletes it, the form comes
-  back); "Add another competition". Last, **"To look up"**: five folds on one card (kit
+  back); "Add another competition". The card a tap puts at the top — Show, Add another, Edit,
+  Cancel, Save — comes into view with the focus on its title (`revealCard`; one that is there
+  whole does not move). Last, **"To look up"**: five folds on one card (kit
   `Disclosure`). "Your off-mat work until then" (the phase rows,
   today's highlighted, the gi diet line in the taper for a gi event; with a competition only), and
   always: the D-Day routine (open on its eve and its day) and
@@ -3641,8 +3856,8 @@ notes:audit` (§2 scripts).
   `researchCopy.ts` tables held to the French original's numbers and link
   (tests/offmat-copy.test.ts).
   **Settings** (the header's gear, "Off-the-mat settings"; a lazy modal sheet, loaded on its
-  first opening, that the platform Back closes): the four club sessions (each a Mon…Sun row
-  and native start / end time pickers — only a complete time is written; a club session's end
+  first opening, that the platform Back closes): the four club sessions (each in a kit box: a
+  Mon…Sun row and native start / end time pickers — only a complete time is written; a club session's end
   before its start crosses midnight), the big sparring session (no 4×4 on its eve), the max
   heart rate (a held draft, 100–250 bpm: the 4×4 zone on the Week view and the timer's cue)
   and the timer's sound (this device's, `matmind.offmat-sound`; vibrations follow Settings →
@@ -3673,8 +3888,8 @@ notes:audit` (§2 scripts).
   year's competition survives a Save made before — review s36); the belt alone is Settings' too
   (Training), and with no year of birth the line says so ("Brown · Adult · year of birth not
   set"): masters has other rules. Nothing typed, six techniques people ask about first
-  and the whole list folded ("All 24 techniques"): a tap asks it and moves focus to the answer, a
-  federation a row with the cases that change its verdict under it. Then the drill card (its Start
+  and the whole list folded ("All 24 techniques"): a tap asks it and moves focus to the answer,
+  which comes into view above the keyboard, a federation a row with the cases that change its verdict under it. Then the drill card (its Start
   asks at once, below); the next competition (an active Off the mat competition of a covered
   type, today to 21 days out — its year counts for the divisions, its attire is the default), with
   "Drill this ruleset" and "Your plan for it" (→ `/offmat/compete`, the way back from "Rules for
@@ -3697,7 +3912,9 @@ notes:audit` (§2 scripts).
   cases, the unclear ones, the points hook, how a match is decided), Scoring, Legal (your
   division, or every division as the chart), Penalties (the ladder, or ADCC's minus points; the
   fouls) and Match (lengths, decisions; ADCC: professionals, Trials and the World Championship
-  as cited prose). A jump row scrolls within the page and writes no history. **ADCC is the
+  as cited prose; the lengths are a table that says what it counts, "Match length, in
+  minutes"). A jump row, chips that fade at the screen's edges on a ground that sticks to its
+  top, scrolls within the page, each section landing clear of it, and writes no history. **ADCC is the
   European Opens** (amended 2026-10-27 — the owner competes in France): the levels, illegal
   techniques and clocks come from adcombat.com's "ADCC Rules for Beginners & Intermediate" (the
   page European Opens link to; it blocks automated reads, so the owner's pasted copy is kept with
@@ -3736,9 +3953,10 @@ notes:audit` (§2 scripts).
   cited prose, with Trials and the World Championship; masters professionals use the advanced /
   intermediate rules. The European page is undated: its registry entry has no publication date
   (`published: null`).
-  Every block names its source and links the official document (`rel="noopener"`). Verdicts
+  Every block names its source and links the official document (`rel="noopener"`), the link's
+  sign beside its title's last word however the title wraps. Verdicts
   are kit badges, a word and a glyph (never colour alone): positive legal, warning penalty,
-  danger DQ / illegal, info reset, neutral unclear. **Compare** `/rules/compare`: one block
+  danger DQ / illegal, info reset, neutral unclear, each level with its federation's name. **Compare** `/rules/compare`: one block
   per row (points, the body triangle, chaining, advantages, minus points, overtime, decision
   order, your match length, seven techniques for you), the three federations stacked under it,
   "differs" in words; "Only the differences" hides the rows where the federations that have
@@ -3749,18 +3967,19 @@ notes:audit` (§2 scripts).
   pulling, stalling and passivity, how an ADCC match runs), listed on the hub with "n of N
   answered". Every page has one shape, built for learning (`content/explainers.ts`): the
   sentence to remember, why the rule exists (explanation, not rule), the rule step by step per
-  federation with the official wording quoted under it (reaping: IBJJF's definition verbatim,
+  federation (named once: `ruleTitle`) with the official wording quoted under it (reaping: IBJJF's definition verbatim,
   then how far the foot goes decides the sanction), the leg tangles read against the test
   (reaping: ashi garami, single leg X, outside ashi, the saddle family, 50/50, cross ashi —
   "commonly read as" for an explainer's reading, "unclear" where nothing settles it, and what
   makes it become a reap — or, for the saddle family, what makes it the DQ it usually is — with
   its IBJJF consequence for your division in the attire picked, named: "IBJJF (gi): Penalty"), what applies to your
-  division (computed from the charts), the common mistakes, what it means for your game, then
+  division (computed from the charts; a card, as the hub's answer), the common mistakes, what it means for your game, then
   **Check yourself**: up to six of the topic's questions for your division (graded situations
   first), one at a time ("Question 2 of 6", polite live), each answer recorded like the drill's
   (`recordRuleAnswer`) — reading, then retrieval at once, then spacing in the drill. No "Learn
   more" there (every question is the page's own), and each topic's page is keyed by its topic:
-  "Next hard call" asks the next topic's questions from the first (review s36). **The question card** (`QuestionCard`,
+  "Next hard call" asks the next topic's questions from the first (review s36). At the end the
+  score takes the last question's place, and the focus. **The question card** (`QuestionCard`,
   shared with the drill): the context line ("IBJJF · Blue and purple belt"), the situation, the
   options; one tap commits (graded with the one-tap grades: right 4, wrong 1), then right or
   not, the right answer marked, why, the rule's source and "Learn more"; an "explain it" card is
@@ -3930,6 +4149,14 @@ stitch/bar/tape/tape-edge/slot/slot-off/hatch/ink/edge` (the same in both themes
   `X:hover, X:focus-within` (the decluttered Map names and technique labels), where the state a
   tap leaves is the point. tests/f4-design.test.ts scans every stylesheet under src and pins
   that exception to graph.css.
+  **Press** (2026-12-29, every pointer): the browser's own tap highlight is off, so what can be
+  tapped answers under the finger by itself, before what it does lands. A button gives
+  (`scale(.97)`, a chip `.94`, an icon button `.9`); a row, a tab, a fold and a select step up to
+  `--raise`; a link underlines or takes `--text-1`; the toggle's knob shrinks where it stands. A
+  control placed by a `transform` of its own keeps it: the map's back button repeats its
+  `translateX(-50%)`, and a wedge, placed by an inline one, changes colour only.
+  tests/press-states.test.ts scans every stylesheet: each `cursor: pointer` and each styled link
+  has an `:active` rule, or its reason in the test's list.
   **Category colour-blind check** (plan §3.1 "simulate deuteranopia/protanopia"): Okabe-Ito is
   safe because its hues also differ in LIGHTNESS, so the seven hued `--cat-*` are spread in L per
   theme, keeping its order: sky blue light, blue and vermillion darker ("other" is Okabe-Ito
@@ -3951,8 +4178,9 @@ stitch/bar/tape/tape-edge/slot/slot-off/hatch/ink/edge` (the same in both themes
   (chrome type is rem only — `tests/f4-design.test.ts` fails on a literal px `font-size`; the
   exemptions are the graph's flow-space canvas text `.n-*` / `.e-*`, which scales with the map's
   zoom and is counter-scaled at Map tier, Rehearse's countdown clamp
-  `min(var(--fs-countdown), 96px)`, the GradeRow label's 11 px / 10 px fit under a 356 / 328 px
-  row and its `min(var(--fs-caption), 13px)` cap under a 452 px one, and
+  `min(var(--fs-countdown), 96px)`, the 11 px / 10 px fit of the GradeRow's label and interval
+  under a 356 / 328 px row and their 13 px / 12 px cap (`min(var(--fs-caption), …)`) under a
+  452 px one, and
   StatRing's computed label; changing counts — the graph's due and filter badges included —
   use tabular figures)
   while spacing, radii and tap targets (px) do not, and a larger browser default is multiplied,
@@ -3989,10 +4217,13 @@ swap`, fontsource's latin `unicode-range`) and a metrics-matched `'Inter Fallbac
   ground, ringed by `--tone`, ≥ 3:1 per tone in both themes, the line running on through the
   forks; a branch condition is `--warning` on its 14 % tint (amber in the notes means a condition
   and nothing else), an "Otherwise" `--text-2` one step up; details `--text-2`, counts and arrows
-  `--text-3`. Tabular figures (`.num`/`.k-num`) wherever numbers change —
-  the kit `PageHeader` subtitle sets them (Library's position count), as do the `SessionBar`'s
-  count, the Library's live section counts and the Inbox's
-  "Apply N changes"; `cv11` + `ss01` only on the display cuts (`.k-numeral`, `.k-countdown`).
+  `--text-3`. Tabular figures (`.num`/`.k-num`) wherever a number changes in place or stands in
+  a column: the `SessionBar`'s count, the Library's live section counts, the Inbox's
+  "Apply N changes". Never on a line of words (a page's subtitle, a score, the interval under a
+  grade): they widen the hyphen and the brackets too, so "First-person" read "First - person"
+  (2026-12-29); `cv11` + `ss01` only on the display cuts (`.k-numeral`, `.k-countdown`). The
+  apostrophe is the curly one in every text the app shows (`tests/copy-lint.test.ts` reads them
+  all; one of the rules' pinned words keeps its own).
   **One moment per screen**: the `PageHeader` title is the display tier (28/32, a sign); the
   tiers above it (`--fs-sign` 32/36 and up) belong to the screen's own moment — the week's theme
   on Today, Review's question, the session summary's ring, Rehearse's next phase before the clock
@@ -4059,17 +4290,21 @@ swap`, fontsource's latin `unicode-range`) and a metrics-matched `'Inter Fallbac
   for the two-pane Library, `variant="columns"` to 1080 px from 1024 px, where Today stands in two
   columns, `variant="session"` is a running session's frame, whose own head and
   dock sit on the screen's edges;
-  `headerClassName` / `bodyClassName` hook a screen's stylesheet), `PageHeader` (the one back
+  `headerClassName` / `bodyClassName` hook a screen's stylesheet; `pageTitle` is the page's name in
+  the browser where its `title` is not, §7 Shell), `PageHeader` (the one back
   pattern: 48px chevron control on the left, `to` Link or `onBack`, the title as a sign (h1), an
-  `eyebrow` line over it (a date, a parent) and a tabular subtitle under it, icon actions at the
+  `eyebrow` line over it (a date, a parent) and a quiet subtitle under it, icon actions at the
   end, the search's magnifier always the last (`search={false}` where the page has a field of its
   own); with no room for the title's longest word beside them, the actions take a line of their
   own, so a title is never cut in a word; `variant="crumb"` for pages whose content carries the
   heading), `SearchField` (the one
   field a search is typed in: the glass, the words at the body size, a 44 px cross that empties it
   and keeps the keyboard up; `label` is its name, and its placeholder unless `placeholder` is
-  given; `autoFocus` writes the `autofocus` attribute, which a dialog obeys when it opens;
-  `disabled` keeps its place while there is nothing to search, its placeholder saying why; its
+  given; `autoFocus` writes the `autofocus` attribute, which a dialog obeys when it opens
+  (`useOpeningFocus`, below);
+  `disabled` keeps its place while there is nothing to search, its placeholder saying why; a
+  phone's Search key puts the keyboard away (`closesKeyboard`, `enterKey.ts`), unless the field's
+  own `onKeyDown` walks a list of results; its
   `aria-controls` names the list of answers only while that list is on the page),
   `SheetHeader` (the one head for a THING, a technique or a position, on its page, in its sheet
   and in the map's panel: a quiet `path` line — its bullet, its position, its type — with the
@@ -4103,7 +4338,8 @@ swap`, fontsource's latin `unicode-range`) and a metrics-matched `'Inter Fallbac
   tokens its content reads, so a button or a track inside needs no variant; `label` names it when
   no heading inside does), `TitledCard` (a card that carries its own title, its region's name, with
   room for one thing at its end; rows inside run to its edges, `.k-titled__rows`), `TextLink` (a way
-  on, in words: ink, 600, a 48 px target and a chevron; `quiet` drops the chevron),
+  on, in words: ink, 600, a 48 px target and a chevron; `quiet` drops the chevron, and `expanded`
+  makes it the button that opens the rest of a text in place),
   `Card` (`padding` md/lg/none, `elevated`, `as` div/section/article; no border; a card on a card
   is elevated automatically), `Stack` (flex column/row, `gap` 1|2|3|4|6|8 → `--sp-N`,
   align/justify/wrap classes), `Badge` (neutral by default — counts never take the danger tint
@@ -4115,9 +4351,10 @@ swap`, fontsource's latin `unicode-range`) and a metrics-matched `'Inter Fallbac
   `hintId` gives the hint an id, `fieldHintId(controlId)`, for the control's `aria-describedby`;
   `action` stands at the end of the label's line),
   `TextLine` (one line of text that may be a whole sentence, a When, a cue: the box grows with
-  it and takes no line break, so a phone never shows half of it),
+  it and takes no line break, so a phone never shows half of it; Enter closes a phone's keyboard,
+  and on a computer the field keeps its focus: `closesKeyboard`, as in every one-line field),
   `PasswordField` (a masked input with a show / hide toggle and `autoComplete`, for §5's
-  password forms), `Reveal` (hide-then-show: hidden content is aria-hidden + inert under a
+  password forms; never disabled, §5), `Reveal` (hide-then-show: hidden content is aria-hidden + inert under a
   blur(14px) + contrast mask and a "Reveal" button; enters with opacity + blur(8px) → 0 over
   `--dur-base` decel, opacity only under reduced motion; a veil that had focus hands it to the
   uncovered content, `tabIndex -1` + `preventScroll`. Props: `revealed`, `onReveal`, `label`
@@ -4143,10 +4380,13 @@ swap`, fontsource's latin `unicode-range`) and a metrics-matched `'Inter Fallbac
   (48px min target; `describedBy` → `aria-describedby`, the line that says more than the
   label, as on `Toggle`; `ariaDisabled` looks and reads disabled but keeps its focus and
   ignores a tap — for a button back in a moment, where `disabled` would drop focus to
-  `<body>`), `ConfirmButton` (P5-T7, the one two-step confirm: a first tap arms it for
+  `<body>`; `loading`, its spinner turning, is the same: it ignores a tap, holds back a second
+  Enter in its form, and keeps its focus, 2026-12-29),
+  `ConfirmButton` (P5-T7, the one two-step confirm: a first tap arms it for
   `CONFIRM_ARM_MS` = 5 s with `haptic('warn')`, the danger variant and `armedLabel`; a second tap
   inside the window fires `onConfirm`. Props: `label`, `armedLabel`, `onConfirm`, `variant`
-  secondary / danger (default), `disabled`. It draws the armed fuse (`ArmedFuse`: a hairline
+  secondary / danger (default), `disabled`, `loading` (what it confirmed is under way: the
+  button's spinner, and no tap). It draws the armed fuse (`ArmedFuse`: a hairline
   under the label that runs down over the window, transform only, still under reduced
   motion), and so do the two confirms with their own markup, EditorSheet's Cancel / discard
   and the video remove — kit-wide since the owner decision of 2026-10-09, Settings' alone
@@ -4183,18 +4423,22 @@ swap`, fontsource's latin `unicode-range`) and a metrics-matched `'Inter Fallbac
   label's type from a class instead of the size-derived inline font size) and `className`
   (joins `.k-ring`, a screen's hook such as `.rh-ring`)), `SegmentedControl` (44px options in a
   48px track; words that do not fit, XL text on a 320 px phone, take a second line), `Toggle` (a 44px hit pad), `Toast` (imperative `toast()`; a dark card with a check
-  on success, a warning sign on an error (`toastSign`) and no sign on a plain notice; the stack is a manual
+  on success, a warning sign on an error (`toastSign`) and no sign on a plain notice; `dismissToast(key)` takes a keyed one down when what it says
+  no longer holds; the stack is a manual
   popover so it renders above modal sheets, and stands above the tab bar plus what `liftToasts(px)`
   asks for (`--toast-lift`, on the stack alone): the graph gives it what stands at the bottom of its
   map, a `Dock` its own height, and a notice never covers the next tap. Sonner-style: the cards overlap newest in front,
-  the older two peeking at scale 0.95, and fan out on hover / focus; 4 s, paused on hover, on
+  the older two peeking at scale 0.95, and fan out on hover / focus; 4 s, or 8 s
+  with a button (`ACTION_DURATION`; the map keeps its own times), paused on hover, on
   focus and while the page is
   hidden — resuming continues the remaining time (the pure `ToastClock`); a swipe sideways or
   down dismisses (`swipeDismisses`: ≥ 45 px or ≥ 0.11 px/ms); every dismissal plays a CSS exit
   and the item is removed on `animationend`, with a timer fallback; an exiting card renders
   the live depth it left from (`exitDepth` → `data-exiting`) and the peek rules count live
   cards only (`:nth-last-child(n of :not([data-exiting]))`), so an evicted card exits from its
-  own peek; fades only under reduced motion), `EmptyState` (its `icon` is required: the picture of what would stand there), `Spinner`, `ErrorBoundary` (the
+  own peek; fades only under reduced motion), `EmptyState` (its `icon` is required: the picture of what would stand there), `Spinner` (takes its room at once and fades in after
+  200 ms, CSS only, so a quick read never flashes it; a button's own shows at once; `label` says
+  what loads, and it is the one live status of its frame), `ErrorBoundary` (the
   one class component: the route tree's crash card, reset by `resetKey`; with `fallback` it is
   a SMALL boundary around one piece of chrome that renders the fallback instead — `null` for
   the tab bar's due badge —
@@ -4230,7 +4474,10 @@ swap`, fontsource's latin `unicode-range`) and a metrics-matched `'Inter Fallbac
   (`src/app/ui/hooks/useSmartBack.ts`: back through history when `history.state.idx > 0`,
   otherwise `navigate(fallback, { replace: true })`, so a deep link never dead-ends). The UX
   redesign (2026-12): `useSessionMode(active)` (`src/app/ui/hooks/useSessionMode.ts`, "A session"
-  above), `useWritingMode()` (`src/app/ui/hooks/useWritingMode.ts`, "Writing" there) and
+  above), `useWritingMode()` (`src/app/ui/hooks/useWritingMode.ts`, "Writing" there),
+  `useOpeningFocus(field, wanted)` (`src/app/ui/hooks/useOpeningFocus.ts`: the field that has the
+  cursor as its dialog opens; React's own `autoFocus` runs while the dialog is still closed),
+  `usePageTitle(name)` (`src/app/ui/hooks/usePageTitle.ts`, "Page titles", §7 Shell) and
   `useOnline()` (`src/app/ui/hooks/useOnline.ts`, what the browser says: `false` is
   reliable, `true` only means "maybe", so a request's own error line stays).
 - Sheet v2 (`src/app/ui/kit/Sheet.tsx`): the universal bottom surface. Detents `peek` (88px
@@ -4268,6 +4515,14 @@ swap`, fontsource's latin `unicode-range`) and a metrics-matched `'Inter Fallbac
   search's host, §7); `onSnapChange` / the
   `SheetHandle` ref report the detent and covered height for graph camera compensation.
   Reduced motion = fade only.
+  **On its way in** a modal sheet's scrim takes no tap (`SHEET_ENTER_MS`, 300 ms from the opening,
+  by the time of the press): the second tap of the double tap that opened it closed it again
+  (review 2026-12-30).
+  **On its way out** (2026-12-29) a sheet takes no more taps and asks to close only once, so the
+  second of two quick taps neither saves twice nor goes back two pages. An owner that leaves an
+  `<AnimatePresence>` of its own (a closed editor) stays until its sheet's exit has played
+  (`usePresence`): not motion's `propagate`, which draws the sheet twice when the owner renders
+  again meanwhile (13.3).
 - Inline styles (Phase 4, `tests/style-purge.test.ts`): a static style belongs in a
   stylesheet, so `style={{` appears only where the test's `ALLOWLIST` (file → the most it may
   hold, each with a one-line reason) says — a value computed at runtime: `StatRing`'s ring
@@ -4292,8 +4547,9 @@ swap`, fontsource's latin `unicode-range`) and a metrics-matched `'Inter Fallbac
   glyphs the app uses (canonical 1.46 names) plus `Icon` (`icon`, `size` 16/20/24/32, 1.75px
   non-scaling stroke, aria-hidden unless `label`) and `Illustration` (large decorative glyph,
   stroke scales with size — empty states, FAB plus, StatRing check). 20px in UI, 24px in the
-  tab bar and app-bar icon buttons, 16px inline with button text. The brand `LogoMark` in
-  `App.tsx` and the `StatRing` arc are the only hand-drawn SVGs of the shell and kit, and
+  tab bar and app-bar icon buttons, 16px inline with button text. The lock screen shows the
+  app's own icon (`/icon.svg`, the file the installed icons are cut from); the `StatRing` arc is
+  the only hand-drawn SVG of the shell and kit, and
   Off the mat draws its data in `offmat/charts.tsx` only (tests/icons.test.tsx).
 - Haptics `haptic(kind)` (`src/app/pwa/haptics.ts`, `navigator.vibrate`; a no-op where it is
   absent or throws), `HAPTIC_PATTERNS`: `tick` 10 ms (a tap), `success` [15, 30, 15], `warn`
@@ -4304,7 +4560,10 @@ swap`, fontsource's latin `unicode-range`) and a metrics-matched `'Inter Fallbac
   effort, a warm-up or a set begins), `recover` 200 ms (a recovery or a transition begins) and
   `finish` [200, 100, 400] (the session ends). The Settings "Haptics" switch
   (`screens/settings/hapticsStore.ts`, `matmind.haptics`, default on) is checked inside that one
-  function, so no call site reads it. Wake lock `useWakeLock(active)`
+  function, so no call site reads it. The kit's controls tick by themselves; a control with markup
+  of its own calls `haptic('tick')` first in its handler (the timer's, Off the mat's rows, the
+  weekly target; 2026-12-29), never in a store, where a step would be felt twice. A right answer
+  is felt (`success`, the map's quiz and the Rules drill), a wrong one never. Wake lock `useWakeLock(active)`
   (release on hidden, reacquire on visible).
 - Feel: 60fps transforms only, overscroll-behavior none, `touch-action: manipulation`, no
   tap-highlight, optimistic local writes (<100ms perceived response).
@@ -4660,7 +4919,8 @@ https://drive.google.com` and `media-src https:` (a file can be on any host), an
 - Runtime [F4]: `useRegisterSW({ onNeedRefresh, onNeedReload })` (`pwa/updateFlow.ts`) fires
   a STICKY "New version ready" toast (duration 0 — exempt from toast eviction, so it can't be
   pushed out by a burst) whose Reload asks the waiting worker to take over
-  (`updateServiceWorker(true)`) and reloads THIS window once it has. The new worker takes
+  (`updateServiceWorker(true)`) and reloads THIS window once it has; until then "Updating…"
+  stands in the toast's place (same key, sticky, no button). The new worker takes
   every window of the scope: each other window says "Updated — reload to use the new version"
   and reloads only on its own tap (owner decision 2026-10-30, "ask them first"; without
   `onNeedReload` the plugin reloaded them all, unsaved work and all). One toast per window:
@@ -4889,7 +5149,8 @@ scripts/migrate/verify.ts --persist-to <dir>`.
   (`tests/f9-rehearse*.test.ts(x)`, legacy prompt parity included), the self-test
   (`tests/f6b-technique.test.tsx`), the kit's GradeRow / Reveal / CountUp / StatRing
   (`tests/kit-primitives.test.tsx`), `createSetting` (`tests/settings-store.test.ts`) and the
-  copy rules — no loss wording, counts that agree with their noun (`tests/copy-lint.test.ts`).
+  copy rules — no loss wording, counts that agree with their noun, the curly apostrophe
+  (`tests/copy-lint.test.ts`).
   Phase 5: the `graph_layout` contracts (`tests/shared-contracts.test.ts`) and
   `shouldArchiveRevision` (`tests/worker-sync.test.ts`); the D4 push rule per reducer site and
   the bootstrap-restored layout (`tests/graph-store.test.ts`); the effect runner's mirror-first
@@ -4981,7 +5242,7 @@ scripts/migrate/verify.ts --persist-to <dir>`.
   token → the weekly theme picked through the UI (the picker: the first 12 positions, so repeated
   runs in one week never drain the queue) → Today shows its queue count; review: reveal → grade
   → next, persisted across reload (the queue drops by one: the graded card was asked this
-  week); every login waits on the week's sign ("Today's reviews", `todayHero`), which
+  week); every login waits on the week's sign ("Today’s reviews", `todayHero`), which
   exists in every state — a fresh profile may bootstrap before the first pick reaches it;
   graph (via `window.__matmindGraph`, a `VITE_SMOKE=1` build): >10 position nodes render, the
   first position tap leaves Map tier, tap expands + selects, a hardware-ordered click on a
@@ -6098,6 +6359,24 @@ answers 200, `/api/health` 401, all 188 files of the offline list are the build'
 its service worker, and the Settings chunk carries 7cd4d01. The gates on 7cd4d01: lint, check, 6 272
 tests, smoke 54/54, a11y 588 scans / 0 blocking / 0 warnings, the graph's load path 286 151 B (569 B
 to spare).
+
+**Polish release (no migration).** The whole app refined in place, nothing moved, renamed or taken
+away: what is typed or answered is kept (§7 Capture, Inbox, Library, Review), Save, Cancel and Back
+come back to where you were, the result of a tap is in view and every tap answers (§8 "Press"), the
+timer reads from a distance and its run survives a reload (§7 Off the mat), and the keyboard, the
+desktop and screen readers get their share. Browser code only. It keeps five new keys on each device
+(`matmind.capture-draft`, `matmind.editor-drafts`, `matmind.library-sort`, `matmind.rehearse-setup`,
+`matmind.offmat-run`), which an older version does not read.
+
+Released 2026-12-30 (the agent deployed on the owner's "then deploy"). The D1 bookmark before the
+deploy: `000001bf-00000002-00005151-d3ffee6fd675a871dc2b82265d821474`; `migrations/` is unchanged
+since 7cd4d01. `npm run deploy` of 381e84f → Worker `e9f34591-b1b3-4896-a510-93112f89b3aa` at 100 %
+(it replaced `fffb74e9`, 7cd4d01 — the rollback point). `/` answers 200, `/api/health` 401, all 191
+files of the offline list are the build's byte for byte, with its service worker, the Settings chunk
+carries 381e84f, and a fresh browser installed the live app and opened it offline. The gates on
+381e84f: lint, check, 6 550 tests, the graph's load path 286 257 B (463 B to spare); smoke 54/54 and
+a11y 588 scans / 0 blocking / 0 warnings, run just before the commit, on the same code but for one
+comment.
 
 ## 15. Legacy feature checklist (must-have in v1)
 

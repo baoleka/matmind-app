@@ -217,7 +217,9 @@ export function WeeklyBars({ label, bars, max, tick, endLabel, line }: WeeklyBar
               y={0}
               width={pct(slot)}
               height={HEIGHT}
-              onPointerDown={() => setPicked(i)}
+              // The tap, not the touch: a finger that scrolls the page from here
+              // picked a week on its way.
+              onClick={() => setPicked(i)}
             />
           ))}
         </svg>

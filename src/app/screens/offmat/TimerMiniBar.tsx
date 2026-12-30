@@ -4,6 +4,7 @@
  * view. Shown while a session is under way (running or paused), never before
  * it starts or after it ends.
  */
+import { haptic } from '../../pwa/haptics';
 import { Icon, Pause, Play } from '../../ui/icons';
 import type { OffmatProfile } from '../../../shared/offmatWeek';
 import { OFFMAT_TIMER_COPY as COPY } from './offmatCopy';
@@ -19,7 +20,14 @@ export function TimerMiniBar({ profile, onOpen }: { profile: OffmatProfile; onOp
   const running = snap.status === 'running';
   return (
     <div className="om-mini" data-seg={seg?.kind ?? 'done'}>
-      <button type="button" className="om-mini__open" onClick={onOpen}>
+      <button
+        type="button"
+        className="om-mini__open"
+        onClick={() => {
+          haptic('tick');
+          onOpen();
+        }}
+      >
         <span className="k-visually-hidden">{COPY.openTimer}: </span>
         <span className="om-mini__text">
           {COPY.miniLabel(PRESET_NAME[snap.preset], label)}
@@ -30,7 +38,10 @@ export function TimerMiniBar({ profile, onOpen }: { profile: OffmatProfile; onOp
         type="button"
         className="k-iconbtn"
         aria-label={running ? COPY.pause : COPY.resume}
-        onClick={() => timer.toggle(Date.now())}
+        onClick={() => {
+          haptic('tick');
+          timer.toggle(Date.now());
+        }}
       >
         <Icon icon={running ? Pause : Play} size={20} />
       </button>

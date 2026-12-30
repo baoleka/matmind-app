@@ -3,8 +3,8 @@
  *
  * PHASES is a VERBATIM port of the legacy PHASES list in
  * ~/bjj-study-tools/tools/visualize.py: same names, same durations,
- * same prompt lines character-for-character (tests/f9-rehearse.test.ts parses
- * the legacy file and asserts exact equality). The legacy Rich colors
+ * same prompt lines character-for-character, but for the curly apostrophe
+ * (tests/f9-rehearse.test.ts parses the legacy file and asserts it). The legacy Rich colors
  * (cyan/green/red/yellow) map onto design-token equivalents — no raw hexes.
  *
  * Legacy timing semantics kept exactly:
@@ -50,11 +50,11 @@ export const PHASES: readonly RehearsePhase[] = [
     legacyColor: 'cyan',
     color: LEGACY_COLOR_VARS.cyan,
     prompts: [
-      "Close your eyes. You're on the mat.",
+      'Close your eyes. You’re on the mat.',
       'Feel the texture of the gi under your fingers.',
       'Establish your grips — sleeve, collar, pant.',
       'Feel the weight and tension through the fabric.',
-      "Notice the warmth of your partner's body, the resistance.",
+      'Notice the warmth of your partner’s body, the resistance.',
       'Squeeze. Feel the forearm engagement. Solid.',
     ],
   },
@@ -94,7 +94,7 @@ export const PHASES: readonly RehearsePhase[] = [
     legacyColor: 'yellow',
     color: LEGACY_COLOR_VARS.yellow,
     prompts: [
-      "You're flowing now. One technique into the next.",
+      'You’re flowing now. One technique into the next.',
       'Attack → they defend → you chain to plan B.',
       'Sweep attempt → they base → you take the back.',
       'Feel the rhythm. Action, reaction, action.',
@@ -164,7 +164,7 @@ export function promptIndexAt(
 export const PETTLEP_PROMPTS: Readonly<Record<string, readonly string[]>> = {
   'Grip Feel': [
     'Feel your stance — knees bent, weight forward, breathing steady.',
-    "Hear the mats, the room, your coach's voice.",
+    'Hear the mats, the room, your coach’s voice.',
     'Notice the calm focus you want when this goes live.',
   ],
   'Step-Through': [

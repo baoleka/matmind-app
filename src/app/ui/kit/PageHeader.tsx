@@ -4,10 +4,9 @@
  * gutter so the chevron aligns with the content edge; the title sits beside
  * it, the `right` slot at the end. The title is a sign: the display tier at
  * --fw-sign, with an optional `eyebrow` over it (Today's date) and a quiet
- * subtitle under it, whose figures are tabular (the counters live
- * there). `variant="crumb"` renders the title as a
- * small muted context line for pages whose content carries its own heading
- * (the technique page). `Screen` delegates its header here.
+ * subtitle under it. `variant="crumb"` renders the title as a small muted
+ * context line for pages whose content carries its own heading (the
+ * technique page). `Screen` delegates its header here.
  *
  * The magnifier is every header's last control, so the search (SPEC §7
  * "Search") is always in the same corner; `search={false}` where the page has

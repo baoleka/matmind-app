@@ -328,6 +328,20 @@ describe('WeeklyThemePickerBody markup', () => {
     expect(html).toContain('<h2');
   });
 
+  it('a score is read whole, and the hairlines start at the names (2026-12-29)', () => {
+    // The kit's flush list for the 16 px inset, its wrapping list for the second line
+    // ("184 cards (1 entry) · 69 due · 111 new · never a theme" was cut at 390 px).
+    expect(render([])).toMatch(/<div class="k-card k-card--flush k-list--wrap wt-list">/);
+    const css = readFileSync(
+      new URL('../src/app/screens/weekly/weekly.css', import.meta.url),
+      'utf8',
+    );
+    expect(css).toMatch(
+      /\.wt-row \{\s*--row-sep-inset: calc\(var\(--row-pad-x\) \+ 24px \+ var\(--sp-3\)\);\s*\}/,
+    );
+    expect(css).toMatch(/\.wt-check \{[^}]*width: 24px;/);
+  });
+
   it('nothing selected: the save is disabled and says why', () => {
     const html = render([], 0);
     expect(html).toContain(WEEKLY_THEME_COPY.pickOne);

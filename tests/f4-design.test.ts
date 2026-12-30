@@ -1168,6 +1168,8 @@ describe('chrome type is rem, numbers that change are tabular (plan §3.1 Type)'
     // Off the mat's timer digits: capped so "10:00" fits its 280 px ring (§7).
     ['.k-countdown.om-clock', ['min(var(--fs-countdown), 88px)']],
     ['.k-graderow__label', ['11px', '10px', 'min(var(--fs-caption), 13px)']],
+    // The interval under it, on one line: the same steps, and one px less at L / XL.
+    ['.k-graderow__hint', ['11px', '10px', 'min(var(--fs-caption), 12px)']],
   ]);
   const canvas = (selector: string): boolean =>
     /(?:^|[\s>+~])[^\s>+~]*\.(?:n|e)-[\w-]+[^\s>+~]*$/.test(selector.trim());
@@ -1187,7 +1189,7 @@ describe('chrome type is rem, numbers that change are tabular (plan §3.1 Type)'
             canvasRules++;
             continue;
           }
-          if (selectors.length === 1 && EXEMPT.get(selectors[0] ?? '')?.includes(value)) continue;
+          if (selectors.every((one) => EXEMPT.get(one)?.includes(value) === true)) continue;
           offenders.push(
             `${file.slice(ROOT.length + 1)}: ${selectors.join(', ')} { font-size: ${value} }`,
           );
@@ -1591,7 +1593,7 @@ describe('Phase 4 tokens (P4-T1): hover, rail, crossfade, layers', () => {
     // One step up from whatever they stand on: --raise (a page, a card, a sheet).
     for (const selector of [
       '.k-row--tappable:hover,\n  .k-row__main:hover',
-      '.k-iconbtn:hover:not(:disabled)',
+      ".k-iconbtn:hover:not(:disabled, [aria-disabled='true'])",
     ]) {
       expect(ruleOf(hover, selector), selector).toContain('background: var(--raise);');
     }
@@ -1768,6 +1770,18 @@ function hoverCss(path: string): string {
     .map((b) => b.body)
     .join('\n');
 }
+
+describe('a button centred in its box stays there under the finger', () => {
+  it("the password's eye: `translate` centres it, `transform` is the press's own", () => {
+    // Centred by its transform, it fell 22 px as it was pressed (2026-12-30).
+    const eye = ruleOf(TOKENS_CODE, '.k-passwrap__eye');
+    expect(eye).toContain('translate: 0 -50%;');
+    expect(eye).not.toContain('transform');
+    expect(ruleOf(TOKENS_CODE, ".k-iconbtn:active:not(:disabled, [aria-disabled='true'])")).toMatch(
+      /transform: scale\(0\.9\);/,
+    );
+  });
+});
 
 describe('hover states under (hover: hover), in every stylesheet under src', () => {
   it('EVERY :hover under src lives in @media (hover: hover)', () => {
@@ -2120,11 +2134,22 @@ describe('one moment per screen (SPEC §8 Type)', () => {
   });
 });
 
-describe('numbers that change are tabular: the header counters (plan §3.1 Type)', () => {
-  it("the page header's meta line sets tabular figures (Review's N / M, Library's count)", () => {
-    expect(ruleOf(TOKENS_CODE, '.k-pagehead__subtitle')).toContain(
-      'font-variant-numeric: tabular-nums;',
-    );
+describe('numbers that change are tabular, words are not (SPEC §8 Type)', () => {
+  const source = (path: string): string => readFileSync(join(SRC_DIR, 'app', path), 'utf8');
+
+  // Inter's tabular figures widen the hyphen from 6.5 to 9.1 px and the brackets with it:
+  // Rehearse's line read "First - person mental reps" (2026-12-29).
+  it("a page's subtitle, a theme's score and a grade's interval are lines of words", () => {
+    expect(ruleOf(TOKENS_CODE, '.k-pagehead__subtitle')).not.toContain('font-variant-numeric');
+    const hint = [...TOKENS_CODE.matchAll(/\.k-graderow__hint \{([^}]*)\}/g)];
+    expect(hint.length).toBeGreaterThan(0);
+    expect(hint.map((m) => m[1]).join('')).not.toContain('font-variant-numeric');
+    expect(source('screens/weekly/WeeklyThemePicker.tsx')).not.toContain('k-num');
+  });
+
+  it('a count that changes in place keeps them', () => {
+    expect(ruleOf(TOKENS_CODE, '.num,\n.k-num')).toContain('font-variant-numeric: tabular-nums;');
+    expect(source('ui/kit/SessionBar.tsx')).toContain('className="k-session__count k-num"');
   });
 });
 

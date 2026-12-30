@@ -387,13 +387,15 @@ export function listSearch(params: URLSearchParams): string {
  * Router-state flags a Library navigation leaves on the entry it pushes:
  * `libraryList` — the list opened this position (its back goes back through
  * history, so the list returns with its scroll); `libraryEditor` — an editor
- * was opened by a push (closing it pops that entry instead of stacking one).
+ * was opened by a push (closing it pops that entry instead of stacking one);
+ * `cardEditor` — the same, pushed by the card's own page (`CARD_EDITOR_ENTRY`,
+ * nav.ts).
  */
-export type LibraryEntryFlag = 'libraryList' | 'libraryEditor';
+export type LibraryEntryFlag = 'libraryList' | 'libraryEditor' | 'cardEditor';
 export type LibraryEntryState = Readonly<Partial<Record<LibraryEntryFlag, true>>>;
 
-/** The router state that marks a pushed entry with `flag`. */
-export function entryState(flag: LibraryEntryFlag): LibraryEntryState {
+/** The router state that marks an entry the Library pushes with `flag`. */
+export function entryState(flag: Exclude<LibraryEntryFlag, 'cardEditor'>): LibraryEntryState {
   return flag === 'libraryList' ? { libraryList: true } : { libraryEditor: true };
 }
 

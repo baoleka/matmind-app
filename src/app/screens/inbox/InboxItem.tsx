@@ -12,7 +12,6 @@ import { useNavigate } from 'react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { isReviewCard } from '../../../shared/reviewCard';
 import type { InboxItemRow, PositionRow, TechniqueRow } from '../../../shared/types';
-import { aiFailureKind, apiAiStructure, isSignInRejection } from '../../api/client';
 import { getDb } from '../../db/dexie';
 import { updateInboxItem, writePosition, writeTechnique } from '../../db/repo';
 import { syncBeforeAi } from '../../sync/syncBeforeAi';
@@ -26,6 +25,7 @@ import { Screen } from '../../ui/kit/Screen';
 import { Spinner } from '../../ui/kit/Spinner';
 import { toast } from '../../ui/kit/Toast';
 import { DEDUP_COPY } from '../dedup/dedupCopy';
+import { checkSummaryText } from '../dedup/DedupParts';
 import { usePositionOptions } from '../library/libraryData';
 import { useAiEnabled } from '../settings/settingsStore';
 import { ConceptSuggest, type CreatedTechniqueRef } from './ConceptSuggest';
@@ -33,7 +33,6 @@ import { discardNote, restoreNote } from './inboxActions';
 import { INBOX_COPY } from './inboxCopy';
 import {
   buildApplyPlan,
-  buildMergePlan,
   countAccepted,
   decideEntry,
   manualConvertPrefill,
@@ -46,7 +45,9 @@ import {
   type MergePlan,
   type TechniqueEditorPrefill,
 } from './inboxLogic';
+import { dropAnswers, keepAnswers, openPreview, planKey } from './keptAnswers';
 import { MergePreview } from './MergePreview';
+import { readNote, useNoteRead, type ReadFailure } from './noteReads';
 
 interface LocalContent {
   positions: PositionRow[];
@@ -67,10 +68,9 @@ function useLocalContent(): LocalContent | undefined {
 /** Why the AI gave nothing, in words: it stays on the note until you try again. */
 type AiFailure = { title: string; body: string };
 
-function aiFailure(error: unknown): AiFailure {
-  const kind = aiFailureKind(error);
-  if (kind === 'refusal') return INBOX_COPY.aiRefusal;
-  return kind === 'cut-off' ? INBOX_COPY.aiCutOff : INBOX_COPY.aiFailed;
+function aiFailure(why: ReadFailure): AiFailure {
+  if (why === 'refusal') return INBOX_COPY.aiRefusal;
+  return why === 'cut-off' ? INBOX_COPY.aiCutOff : INBOX_COPY.aiFailed;
 }
 
 // ─── A note that is filed or discarded ───────────────────────────────────────
@@ -118,11 +118,17 @@ export function InboxItem({ item, onBack }: { item: InboxItemRow; onBack: () => 
   // The plan as last rendered: Apply reads it after its sync (up to
   // SYNC_BEFORE_AI_MS), so an edit made meanwhile is applied, not dropped.
   const latestPlanRef = useRef<MergePlan | null>(null);
+  // The note it is of, and the preview before anything was done on it: what you
+  // do on it is kept against those (keptAnswers.ts), for when you come back.
+  const openedRef = useRef<{ item: InboxItemRow; built: MergePlan } | null>(null);
   useEffect(() => {
     latestPlanRef.current = plan;
+    const opened = openedRef.current;
+    if (plan !== null && opened !== null) keepAnswers(opened.item, { built: opened.built, plan });
   }, [plan]);
-  const [structuring, setStructuring] = useState(false);
-  const [failure, setFailure] = useState<AiFailure | null>(null);
+  const read = useNoteRead(item.id);
+  const structuring = read?.status === 'reading';
+  const failure = read?.status === 'failed' ? aiFailure(read.why) : null;
   const [applying, setApplying] = useState(false);
   const [created, setCreated] = useState<CreatedTechniqueRef[] | null>(null);
   // Filed or discarded from here: the page stays as it is until the list
@@ -134,13 +140,16 @@ export function InboxItem({ item, onBack }: { item: InboxItemRow; onBack: () => 
   // Build the editable plan once per (item, proposal) — live data updates
   // must not clobber in-progress edits. Keyed on the FULL proposal_json (a
   // re-structure can change content without changing length), plus item.id.
+  // What you answered before you left the note is answered again.
   useEffect(() => {
     if (content === undefined || proposal === null) return;
-    const key = `${item.id}:${item.proposal_json ?? ''}`;
+    const key = planKey(item);
     if (planKeyRef.current === key) return;
     planKeyRef.current = key;
-    setPlan(buildMergePlan(proposal, content.positions, content.techniques));
-  }, [item.id, item.proposal_json, proposal, content]);
+    const opened = openPreview(item, proposal, content.positions, content.techniques);
+    openedRef.current = { item, built: opened.built };
+    setPlan(opened.plan);
+  }, [item, proposal, content]);
 
   // The dedup check's counts (summary line, Apply gate) follow the live rows:
   // a card that arrives from the other device can make a name repeat.
@@ -161,6 +170,22 @@ export function InboxItem({ item, onBack }: { item: InboxItemRow; onBack: () => 
     ).length;
   }, [content]);
 
+  // What the AI found is said when it lands: the note's page becomes the
+  // preview, and whoever waited heard nothing. Once; the answers have a line.
+  const [waiting, setWaiting] = useState(false);
+  const [found, setFound] = useState('');
+  if (structuring && !waiting) setWaiting(true);
+  if (waiting && !structuring && plan !== null && totals !== undefined) {
+    setWaiting(false);
+    setFound(checkSummaryText(cardCount, totals));
+  }
+  // First in each of the note's pages, so it is one line from one to the next.
+  const heard = (
+    <p className="k-visually-hidden" role="status">
+      {found}
+    </p>
+  );
+
   const back = { onBack, label: INBOX_COPY.back };
 
   if (created !== null) {
@@ -173,26 +198,6 @@ export function InboxItem({ item, onBack }: { item: InboxItemRow; onBack: () => 
   if (!leaving && (item.status === 'merged' || item.status === 'discarded')) {
     return <ClosedNote item={item} onBack={onBack} />;
   }
-
-  const structureWithAi = async (): Promise<void> => {
-    setStructuring(true);
-    setFailure(null);
-    try {
-      // The AI's index is read from D1: this device's new cards go first.
-      await syncBeforeAi();
-      const answer = await apiAiStructure({ rawText: item.raw_text });
-      await updateInboxItem(item.id, {
-        proposal_json: JSON.stringify(answer),
-        status: 'proposed',
-      });
-      // The live item updates and the effect above builds the plan.
-    } catch (error) {
-      // A 401: the unlock screen is up and says why (§5 "401").
-      if (!isSignInRejection(error)) setFailure(aiFailure(error));
-    } finally {
-      setStructuring(false);
-    }
-  };
 
   const convertManually = (): void => {
     const prefill = manualConvertPrefill(item.raw_text);
@@ -289,6 +294,7 @@ export function InboxItem({ item, onBack }: { item: InboxItemRow; onBack: () => 
           ? ''
           : ` ${guarded.length === 1 ? DEDUP_COPY.guardedOne(guarded[0] ?? '') : DEDUP_COPY.guardedMany(guarded.length)}`;
       toast(`${DEDUP_COPY.applied(appliedCount, mergedCount)}${guardedLine}`, { kind: 'success' });
+      dropAnswers(item.id);
       // "Keep both" answers: the deck check never asks about these pairs
       // (best effort, after the apply; the deck check's code loads with it).
       if (keptApart.length > 0) {
@@ -315,15 +321,15 @@ export function InboxItem({ item, onBack }: { item: InboxItemRow; onBack: () => 
   if (proposal !== null && (plan === null || positions === undefined)) {
     return (
       <Screen title={INBOX_COPY.itemTitle} subtitle={noteMeta(item, now)} back={back}>
+        {heard}
         <Spinner />
       </Screen>
     );
   }
 
   if (plan !== null) {
-    const patchEntry = (key: string, patch: Partial<MergeEntryDraft>): void => {
+    const patchEntry = (key: string, patch: Partial<MergeEntryDraft>): void =>
       setPlan((current) => (current === null ? current : updateEntryInPlan(current, key, patch)));
-    };
     // An answer to a question, or a "Goes to" pick: the plan it makes is
     // returned too, so the preview can move focus to what comes next.
     const chooseEntry = (key: string, choice: EntryChoice) => {
@@ -334,6 +340,7 @@ export function InboxItem({ item, onBack }: { item: InboxItemRow; onBack: () => 
     };
     return (
       <Screen title={INBOX_COPY.itemTitle} subtitle={noteMeta(item, now)} back={back}>
+        {heard}
         <MergePreview
           item={item}
           plan={plan}
@@ -353,6 +360,7 @@ export function InboxItem({ item, onBack }: { item: InboxItemRow; onBack: () => 
 
   return (
     <Screen title={INBOX_COPY.itemTitle} subtitle={noteMeta(item, now)} back={back}>
+      {heard}
       <Card>
         <p className="ib-raw">{item.raw_text}</p>
       </Card>
@@ -385,7 +393,8 @@ export function InboxItem({ item, onBack }: { item: InboxItemRow; onBack: () => 
                 size="lg"
                 loading={structuring}
                 disabled={!online}
-                onClick={() => void structureWithAi()}
+                // The live item updates and the effect above builds the plan.
+                onClick={() => void readNote(item)}
               >
                 {INBOX_COPY.structure}
               </Button>

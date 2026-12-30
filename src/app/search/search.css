@@ -43,7 +43,8 @@
 /* The definition hangs under its concept's name, closed by the row's hairline. */
 .se-def {
   position: relative;
-  padding: 0 var(--row-pad-x) var(--sp-2) calc(var(--row-pad-x) + var(--row-avatar) + var(--sp-3));
+  padding: var(--sp-2) var(--row-pad-x) var(--sp-2)
+    calc(var(--row-pad-x) + var(--row-avatar) + var(--sp-3));
 }
 
 .se-def:not(:last-child)::after {

@@ -522,12 +522,18 @@ export interface InboxItemPatch {
   raw_text?: string;
 }
 
-export async function updateInboxItem(id: string, patch: InboxItemPatch): Promise<void> {
+/** Patches a note against its row as stored at write time; null leaves it as it is. */
+async function patchInboxItem(
+  id: string,
+  patchOf: (existing: InboxItemRow) => InboxItemPatch | null,
+): Promise<void> {
   const db = getDb();
   const now = nowIso();
   await db.transaction('rw', [db.inbox_items, db.outbox], async () => {
     const existing = await db.inbox_items.get(id);
-    if (!existing) throw new Error(`updateInboxItem: no inbox item ${id}`);
+    if (!existing) throw new Error(`patchInboxItem: no inbox item ${id}`);
+    const patch = patchOf(existing);
+    if (patch === null) return;
     const at = stampAfter(now, existing);
     const row: MutationRow<'inbox_items'> = {
       ...stripSeq(existing),
@@ -540,6 +546,26 @@ export async function updateInboxItem(id: string, patch: InboxItemPatch): Promis
     await queueInTxn(db, 'inbox_items', id, row, at);
   });
   notifyLocalMutation();
+}
+
+export function updateInboxItem(id: string, patch: InboxItemPatch): Promise<void> {
+  return patchInboxItem(id, () => patch);
+}
+
+/**
+ * What the AI made of a note, stored with it: ready to file. A note discarded
+ * while it was being read stays discarded, with the proposal for the day it is
+ * restored; one filed by hand meanwhile has no use for it.
+ */
+export function proposeInboxItem(id: string, proposalJson: string): Promise<void> {
+  return patchInboxItem(id, ({ status }) =>
+    status === 'merged'
+      ? null
+      : {
+          proposal_json: proposalJson,
+          status: status === 'discarded' ? 'discarded' : 'proposed',
+        },
+  );
 }
 
 export function discardInboxItem(id: string): Promise<void> {

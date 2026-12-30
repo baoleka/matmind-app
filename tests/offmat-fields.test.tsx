@@ -5,10 +5,13 @@
  * scale (tap, re-tap clears, digits and arrows inside the group), the
  * stepper, the notes box through the drafts, and each kind's log markup.
  */
-import { act, type ReactElement } from 'react';
+import { readFileSync } from 'node:fs';
+import { act, type ComponentProps, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { HAPTIC_PATTERNS } from '../src/app/pwa/haptics';
 import { installFakeDom, reactProps, type FakeElement } from './helpers/fakeDom';
+import { code } from './helpers/staticImports';
 
 const db = vi.hoisted(() => ({
   // offmatWrite.ts registers the drafts' toast as it loads.
@@ -257,12 +260,20 @@ describe('Stepper bounds (review s3, L3)', () => {
       />,
     );
     try {
+      const vibrate = vi.fn(() => true);
+      vi.stubGlobal('navigator', { vibrate });
       const more = live.find((el) => el.getAttribute('aria-label') === 'One block more', 'more');
       expect(more.hasAttribute('disabled')).toBe(false);
       expect(more.getAttribute('aria-disabled')).toBe('true');
       await live.fire(more, 'onClick');
       expect(write).not.toHaveBeenCalled();
+      expect(vibrate).not.toHaveBeenCalled();
+      const fewer = live.find((el) => el.getAttribute('aria-label') === 'One block fewer', 'fewer');
+      await live.fire(fewer, 'onClick');
+      expect(write).toHaveBeenCalledWith(3);
+      expect(vibrate.mock.calls).toEqual([[HAPTIC_PATTERNS.tick]]);
     } finally {
+      vi.unstubAllGlobals();
       live.close();
     }
   });
@@ -345,11 +356,20 @@ describe('the session logs', () => {
     key,
     value: JSON.stringify(value),
   });
-  const logOf = (id: 'run1' | 'hiit' | 'force1', rows: Row[]) => {
+  const logOf = (
+    id: 'run1' | 'hiit' | 'force1',
+    rows: Row[],
+    lastReps?: ComponentProps<typeof SessionLog>['lastReps'],
+  ) => {
     const data = foldOffmat(rows);
     const ctx = weekContext(data, WEEK);
     return renderToStaticMarkup(
-      <SessionLog monday={WEEK} session={plannedSession(ctx, id)} log={ctx.log} />,
+      <SessionLog
+        monday={WEEK}
+        session={plannedSession(ctx, id)}
+        log={ctx.log}
+        lastReps={lastReps}
+      />,
     );
   };
 
@@ -388,6 +408,33 @@ describe('the session logs', () => {
     expect(html).toContain('Table rows<small>reps per round</small>');
     expect(html).toContain('aria-labelledby="om-fx-force1-pull om-fx-force1-n"');
     expect(html).toContain('value="9"');
+    expect(html).not.toContain('placeholder');
+  });
+
+  it('its narrow boxes keep their room for the words: "last 145" at 320 px, XL text', () => {
+    // Measured in Chromium: 46 of the 70 px it needs with the inputs' own 12 px of padding.
+    const css = code(
+      readFileSync(new URL('../src/app/screens/offmat/offmat.css', import.meta.url), 'utf8'),
+      'offmat.css',
+    );
+    expect(css).toMatch(/\.om-num-cell \.om-num__input \{\s*padding-inline: var\(--sp-1\);\s*\}/);
+  });
+
+  it('a circuit’s empty boxes show the reps to beat, the pull ones of its variant; nothing is filled in (3.11)', () => {
+    const last = { pushUp: 15, pull_pullup: 6, pull_row: 9 };
+    const boxes = (html: string): (string | undefined)[] =>
+      [...html.matchAll(/<input[^>]*id="om-fx-force1-(\w+)-input"[^>]*>/g)].flatMap(([tag, id]) => {
+        const shown = /placeholder="([^"]*)"/.exec(tag)?.[1];
+        return shown === undefined ? [] : [`${id}: ${shown} [${/value="([^"]*)"/.exec(tag)?.[1]}]`];
+      });
+    const pullUps = logOf('force1', [row('done.force1', 1)], last);
+    expect(boxes(pullUps).sort()).toEqual(['pull: last 6 []', 'pushUp: last 15 []']);
+    const rows = logOf(
+      'force1',
+      [row('done.force1', 1), row('force.force1.pullVariant', 'row')],
+      last,
+    );
+    expect(boxes(rows)).toContain('pull: last 9 []');
   });
 });
 

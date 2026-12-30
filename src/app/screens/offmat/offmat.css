@@ -399,6 +399,22 @@
   min-width: 0;
 }
 
+/* A session's head has no box of its own: pressed, it gets a row's, with room
+   round its words (as the kit's Disclosure). */
+.om-sess__toggle {
+  position: relative;
+  isolation: isolate;
+}
+
+.om-sess__toggle:active::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 calc(var(--sp-2) * -1);
+  border-radius: var(--r-xs);
+  background: var(--raise);
+}
+
 .om-sess__toggle {
   display: flex;
   align-items: center;
@@ -427,9 +443,11 @@
   font-weight: 600;
 }
 
+/* In the head's own weight it was the boldest line of the card. */
 .om-sess__meta {
   font-size: var(--fs-small);
   line-height: var(--lh-small);
+  font-weight: 400;
   color: var(--text-2);
 }
 
@@ -465,6 +483,12 @@
   background: transparent;
   appearance: none;
   cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+/* Pressing its label presses it. */
+.om-check__box:active {
+  transform: scale(0.88);
 }
 
 .om-check__box::after {
@@ -721,6 +745,11 @@
   gap: var(--sp-1);
 }
 
+/* A narrow column: the box keeps its room for "last 12" (centred, it stands clear by itself). */
+.om-num-cell .om-num__input {
+  padding-inline: var(--sp-1);
+}
+
 .om-num__error {
   font-size: var(--fs-caption);
   line-height: var(--lh-caption);
@@ -760,6 +789,11 @@
   font-size: var(--fs-ui);
   font-weight: 600;
   cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.om-rpe__opt:active {
+  transform: scale(0.94);
 }
 
 /* Picked = inverted neutral, like a selected chip — never the accent. */
@@ -807,26 +841,6 @@
 /* Not logged yet: the planned value, muted. */
 .om-stepper__value.is-unset {
   color: var(--text-3);
-}
-
-/* At a bound the button keeps its focus (aria-disabled, not disabled) and
-   recedes like the kit's .k-iconbtn:disabled; it never presses. */
-.om-stepper .k-iconbtn[aria-disabled='true'] {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.om-stepper .k-iconbtn[aria-disabled='true']:active {
-  transform: none;
-  background: transparent;
-  color: var(--text-2);
-}
-
-@media (hover: hover) {
-  .om-stepper .k-iconbtn[aria-disabled='true']:hover {
-    background: transparent;
-    color: var(--text-2);
-  }
 }
 
 .om-table {
@@ -968,6 +982,11 @@
   cursor: pointer;
 }
 
+/* The bar is one thing: it answers whole. */
+.om-mini:has(.om-mini__open:active) {
+  background: var(--overlay);
+}
+
 .om-mini__text {
   display: block;
   padding-block: var(--sp-1);
@@ -1012,6 +1031,13 @@
   min-height: calc(100dvh - var(--bar-h) - 11rem);
 }
 
+/* The controls stand low on the board, Start among them: a notice comes in at
+   the top of the page instead, as in any session. */
+:root:has(.om-board) .k-toasts {
+  top: calc(var(--safe-t) + 60px);
+  bottom: auto;
+}
+
 .om-board__top {
   display: flex;
   justify-content: space-between;
@@ -1032,6 +1058,13 @@
   transition: stroke-dashoffset var(--dur-tick, 1000ms) linear;
 }
 
+/* A step with a ring of its own enters it full, as Rehearse's phases do. */
+@starting-style {
+  .om-ring--step .k-ring__arc {
+    stroke-dashoffset: 0;
+  }
+}
+
 .om-ringlabel {
   line-height: 1;
 }
@@ -1049,12 +1082,26 @@
   color: var(--accent-text);
 }
 
+/* "Paused", under the digits and out of their flow: they stay where they stopped. */
+.om-ring .k-ring__sublabel {
+  position: absolute;
+  top: 68%;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+}
+
 .om-board__label {
   margin: var(--sp-2) 0 0;
   font-size: var(--fs-heading);
   line-height: var(--lh-heading);
   font-weight: 600;
   text-wrap: balance;
+}
+
+.om-board__words {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
 }
 
 .om-board__cue,
@@ -1074,6 +1121,65 @@
 
 .om-board .k-btn--full {
   margin-top: var(--sp-2);
+}
+
+/* A session is read from the floor or across the room: the ring takes the room
+   there is (TimerView.tsx) and the digits follow it, whatever the text size.
+   What is empty or shorter at some steps keeps its lines at every one, so the
+   controls never move under the thumb. */
+.k-screen--session .om-ring {
+  container-type: inline-size;
+}
+
+.k-screen--session .k-countdown.om-clock {
+  font-size: 31cqi;
+}
+
+.k-screen--session .om-board__top {
+  justify-content: center;
+  min-height: var(--lh-small);
+}
+
+/* The longest name on one line, down to a 320 px phone and whatever the text size. */
+.k-screen--session .om-board__label {
+  font-size: min(7.1vw, var(--fs-display));
+  line-height: var(--lh-display);
+}
+
+/* The cue, two lines of it (three for a move's, the longest), then what comes next. */
+.k-screen--session .om-board__words {
+  gap: var(--sp-1);
+  min-height: calc(3 * var(--lh-body) + var(--sp-1));
+}
+
+.k-screen--session [data-preset='hiit'] .om-board__words {
+  min-height: calc(4 * var(--lh-body) + var(--sp-1));
+}
+
+.k-screen--session :is(.om-board__cue, .om-board__next) {
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  color: var(--text-2);
+}
+
+/* A short phone: the ring keeps its size, its words the page's own. */
+@media (max-height: 700px) {
+  .k-screen--session .om-board {
+    gap: var(--sp-1);
+  }
+
+  .k-screen--session .om-board__words {
+    min-height: calc(3 * var(--lh-ui) + var(--sp-1));
+  }
+
+  .k-screen--session [data-preset='hiit'] .om-board__words {
+    min-height: calc(4 * var(--lh-ui) + var(--sp-1));
+  }
+
+  .k-screen--session :is(.om-board__cue, .om-board__next) {
+    font-size: var(--fs-ui);
+    line-height: var(--lh-ui);
+  }
 }
 
 .om-controls {
@@ -1140,6 +1246,12 @@
   font: inherit;
   text-align: start;
   cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.om-preset:active,
+.om-choice:active {
+  transform: scale(0.97);
 }
 
 .om-preset.is-on {
@@ -1176,10 +1288,16 @@
   margin: 0;
 }
 
+/* Two abreast where two fit, one column each: a value a digit longer than its
+   neighbour's neither sends its setting to a line of its own nor moves its +. */
 .om-tweaks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-3) var(--sp-6);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(9.875rem, 100%), 1fr));
+  gap: var(--sp-3) var(--sp-2);
+}
+
+.om-tweaks .om-stepper__value {
+  min-width: 3.375rem;
 }
 
 /* ─── The settings sheet ── */
@@ -1211,13 +1329,15 @@
   min-width: 0;
   margin: 0;
   padding: var(--sp-3) var(--sp-4) var(--sp-4);
-  border: 1px solid transparent;
+  border: 0;
   border-radius: var(--r-sm);
-  background: var(--surface);
 }
 
+/* Floated, a legend is the box's first line; left alone it would sit across
+   the box's top edge. */
 .om-slot__legend {
-  padding: 0 var(--sp-1);
+  float: left;
+  padding: 0;
   font-size: var(--fs-small);
   line-height: var(--lh-small);
   font-weight: 600;
@@ -1241,6 +1361,10 @@
   display: flex;
   flex-direction: column;
   gap: var(--sp-1);
+}
+
+.om-view-title {
+  margin: 0;
 }
 
 /* Stat tiles: proportional figures (a lone number), never the tabular ones. */
@@ -1361,6 +1485,12 @@
 
 .om-chart__hit {
   fill: transparent;
+  cursor: pointer;
+}
+
+/* Over the bars: they show through it. */
+.om-chart__hit:active {
+  fill: color-mix(in oklab, var(--text-1) 8%, transparent);
 }
 
 .om-chart__readout {
@@ -1526,15 +1656,6 @@
   overflow-x: auto;
 }
 
-.om-more summary {
-  padding: var(--sp-2) 0;
-  font-size: var(--fs-ui);
-  line-height: var(--lh-ui);
-  font-weight: 600;
-  color: var(--text-1);
-  cursor: pointer;
-}
-
 .om-empty {
   display: flex;
   flex-direction: column;
@@ -1648,6 +1769,7 @@
   font-weight: 600;
   text-align: start;
   cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-out);
 }
 
 .om-choice.is-on {
@@ -1745,25 +1867,10 @@
   border-top: 1px solid var(--border);
 }
 
-.om-acc summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-3);
-  min-height: var(--touch);
-  font-weight: 600;
-  cursor: pointer;
-}
-
 .om-acc__title {
   display: inline-flex;
   align-items: center;
   gap: var(--sp-2);
-}
-
-.om-acc__count {
-  font-size: var(--fs-small);
-  color: var(--text-2);
 }
 
 .om-checks,

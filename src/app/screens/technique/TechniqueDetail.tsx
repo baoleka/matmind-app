@@ -113,6 +113,8 @@ export interface TechniqueDetailViewProps {
   onClose?: () => void;
   /** The tab shown first (read at mount; default Steps). */
   initialTab?: TechniqueTab;
+  /** Another tab was opened (the page keeps it for Back). */
+  onTab?: (tab: TechniqueTab) => void;
   /**
    * Open on the Steps tab IN its self-test, every block veiled (read at
    * mount; the route's `?test=1`). Leaving the Steps tab consumes it: coming
@@ -140,6 +142,7 @@ export function TechniqueDetailView({
   onEdit,
   onClose,
   initialTab = 'steps',
+  onTab,
   startSelfTest = false,
   onSelfTestGraded,
   actionBar,
@@ -274,6 +277,7 @@ export function TechniqueDetailView({
         onChange={(next) => {
           setTab(next);
           setSelfTestPending(false);
+          onTab?.(next);
         }}
         ariaLabel="Technique detail tabs"
       />

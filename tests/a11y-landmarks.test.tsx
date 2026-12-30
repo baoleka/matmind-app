@@ -96,7 +96,11 @@ describe('/graph: one <main> with a visually hidden h1, in every state', () => {
 
 describe('the pre-auth gate is a <main> landmark', () => {
   it('the lock screen renders <main class="k-onboarding"> around its h1 and form', () => {
-    const html = renderToStaticMarkup(<Onboarding onDone={() => undefined} />);
+    // Rendered as text, React asks for the logo ahead of the page.
+    const html = renderToStaticMarkup(<Onboarding onDone={() => undefined} />).replace(
+      /^<link rel="preload" as="image" href="\/icon\.svg"\/>/,
+      '',
+    );
     expect(html.startsWith('<main class="k-onboarding">')).toBe(true);
     expect(html.endsWith('</main>')).toBe(true);
     expect(html).toContain('<h1 class="k-onboarding__title">MatMind</h1>');

@@ -8,6 +8,7 @@ import { act, useLayoutEffect } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { HAPTIC_PATTERNS } from '../src/app/pwa/haptics';
 import { addDays } from '../src/shared/day';
 import { compScope, PROFILE_BELTS } from '../src/shared/offmatEntry';
 import { foldOffmat, type OffmatData } from '../src/shared/offmatWeek';
@@ -141,6 +142,16 @@ describe('the Week view', () => {
     expect(html).toContain('om-tape om-tape--part');
   });
 
+  it('a circuit just done: its empty boxes show the reps of the last one (3.11)', () => {
+    const lastWeek = [
+      row('2026-10-19', 'done.force1', 1),
+      row('2026-10-19', 'force.force1.pushUp', 12),
+    ];
+    const html = week([...lastWeek, row(WEEK, 'done.force1', 1)]);
+    expect(html).toContain('placeholder="last 12"');
+    expect(html.match(/placeholder="last/g)).toHaveLength(1);
+  });
+
   it('the strip: one item per day, today marked, a sentence for assistive tech', () => {
     const html = week([row(WEEK, 'done.run1', 1)]);
     expect(html.match(/<li class="om-day/g)).toHaveLength(7);
@@ -167,7 +178,7 @@ describe('the Week view', () => {
       'Strength circuit #2',
     ]);
     // The name holds the number; the meta never repeats it (review s3).
-    expect(html).toContain('class="om-sess__meta k-num">35 min · Tue 27</span>');
+    expect(html).toContain('class="om-sess__meta">35 min · Tue 27</span>');
     expect(html).not.toContain('#1 · 35 min');
     expect(html).toContain('aria-label="4×4 run #1 done"');
     expect(html).toContain(
@@ -573,6 +584,37 @@ describe('what a tap writes', () => {
     }
   });
 
+  it('the box, an essential and the week’s arrows are felt, as the kit’s buttons (2026-12-29)', async () => {
+    const live = await mount();
+    const vibrate = vi.fn(() => true);
+    vi.stubGlobal('navigator', { vibrate });
+    vi.stubGlobal('requestAnimationFrame', () => 0);
+    try {
+      const box = live.find(
+        (el) => el.getAttribute('aria-label') === 'Strength circuit #2 done',
+        'the circuit #2 box',
+      );
+      await live.fire(box, 'onChange', { target: { checked: true } });
+      expect(vibrate).toHaveBeenCalledTimes(1);
+      const essential = live.find(
+        (el) => (el.getAttribute('class') ?? '').startsWith('om-ess__item'),
+        'an essential',
+      );
+      await live.fire(essential, 'onClick');
+      expect(vibrate).toHaveBeenCalledTimes(2);
+      for (const name of ['Previous week', 'Next week']) {
+        await live.fire(
+          live.find((el) => el.getAttribute('aria-label') === name, name),
+          'onClick',
+        );
+      }
+      expect(vibrate.mock.calls).toEqual(Array.from({ length: 4 }, () => [HAPTIC_PATTERNS.tick]));
+    } finally {
+      vi.unstubAllGlobals();
+      live.close();
+    }
+  });
+
   it('in another week, a tick files the planned day', async () => {
     const live = await mount('2026-10-19');
     try {
@@ -888,24 +930,25 @@ describe('review of section 6', () => {
     }
   });
 
-  it('"Add your log" (?open=) waits for the log to be shown before it focuses it (L3)', async () => {
+  it('"Add your log" (?open=) waits for the log to be shown before it focuses it (L3), the session’s name above it (3.6)', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 9, 27, 19, 0)); // Tuesday
     screenData.value = undefined; // the screen's own query has not landed yet
     const dom = installFakeDom();
+    const scrollTo = vi.fn();
     Object.assign(globalThis.window, {
       setTimeout,
       clearTimeout,
       setInterval,
       clearInterval,
       scrollY: 0,
-      scrollTo: vi.fn(),
+      scrollTo,
     });
     const frames: ((t: number) => void)[] = [];
     Object.assign(globalThis, {
       requestAnimationFrame: (cb: (t: number) => void) => frames.push(cb),
       cancelAnimationFrame: () => undefined,
-      getComputedStyle: () => ({ top: '0px' }),
+      getComputedStyle: () => ({ top: '0px', fontSize: '16px' }),
     });
     const container = dom.document.createElement('div');
     dom.document.body.appendChild(container);
@@ -931,7 +974,10 @@ describe('review of section 6', () => {
       },
     });
     proto.offsetHeight = 0;
-    proto.getBoundingClientRect = () => ({ top: 0, bottom: 0 });
+    // The card stands 300 px down, its log further.
+    proto.getBoundingClientRect = function (this: FakeElement) {
+      return { top: this.getAttribute('id') === 'om-sess-run1' ? 300 : 900 };
+    };
     proto.focus = function (this: FakeElement) {
       focused.push({ id: this.getAttribute('id'), hidden: hiddenAbove(this) });
     };
@@ -973,6 +1019,7 @@ describe('review of section 6', () => {
       });
       const onLog = focused.filter((f) => f.id === 'om-log-run1');
       expect(onLog).toEqual([{ id: 'om-log-run1', hidden: false }]);
+      expect(scrollTo.mock.lastCall).toEqual([{ top: 288, left: 0, behavior: 'instant' }]);
     } finally {
       act(() => root.unmount());
       dom.uninstall();
@@ -1099,7 +1146,7 @@ describe('review of section 7', () => {
     Object.assign(globalThis, {
       requestAnimationFrame: (cb: (t: number) => void) => frames.push(cb),
       cancelAnimationFrame: () => undefined,
-      getComputedStyle: () => ({ top: '0px' }),
+      getComputedStyle: () => ({ top: '0px', fontSize: '16px' }),
     });
     const container = dom.document.createElement('div');
     dom.document.body.appendChild(container);

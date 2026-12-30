@@ -544,6 +544,18 @@ describe('the look of a line (graph.css)', () => {
     }
   });
 
+  it('a strip’s track runs into the line that goes on from it: no hairline between the two', () => {
+    const cap = (group: readonly string[]): string | null =>
+      cascadedValue(CSS, 'stroke-linecap', {
+        tag: 'path',
+        classes: ['g-line'],
+        parent: { tag: 'g', classes: group, parent: root([]) },
+      });
+    expect(cap(['g-strip'])).toBe('square');
+    // The map's own lines end under a station: nothing to close.
+    expect(cap([])).toBeNull();
+  });
+
   it('a line keeps about one width on screen, however small the map is', () => {
     const px = (flow: ElementModel, name: string, near: number): number => {
       const value = cascadedValue(CSS, name, flow);

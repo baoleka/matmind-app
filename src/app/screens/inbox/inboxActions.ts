@@ -8,9 +8,6 @@ import { discardInboxItem, restoreInboxItem } from '../../db/repo';
 import { toast } from '../../ui/kit/Toast';
 import { INBOX_COPY } from './inboxCopy';
 
-/** Long enough to read the list and see what left it. */
-const UNDO_MS = 8000;
-
 async function saved(write: Promise<void>): Promise<boolean> {
   try {
     await write;
@@ -33,7 +30,6 @@ export async function discardNote(id: string): Promise<boolean> {
     toast(INBOX_COPY.discardedToast, {
       // Two notes discarded in a row: each its own Undo.
       key: `discard:${id}`,
-      duration: UNDO_MS,
       actionLabel: INBOX_COPY.undo,
       onAction: () => void restoreNote(id),
     });

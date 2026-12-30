@@ -5,21 +5,24 @@
  * never change ids. Delete = tombstone behind a two-step confirm (its
  * techniques disappear from every read but are not themselves tombstoned, §4).
  */
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { PositionKind, PositionRow } from '../../../shared/types';
 import { getDb } from '../../db/dexie';
 import { deletePosition, writePosition } from '../../db/repo';
+import { useHeld } from '../../ui/hooks/useHeld';
+import { useOpeningFocus } from '../../ui/hooks/useOpeningFocus';
 import { ConfirmButton } from '../../ui/kit/ConfirmButton';
+import { closesKeyboard } from '../../ui/kit/enterKey';
 import { Field } from '../../ui/kit/Field';
 import { SegmentedControl } from '../../ui/kit/SegmentedControl';
 import { SelectField } from '../../ui/kit/SelectField';
-import { Spinner } from '../../ui/kit/Spinner';
 import { toast } from '../../ui/kit/Toast';
 import { FIELD_LABELS } from '../dedup/dedupCopy';
 import { EDITOR_COPY, POSITION_KIND_HINT } from './editorCopy';
-import { EditorGroup, EditorNotes } from './EditorParts';
-import { EditorSheet } from './EditorSheet';
+import { NOTHING_ASIDE, reopenedLine, reopenEditor, useEditorDraft } from './editorDraft';
+import { EditorAside, EditorGroup, EditorLine, EditorNotes, type EditorWork } from './EditorParts';
+import { EditorLoading, EditorSheet } from './EditorSheet';
 import { VideoManager } from './VideoManager';
 import { useAllContentIds } from './libraryData';
 import { deriveNewId, positionTypeOptions } from './libraryLogic';
@@ -31,6 +34,18 @@ const KIND_OPTIONS = [
   { value: 'thematic', label: 'Thematic notes' },
 ] as const;
 
+/** The form's fields. */
+type PositionFields = { name: string; kind: PositionKind; type: string; notes: string };
+
+/** What a field is called on the form: the ones a kept change was left out of are named. */
+const FORM_LABELS: Readonly<Record<string, string>> = {
+  name: EDITOR_COPY.name,
+  kind: EDITOR_COPY.kind,
+  type: FIELD_LABELS.type,
+  notes: EDITOR_COPY.notes,
+};
+const formLabel = (field: string): string => FORM_LABELS[field] ?? field;
+
 export interface PositionEditorProps {
   /** undefined → create mode. */
   positionId?: string;
@@ -40,22 +55,24 @@ export interface PositionEditorProps {
 }
 
 export function PositionEditor({ positionId, onClose, onDeleted }: PositionEditorProps) {
-  const takenIds = useAllContentIds();
-  const existing = useLiveQuery(async () => {
-    if (positionId === undefined) return null;
-    const row = await getDb().positions.get(positionId);
-    return row && row.deleted_at === null ? row : null;
-  }, [positionId]);
+  const [work, setWork] = useState<EditorWork>(null);
+  const { takenIds, existing } = useHeld(
+    {
+      takenIds: useAllContentIds(),
+      existing: useLiveQuery(async () => {
+        if (positionId === undefined) return null;
+        const row = await getDb().positions.get(positionId);
+        return row && row.deleted_at === null ? row : null;
+      }, [positionId]),
+    },
+    work !== null,
+  );
 
   const isEdit = positionId !== undefined;
   const title = isEdit ? EDITOR_COPY.editPosition : EDITOR_COPY.newPosition;
 
   if (takenIds === undefined || (isEdit && existing === undefined)) {
-    return (
-      <EditorSheet title={title} onClose={onClose}>
-        <Spinner />
-      </EditorSheet>
-    );
+    return <EditorLoading title={title} onClose={onClose} />;
   }
   if (isEdit && (existing === null || existing === undefined)) {
     return (
@@ -70,6 +87,8 @@ export function PositionEditor({ positionId, onClose, onDeleted }: PositionEdito
       key={positionId ?? 'new'}
       existing={existing ?? null}
       takenIds={takenIds}
+      work={work}
+      onWork={setWork}
       onClose={onClose}
       onDeleted={onDeleted}
     />
@@ -79,28 +98,48 @@ export function PositionEditor({ positionId, onClose, onDeleted }: PositionEdito
 function PositionForm({
   existing,
   takenIds,
+  work,
+  onWork,
   onClose,
   onDeleted,
 }: {
   existing: PositionRow | null;
   takenIds: ReadonlySet<string>;
+  work: EditorWork;
+  onWork: (work: EditorWork) => void;
   onClose: () => void;
   onDeleted?: () => void;
 }) {
   // Mount-time snapshot — the dirty check compares the draft against what was
   // seeded, never against live props (same rule as the technique editor).
-  const [initial] = useState(() => ({
+  const [initial] = useState<PositionFields>(() => ({
     name: existing?.name ?? '',
     kind: existing?.kind ?? 'position',
     type: existing?.type ?? '',
     notes: existing?.notes_md ?? '',
   }));
-  const [name, setName] = useState(initial.name);
-  const [kind, setKind] = useState<PositionKind>(initial.kind);
-  const [type, setType] = useState(initial.type);
-  const [notes, setNotes] = useState(initial.notes);
-  const [saving, setSaving] = useState(false);
+  // Changes left unsaved here come back over the position (editorDraft.ts).
+  const draftKey = existing === null ? 'new-position' : `position:${existing.id}`;
+  const [reopened] = useState(() =>
+    reopenEditor(
+      draftKey,
+      null,
+      initial,
+      (field, value) => field !== 'kind' || KIND_OPTIONS.some((option) => option.value === value),
+    ),
+  );
+  const opening = reopened?.values ?? initial;
+  const [name, setName] = useState(opening.name);
+  const [kind, setKind] = useState<PositionKind>(opening.kind);
+  const [type, setType] = useState(opening.type);
+  const [notes, setNotes] = useState(opening.notes);
+  const aside = reopened?.aside ?? NOTHING_ASIDE;
+  const settleDraft = useEditorDraft(draftKey, null, initial, { name, kind, type, notes }, aside);
+  const line = reopenedLine(reopened, initial, formLabel, 'position');
   const uid = useId();
+  // A new position starts with its name; one that has it opens as it is.
+  const nameField = useRef<HTMLInputElement>(null);
+  useOpeningFocus(nameField, existing === null && name.trim() === '');
 
   const isDirty =
     name !== initial.name ||
@@ -110,8 +149,8 @@ function PositionForm({
 
   const save = async () => {
     const trimmedName = name.trim();
-    if (trimmedName === '') return; // Save is disabled until it has one.
-    setSaving(true);
+    if (trimmedName === '' || work !== null) return; // Save is disabled until it has one.
+    onWork('save');
     try {
       // Renames never change ids — only creation derives one (§7). takenIds
       // is the position+technique UNION: the graph keys nodes by bare id.
@@ -126,22 +165,24 @@ function PositionForm({
       toast(existing ? EDITOR_COPY.savedPosition : EDITOR_COPY.added(trimmedName), {
         kind: 'success',
       });
-      onClose();
+      if (settleDraft()) onClose();
     } catch {
+      onWork(null);
       toast(EDITOR_COPY.saveFailed, { kind: 'error' });
-    } finally {
-      setSaving(false);
     }
   };
 
   const remove = async () => {
-    if (!existing) return;
+    if (!existing || work !== null) return;
+    onWork('delete');
     try {
       await deletePosition(existing.id);
       toast(EDITOR_COPY.deleted(existing.name), { kind: 'success' });
+      settleDraft();
       if (onDeleted) onDeleted();
       else onClose();
     } catch {
+      onWork(null);
       toast(EDITOR_COPY.deleteFailed, { kind: 'error' });
     }
   };
@@ -149,12 +190,17 @@ function PositionForm({
   return (
     <EditorSheet
       title={existing ? EDITOR_COPY.editPosition : EDITOR_COPY.newPosition}
-      onClose={onClose}
-      isDirty={isDirty}
+      onClose={() => {
+        settleDraft();
+        onClose();
+      }}
+      isDirty={isDirty || aside.length > 0}
       onSave={() => void save()}
-      saving={saving}
+      saving={work === 'save'}
       canSave={name.trim() !== ''}
     >
+      <EditorLine>{line}</EditorLine>
+      <EditorAside texts={aside} label={formLabel} />
       <div className="lb-ed">
         <EditorGroup title={EDITOR_COPY.basics} titleHidden>
           <div className="lb-ed__fields">
@@ -168,14 +214,17 @@ function PositionForm({
               }
             >
               <input
+                ref={nameField}
                 id={`${uid}-name`}
                 className="k-input"
                 aria-label="Position name"
                 autoComplete="off"
+                autoCapitalize="words"
+                enterKeyHint="done"
+                onKeyDown={closesKeyboard}
                 placeholder={EDITOR_COPY.positionNamePlaceholder}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                autoFocus={existing === null}
               />
             </Field>
 
@@ -229,6 +278,7 @@ function PositionForm({
                 <ConfirmButton
                   label={EDITOR_COPY.deletePosition}
                   armedLabel={EDITOR_COPY.deleteArmed}
+                  loading={work === 'delete'}
                   onConfirm={() => void remove()}
                 />
                 <p className="lb-ed__hint">{EDITOR_COPY.deletePositionNote}</p>

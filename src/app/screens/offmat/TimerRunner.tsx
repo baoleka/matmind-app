@@ -37,9 +37,16 @@ export function TimerRunner() {
   useEffect(() => {
     const onVisibility = (): void => {
       if (document.visibilityState === 'visible') timer.visible(Date.now());
+      else timer.keep(Date.now());
     };
+    // A reload, or a phone that closes the app: the run is found where it was.
+    const onHide = (): void => timer.keep(Date.now());
     document.addEventListener('visibilitychange', onVisibility);
-    return () => document.removeEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', onHide);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', onHide);
+    };
   }, []);
 
   useEffect(() => {

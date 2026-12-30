@@ -4,6 +4,9 @@
  * (markdown)") are the fields' own, in the editors.
  */
 
+import { countNoun } from '../../../shared/plural';
+import { listWords } from '../dedup/dedupCopy';
+
 /** The "Review card" switch's line: what the choice means for Review and the map. */
 export const REVIEW_CARD_HINT = {
   on: 'Asked in Review and counted when due.',
@@ -54,6 +57,7 @@ export const EDITOR_COPY = {
   nowhere: 'Nowhere, it ends there',
   concepts: 'Concepts',
 
+  reviewCard: 'Review card',
   giOnly: 'Gi only',
   giOnlyHint: 'Marked “gi” next to its name, and left out by the map’s No-Gi filter.',
   videosLater: 'Save the card first, then add its videos.',
@@ -62,6 +66,18 @@ export const EDITOR_COPY = {
   deletePosition: 'Delete position',
   deletePositionNote: 'It disappears with its techniques, on all your devices.',
   deleteArmed: 'Tap again to delete',
+
+  // ── Left without a Save ──
+  draftKept: 'Not saved yet. Your changes are kept.',
+  keepEditing: 'Keep editing',
+  draftBack: 'Your unsaved changes are back.',
+  /** Changed meanwhile, elsewhere: those fields stay as they are now. */
+  draftPartly: (fields: readonly string[]) =>
+    `Your unsaved changes are back. Changed since, so left as now: ${listWords(fields)}.`,
+  draftLeft: (what: 'card' | 'position') =>
+    `This ${what} has changed since, so your unsaved changes were left out.`,
+  /** The fold under either: what was typed in those fields. */
+  draftAside: 'What you had typed',
 
   missingTechnique: 'This technique is gone. It may have been deleted on another device.',
   missingPosition: 'This position is gone. It may have been deleted on another device.',
@@ -77,6 +93,8 @@ export const EDITOR_COPY = {
   suggestOffline: 'You can still pick them below.',
   suggestNeedsName: 'Name the technique first.',
   nothingToAdd: 'The AI found nothing to add.',
+  /** Heard, not shown: the list itself is under it. */
+  suggested: (n: number) => countNoun(n, 'suggestion'),
   suggestFailed: 'The AI didn’t answer. Try again, or pick them below.',
   searchConcepts: 'Search concepts',
   allConcepts: 'All concepts',

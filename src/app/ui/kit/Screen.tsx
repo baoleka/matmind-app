@@ -8,13 +8,18 @@
  * and its Dock sits on the bottom edge, so the frame adds no padding there.
  * `headerClassName` / `bodyClassName` hook a screen's stylesheet onto the
  * header and onto a wrapper around the children. Without them the markup is
- * unchanged.
+ * unchanged. The page's title is also what the browser calls it
+ * (`usePageTitle`): `pageTitle` names a page whose heading is not its name
+ * (Today's "Rest day"), or a session, which has none.
  */
 import type { ReactNode } from 'react';
+import { usePageTitle } from '../hooks/usePageTitle';
 import { PageHeader, type PageHeaderBack } from './PageHeader';
 
 export interface ScreenProps {
   title?: string;
+  /** The page's name on its tab and in the browser's history (default `title`). */
+  pageTitle?: string;
   /** Small line over the title (a date, a parent). */
   eyebrow?: string;
   /** Small muted line under the title. */
@@ -38,6 +43,7 @@ export interface ScreenProps {
 
 export function Screen({
   title,
+  pageTitle = title,
   eyebrow,
   subtitle,
   back,
@@ -48,6 +54,7 @@ export function Screen({
   headerClassName,
   bodyClassName,
 }: ScreenProps) {
+  usePageTitle(pageTitle);
   return (
     <main className={variant === 'default' ? 'k-screen' : `k-screen k-screen--${variant}`}>
       {title !== undefined && (

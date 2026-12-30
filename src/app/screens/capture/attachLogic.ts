@@ -1,10 +1,14 @@
 /**
- * [F8] Pure candidate list for the "attach video" picker (SPEC §7 Capture):
- * live positions each followed by their live techniques, filtered by a
- * case-insensitive query over the name (techniques also match their parent
- * position's name, so "half guard" surfaces its whole family).
+ * [F8] What a video can be attached to (SPEC §7 Capture): every live position,
+ * each followed by its live techniques. Words in the field ask the app's one
+ * search engine over the names and the position a card sits in ("slx sweep",
+ * "half guard" for its whole family, one letter wrong), best answer first,
+ * each family kept together.
  */
+import { buildSearchIndex, search } from '../../../shared/search';
 import type { PositionRow, TechniqueRow } from '../../../shared/types';
+import { videoMatches, type VideoMatch } from '../../../shared/video';
+import type { SharedIn } from './captureDraft';
 
 export interface AttachCandidate {
   kind: 'position' | 'technique';
@@ -15,6 +19,26 @@ export interface AttachCandidate {
 }
 
 export const ATTACH_CANDIDATE_LIMIT = 40;
+
+/**
+ * The video of the note that "Attach" takes, and its title. The one just
+ * shared, while its link is in the note: a kept note may hold an older link
+ * above it. Else the note's first. The title came with a share: a link typed,
+ * pasted or left from before has none.
+ */
+export function noteVideo(
+  draft: string,
+  share: SharedIn | null,
+): { match: VideoMatch; title: string } | null {
+  const matches = [...videoMatches(draft)];
+  if (share !== null) {
+    const brought = [...videoMatches(share.text)].map((match) => match.token);
+    const shared = matches.find((match) => brought.includes(match.token));
+    if (shared !== undefined) return { match: shared, title: share.title };
+  }
+  const [first] = matches;
+  return first === undefined ? null : { match: first, title: '' };
+}
 
 /**
  * The draft once the attached link — the one Capture found, at its index —
@@ -32,17 +56,20 @@ export function draftAfterAttach(draft: string, match: { token: string; index: n
   return /^[\p{P}\p{S}\p{M}\p{Cf}\s]*$/u.test(remaining) ? '' : remaining;
 }
 
-export function buildAttachCandidates(
+/** A candidate and the position it is listed with (its own id for a position). */
+interface Placed {
+  candidate: AttachCandidate;
+  family: string;
+}
+
+function placeAll(
   positions: readonly PositionRow[],
   techniques: readonly TechniqueRow[],
-  query: string,
-): AttachCandidate[] {
-  const q = query.trim().toLowerCase();
-  const matches = (name: string): boolean => q === '' || name.toLowerCase().includes(q);
-
-  const livePositions = positions
-    .filter((row) => row.deleted_at === null)
-    .sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name));
+): Placed[] {
+  const inDeckOrder = (
+    a: { sort_order: number; name: string },
+    b: { sort_order: number; name: string },
+  ): number => a.sort_order - b.sort_order || a.name.localeCompare(b.name);
   const byPosition = new Map<string, TechniqueRow[]>();
   for (const row of techniques) {
     if (row.deleted_at !== null) continue;
@@ -50,28 +77,66 @@ export function buildAttachCandidates(
     if (bucket !== undefined) bucket.push(row);
     else byPosition.set(row.position_id, [row]);
   }
-
-  const out: AttachCandidate[] = [];
-  for (const position of livePositions) {
-    if (out.length >= ATTACH_CANDIDATE_LIMIT) break;
-    const positionMatches = matches(position.name);
-    if (positionMatches) {
-      out.push({ kind: 'position', id: position.id, name: position.name, positionName: null });
-    }
-    const children = (byPosition.get(position.id) ?? []).sort(
-      (a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name),
-    );
-    for (const technique of children) {
-      if (out.length >= ATTACH_CANDIDATE_LIMIT) break;
-      if (positionMatches || matches(technique.name)) {
-        out.push({
-          kind: 'technique',
+  return positions
+    .filter((row) => row.deleted_at === null)
+    .sort(inDeckOrder)
+    .flatMap(({ id, name }): Placed[] => [
+      { family: id, candidate: { kind: 'position', id, name, positionName: null } },
+      ...(byPosition.get(id) ?? []).sort(inDeckOrder).map((technique) => ({
+        family: id,
+        candidate: {
+          kind: 'technique' as const,
           id: technique.id,
           name: technique.name,
-          positionName: position.name,
-        });
-      }
-    }
+          positionName: name,
+        },
+      })),
+    ]);
+}
+
+/** The hits, best first, each family at its best one's place and its position on top. */
+function byFamily(hits: readonly Placed[]): Placed[] {
+  const families = new Map<string, Placed[]>();
+  for (const hit of hits) {
+    const family = families.get(hit.family);
+    if (family === undefined) families.set(hit.family, [hit]);
+    else if (hit.candidate.kind === 'position') family.unshift(hit);
+    else family.push(hit);
   }
-  return out;
+  return [...families.values()].flat();
+}
+
+export interface AttachMatches {
+  /** At most `ATTACH_CANDIDATE_LIMIT`. */
+  rows: AttachCandidate[];
+  /** How many more there are than the list shows. */
+  more: number;
+  /** Nothing has these words: `rows` is a letter away. */
+  near: boolean;
+}
+
+/** The list for each query, from one reading of the deck. */
+export function attachFinder(
+  positions: readonly PositionRow[],
+  techniques: readonly TechniqueRow[],
+): (query: string) => AttachMatches {
+  const all = placeAll(positions, techniques);
+  const index = buildSearchIndex(
+    all.map((placed) => ({
+      item: placed,
+      name: placed.candidate.name,
+      context: placed.candidate.positionName === null ? [] : [placed.candidate.positionName],
+    })),
+  );
+  const found = (query: string, loose: boolean): Placed[] =>
+    byFamily(search(index, query, { loose }).map((hit) => hit.item));
+  return (query) => {
+    const exact = query.trim() === '' ? all : found(query, false);
+    const matches = exact.length > 0 ? exact : found(query, true);
+    return {
+      rows: matches.slice(0, ATTACH_CANDIDATE_LIMIT).map((match) => match.candidate),
+      more: Math.max(0, matches.length - ATTACH_CANDIDATE_LIMIT),
+      near: exact.length === 0 && matches.length > 0,
+    };
+  };
 }

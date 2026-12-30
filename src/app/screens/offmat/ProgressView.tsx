@@ -18,6 +18,7 @@ import {
   type WeekStats,
 } from '../../../shared/offmatStats';
 import { FORCE_EXERCISES, type ForceKey, type OffmatData } from '../../../shared/offmatWeek';
+import { ChevronDown, Icon } from '../../ui/icons';
 import { Badge, type BadgeVariant } from '../../ui/kit/Badge';
 import { Button } from '../../ui/kit/Button';
 import { SectionLabel } from '../../ui/kit/SectionLabel';
@@ -357,7 +358,10 @@ function Force({ model }: { model: ProgressModel }) {
 function DataTable({ stats }: { stats: readonly WeekStats[] }) {
   return (
     <details className="om-more">
-      <summary>{COPY.tableSummary}</summary>
+      <summary className="k-disc__head">
+        <span className="k-disc__label">{COPY.tableSummary}</span>
+        <Icon icon={ChevronDown} size={20} className="k-disc__chevron" />
+      </summary>
       <div className="om-table-wrap">
         <table className="om-table om-table--data">
           <thead>

@@ -7,9 +7,9 @@
  * surviving part (an Android share often repeats the title inside the text,
  * or the url inside the text — naive joining duplicates content).
  *
- * The query string is stripped via history.replaceState only AFTER save or
- * manual clear — never on load — so a refresh before saving re-prefills the
- * draft instead of losing the share.
+ * The query string is stripped via history.replaceState once the note that
+ * took it in is on the device (captureDraft.ts), else at save or clear: a
+ * refresh before saving brings it back either way.
  */
 import { CAPTURE_TEXT_MAX_BYTES } from '../../../shared/constants';
 import type { InboxSource } from '../../../shared/types';

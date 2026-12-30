@@ -13,6 +13,7 @@
  */
 import { isSelfTestSearch, withoutSelfTest } from '../../nav';
 import { sheetHistoryKey } from '../../ui/kit/Sheet';
+import { entryKeyOf } from '../../ui/layout/entryKey';
 
 /** The slice of `window` the strip reads and writes (a plain object in tests). */
 export interface SelfTestWindow {
@@ -37,15 +38,4 @@ export function stripSelfTestParam(win: SelfTestWindow, entryKey: string): boole
   if (!isSelfTestSearch(search)) return false;
   win.history.replaceState({ ...fields }, '', pathname + withoutSelfTest(search) + hash);
   return true;
-}
-
-/**
- * react-router's key for the entry a history state belongs to: its `key`, or
- * 'default' when there is none — a fresh load's first entry, which
- * BrowserRouter only stamps `{ idx: 0 }` (a deep link, or a reload of
- * `?test=1`), is `location.key === 'default'`.
- */
-function entryKeyOf(fields: object): string {
-  const key = (fields as { key?: unknown }).key;
-  return typeof key === 'string' && key !== '' ? key : 'default';
 }

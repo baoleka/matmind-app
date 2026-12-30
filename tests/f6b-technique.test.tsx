@@ -13,7 +13,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { act, useState, type ReactNode } from 'react';
+import { act, Fragment, useState, type ReactElement, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
@@ -644,6 +644,9 @@ describe('WhyTab markup', () => {
     expect(html).toContain('Bones beat muscles.');
     // The layer in words, on the kit's neutral badge (it used to be a hover title).
     expect(html).toContain('<span class="k-badge k-badge--neutral k-badge--sm">Physics</span>');
+    // A tap opens the map: the row's chevron shows it, and a screen reader hears it (3.13).
+    expect(html).toMatch(/Physics<\/span><svg[^>]*class="[^"]*t-concept__go/);
+    expect(html).toContain('<span class="k-visually-hidden">. See on the map</span>');
     // Folded: the kit Disclosure says how many, and names none until it opens.
     expect(html).toMatch(/<button[^>]*class="k-disc__head"[^>]*aria-expanded="false"/);
     expect(html).toMatch(/Fundamentals<\/span>.*>2</);
@@ -783,11 +786,10 @@ describe('StepsTab self-test markup (§3.5 S-1..S-3)', () => {
     expect(html).toContain('k-reveal--shown');
   });
 
-  it('S-2: the cue stays visible as the hint while testing', () => {
-    expect(stepsView()).toContain('k-cue');
-    expect(stepsView()).toContain('Knee in, then the underhook');
-    // Not testing: the header above the tabs already shows it.
+  it('S-2: the cue is the header’s, above the tabs; only a test without notes says its own (3.2)', () => {
+    expect(stepsView()).not.toContain('k-cue');
     expect(stepsView({ testing: false })).not.toContain('k-cue');
+    expect(stepsView({ blocks: [] })).toContain('Knee in, then the underhook');
   });
 
   it('S-3: no grade row until every block is revealed', () => {
@@ -1018,6 +1020,31 @@ describe('self-test with no notes: the rehearse → grade loop never dead-ends (
         />
       </MemoryRouter>,
     );
+
+  it('with notes, a test shows the cue once: the header’s (3.2)', () => {
+    const html = still(
+      <MemoryRouter>
+        <TechniqueDetailView
+          detail={{
+            technique: { ...technique, notes_md: '- Snap down\n- Sit and hook' },
+            position,
+            srs: undefined,
+            status: 'new',
+            sortKey: '',
+            concepts: [],
+          }}
+          siblings={[]}
+          positionsById={new Map([[position.id, position]])}
+          context="page"
+          onNavigate={() => undefined}
+          onEdit={() => undefined}
+          startSelfTest
+        />
+      </MemoryRouter>,
+    );
+    expect(html).toContain('Stop test');
+    expect(count(html, CUE)).toBe(1);
+  });
 
   it('"Grade what you recalled" (?test=1) on a notes-less technique lands on a gradable self-test, previews stamped at mount', () => {
     const html = detailView(true);
@@ -1763,11 +1790,56 @@ describe('self-test focus: the pressed veil hands focus to its step (follow-up A
       const group = container.byClass('k-graderow');
       expect(focused.map((f) => f.el)).toEqual([lastStep, group]);
       expect(group?.getAttribute('role')).toBe('group');
+      // …and the grades it brought come into view, no further than it takes (3.1).
+      expect(container.byClass('t-rate')?.scrolled).toEqual([{ block: 'nearest' }]);
+      expect([...container.walk()].filter((el) => el.scrolled.length > 0)).toHaveLength(1);
       await act(async () => {
         root.unmount();
       });
     } finally {
       FakeElement.prototype.focus = realFocus;
+      vi.unstubAllGlobals();
+      dom.uninstall();
+    }
+  });
+
+  it('LIVE: nothing moves in the map’s sheet below its full height, nor with no notes to turn over (3.1)', async () => {
+    const dom = installFakeDom();
+    vi.stubGlobal('navigator', { vibrate: () => true });
+    const page = (sheet: string, blocks: typeof STEPS_BLOCKS): ReactElement => (
+      <div className={sheet}>
+        <StepsTabView
+          blocks={blocks}
+          trigger={null}
+          cue={null}
+          testing
+          revealed={ALL_REVEALED}
+          saving={false}
+          srs={undefined}
+          nowIso={NOW}
+          autoFocus={false}
+          onToggleTest={() => undefined}
+          onReveal={() => undefined}
+          onGrade={() => undefined}
+        />
+      </div>
+    );
+    try {
+      const { createRoot } = await import('react-dom/client');
+      const container = dom.document.createElement('div');
+      const root = createRoot(container as unknown as Element);
+      const show = (tree: ReactElement): Promise<void> => act(async () => root.render(tree));
+      const moved = (): unknown[] => container.byClass('t-rate')?.scrolled ?? ['no grades'];
+      await show(
+        <Fragment key="locked">{page('k-sheet__content--locked', STEPS_BLOCKS)}</Fragment>,
+      );
+      expect(moved()).toEqual([]);
+      await show(<Fragment key="open">{page('k-sheet__content', STEPS_BLOCKS)}</Fragment>);
+      expect(moved()).toEqual([{ block: 'nearest' }]);
+      await show(<Fragment key="bare">{page('k-page', [])}</Fragment>);
+      expect(moved()).toEqual([]);
+      await act(async () => root.unmount());
+    } finally {
       vi.unstubAllGlobals();
       dom.uninstall();
     }

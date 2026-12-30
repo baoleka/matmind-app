@@ -506,7 +506,7 @@ export function createEffectRunner(deps: EffectDeps): EffectRunner {
             deps.dispatch({ type: 'layout/ready', intent, result });
           })
           .catch(() => {
-            if (!disposed) toast('Could not lay the map out');
+            if (!disposed) toast('Could not lay the map out', { kind: 'error' });
           });
         return;
       }
@@ -521,7 +521,7 @@ export function createEffectRunner(deps: EffectDeps): EffectRunner {
         void persist(effect.rows, effect.remove, !effect.push, effect.prune)
           .then(() => (effect.push ? push(effect.rows) : undefined))
           .catch(() => {
-            toast('Could not save the map layout');
+            toast('Could not save the map layout', { kind: 'error' });
           });
         return;
 

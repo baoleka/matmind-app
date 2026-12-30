@@ -7,21 +7,23 @@
  * the keyboard, which takes the tab bar's place (useWritingMode). Ctrl/⌘ +
  * Enter saves.
  *
- * What another app shares is merged into the note (its query is stripped only
- * after a save or a clear, so a refresh brings it back), and so is a .md, .txt
- * or .docx file (docx through mammoth, loaded when it is needed). Saving works
- * offline; Clear can be undone.
+ * The note is kept on the device until it is saved or cleared
+ * (captureDraft.ts). What another app shares is merged into it (its query is
+ * stripped only once the note is stored, saved or cleared, so a refresh brings
+ * it back), and so is a .md, .txt or .docx file (docx through mammoth, loaded
+ * when it is needed). Saving works offline; Clear can be undone.
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { useLocation, useNavigate } from 'react-router';
-import { aiFailureKind, apiAiStructure, isApiError } from '../../api/client';
-import { extractVideoMatch } from '../../../shared/video';
 import {
-  createInboxItem,
-  updateInboxItem,
-  useOpenInboxCount,
-  type MediaOwner,
-} from '../../db/repo';
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from 'react';
+import { useLocation, useNavigate } from 'react-router';
+import { createInboxItem, useOpenInboxCount, type MediaOwner } from '../../db/repo';
 import { libraryPositionPath, techniquePath } from '../../nav';
 import { haptic } from '../../pwa/haptics';
 import { useFinePointer } from '../../ui/hooks/useFinePointer';
@@ -31,6 +33,7 @@ import { Button } from '../../ui/kit/Button';
 import { Dock } from '../../ui/kit/Dock';
 import { IconButton } from '../../ui/kit/IconButton';
 import { OfflineNote } from '../../ui/kit/OfflineNote';
+import { pressesSave, saveChordLabel } from '../../ui/kit/enterKey';
 import { Screen } from '../../ui/kit/Screen';
 import { sheetHistoryKey } from '../../ui/kit/Sheet';
 import { toast } from '../../ui/kit/Toast';
@@ -40,10 +43,17 @@ import { useAiEnabled } from '../settings/settingsStore';
 import { DEDUP_COPY } from '../dedup/dedupCopy';
 import { INBOX_COPY } from '../inbox/inboxCopy';
 import { previewText } from '../inbox/inboxLogic';
-import { syncBeforeAi } from '../../sync/syncBeforeAi';
+import { readNote } from '../inbox/noteReads';
 import { AttachVideoSheet } from './AttachVideoSheet';
-import { draftAfterAttach } from './attachLogic';
+import { draftAfterAttach, noteVideo } from './attachLogic';
 import { CAPTURE_COPY } from './captureCopy';
+import {
+  captureDraft,
+  typedAfter,
+  useCaretAtEnd,
+  useKeptDraft,
+  type CaptureDraft,
+} from './captureDraft';
 import type { InboxItemRow } from '../../../shared/types';
 import {
   captureTooLong,
@@ -111,27 +121,6 @@ export function afterSheetEntryPopped(then: () => void, fallbackMs = 1000): () =
   return stop;
 }
 
-/** The slice of a keydown the save chord reads (a plain object in tests). */
-export interface SaveChordKey {
-  key: string;
-  metaKey: boolean;
-  ctrlKey: boolean;
-  isComposing?: boolean;
-}
-
-/** Ctrl + Enter or ⌘ + Enter (C-3) — never the Enter that ends an IME composition. */
-export function isSaveChord(e: SaveChordKey): boolean {
-  return e.key === 'Enter' && (e.metaKey || e.ctrlKey) && e.isComposing !== true;
-}
-
-/** The chord as this keyboard spells it: ⌘ on Apple hardware, Ctrl elsewhere. */
-export function saveChordLabel(userAgent: string): string {
-  return /Mac|iPhone|iPad|iPod/.test(userAgent) ? '⌘↵' : 'Ctrl+↵';
-}
-
-/** Long enough to see that the note went, and to want it back. */
-const UNDO_MS = 8000;
-
 function InboxLink() {
   const navigate = useNavigate();
   // Open = pending + proposed, matching what the Inbox list actually shows.
@@ -171,7 +160,7 @@ export function SavedPanel({ item, onDismiss, writing = false, onHold }: SavedPa
   /** Structured while the next note was typed: it waits in the Inbox, Capture stays. */
   const [structured, setStructured] = useState(false);
   const itemPath = `/inbox?item=${encodeURIComponent(item.id)}`;
-  /** The running Structure now; leaving the panel cancels it. */
+  /** The running Structure now; leaving the panel cancels it, unless for the note itself. */
   const runRef = useRef<AbortController | null>(null);
   /** Read when the answer lands: is a note being typed under the panel? */
   const writingRef = useRef(writing);
@@ -200,47 +189,37 @@ export function SavedPanel({ item, onDismiss, writing = false, onHold }: SavedPa
     runRef.current = run;
     setStructuring(true);
     setFailed(null);
-    let leaving = false;
-    try {
-      // The AI's index is read from D1: this device's new cards go first.
-      await syncBeforeAi();
-      if (run.signal.aborted) return;
-      const proposal = await apiAiStructure({ rawText: item.raw_text }, run.signal);
-      if (run.signal.aborted) return;
-      await updateInboxItem(item.id, {
-        proposal_json: JSON.stringify(proposal),
-        status: 'proposed',
-      });
-      if (run.signal.aborted) return;
-      // A note is being typed under the panel, and lives only here: Capture
-      // stays, and the panel says where this one waits (review 2026-12-17).
-      if (writingRef.current) {
-        setStructured(true);
-        return;
-      }
-      leaving = true;
+    // Cancelled: the note stays in the inbox, nothing to say. (A cancel that
+    // lands while the proposal is being written lets that write finish; it
+    // still never navigates.)
+    const end = await readNote(item, run.signal);
+    if (runRef.current !== run) return; // the note's own page has it now
+    if (end.status === 'stored' && !writingRef.current) {
       void navigate(itemPath);
-    } catch (error) {
-      // Cancelled: the note stays in the inbox, nothing to say. (A cancel
-      // that lands while the proposal is being written lets that write
-      // finish; it still never navigates.) A 401 neither: the sign-in screen
-      // is on its way and says what is needed (§5 "401").
-      if (run.signal.aborted) return;
-      if (isApiError(error) && error.status === 401) return;
-      const kind = aiFailureKind(error);
+      return;
+    }
+    // A note is being typed under the panel: Capture stays, and the panel says
+    // where this one waits (review 2026-12-17).
+    if (end.status === 'stored') setStructured(true);
+    if (end.status === 'failed') {
       setFailed(
-        kind === 'refusal'
+        end.why === 'refusal'
           ? { title: INBOX_COPY.aiRefusal.title, next: CAPTURE_COPY.refusedNext }
           : {
-              title: kind === 'cut-off' ? INBOX_COPY.aiCutOff.title : INBOX_COPY.aiFailed.title,
+              title: end.why === 'cut-off' ? INBOX_COPY.aiCutOff.title : INBOX_COPY.aiFailed.title,
               next: CAPTURE_COPY.retry,
             },
       );
-    } finally {
-      // Ready again after a failure or a cancel: a panel hidden by a sign-in
-      // comes back with the shell (ui/layout/SignedInShell.tsx).
-      if (!leaving) setStructuring(false);
     }
+    // Ready again after a failure or a cancel: a panel hidden by a sign-in
+    // comes back with the shell (ui/layout/SignedInShell.tsx).
+    setStructuring(false);
+  };
+
+  /** To the note itself: its read goes on there, and never pulls anyone back to it. */
+  const view = (): void => {
+    runRef.current = null;
+    void navigate(itemPath);
   };
 
   return (
@@ -279,7 +258,7 @@ export function SavedPanel({ item, onDismiss, writing = false, onHold }: SavedPa
             {CAPTURE_COPY.structureNow}
           </Button>
         )}
-        <Button variant="secondary" onClick={() => void navigate(itemPath)}>
+        <Button variant="secondary" onClick={view}>
           {CAPTURE_COPY.view}
         </Button>
       </div>
@@ -287,34 +266,31 @@ export function SavedPanel({ item, onDismiss, writing = false, onHold }: SavedPa
   );
 }
 
-/** What a Clear took, for its Undo. */
-interface ClearedDraft {
-  draft: string;
-  hadShare: boolean;
-  hadImport: boolean;
-}
-
 const CAPTURE_PATH = '/capture';
 /** One "Draft cleared." at a time: the newest Clear's Undo. */
 const CLEARED_TOAST = 'capture-cleared';
 
 /** The Capture on screen takes a cleared draft back with this; null while none is. */
-let takeBack: ((was: ClearedDraft) => void) | null = null;
+let takeBack: ((was: CaptureDraft) => void) | null = null;
 /**
  * A Clear undone with no Capture on screen (the toast follows to every
  * screen): the next Capture opens with it, once (review 2026-12-17).
  */
-let undone: ClearedDraft | null = null;
+let undone: CaptureDraft | null = null;
 
 export default function CaptureScreen() {
   const location = useLocation();
   const navigate = useNavigate();
   const online = useOnline();
   const finePointer = useFinePointer();
-  const [draft, setDraft] = useState('');
+  // The note as it was left, when it was never saved (captureDraft.ts).
+  const [opened] = useState(() => captureDraft.get());
+  const [draft, setDraft] = useState(opened.text);
+  const [share, setShare] = useState(opened.share);
+  const [hadImport, setHadImport] = useState(opened.hadImport);
+  /** How many shares the note took in since Capture opened. */
+  const [landed, setLanded] = useState(0);
   const [attachOpen, setAttachOpen] = useState(false);
-  const [hadShare, setHadShare] = useState(false);
-  const [hadImport, setHadImport] = useState(false);
   const [saved, setSaved] = useState<InboxItemRow | null>(null);
   /** The note whose panel still has something to say: typing on does not close it. */
   const savedHeld = useRef<string | null>(null);
@@ -327,15 +303,30 @@ export default function CaptureScreen() {
   const leaveRef = useRef<(() => void) | null>(null);
 
   useEffect(() => () => leaveRef.current?.(), []);
+  /** The note as another Capture left it: gone on with there, or saved. */
+  const takeKept = useCallback((now: CaptureDraft): void => {
+    setDraft(now.text);
+    setShare(now.share);
+    setHadImport(now.hadImport);
+    setAttachOpen(false);
+    setBarError(null);
+  }, []);
+  const { hold, letGo } = useKeptDraft(
+    { text: draft, share, hadImport },
+    landed,
+    stripShareQuery,
+    takeKept,
+  );
+  useCaretAtEnd(textareaRef);
   useWritingMode();
 
   // A Clear's Undo lands here while this Capture is on screen. One undone
   // with none on screen — left for another, or hidden under a sign-in — is
   // taken as it shows, once, before the paint (review 2026-12-17).
   useLayoutEffect(() => {
-    const take = (was: ClearedDraft): void => {
-      setDraft((current) => mergeIntoDraft(was.draft, current));
-      setHadShare(was.hadShare);
+    const take = (was: CaptureDraft): void => {
+      setDraft((current) => mergeIntoDraft(was.text, current));
+      setShare(was.share);
       setHadImport(was.hadImport);
     };
     if (undone !== null) {
@@ -350,11 +341,12 @@ export default function CaptureScreen() {
 
   // Share-target landing (§11): merge params into the draft. Idempotent
   // (mergeIntoDraft dedupes), so StrictMode double-effects are safe. The
-  // query stays in the URL until save/clear — a refresh re-prefills. Save
-  // and Clear strip it by hand (stripShareQuery), unseen by the router: a
-  // re-run over the same query — the shell shown again after a sign-in,
-  // ui/layout/SignedInShell.tsx — merges nothing, so a saved or cleared
-  // share never comes back.
+  // query stays in the URL until the note that took it in is stored
+  // (useKeptDraft) or, without a storage, until save/clear — a refresh brings
+  // it back either way. It is stripped by hand (stripShareQuery), unseen by
+  // the router: a re-run over the same query — the shell shown again after a
+  // sign-in, ui/layout/SignedInShell.tsx — merges nothing, so a saved or
+  // cleared share never comes back.
   const mergedShareRef = useRef<string | null>(null);
   useEffect(() => {
     if (mergedShareRef.current === location.search) return;
@@ -364,34 +356,33 @@ export default function CaptureScreen() {
     const incoming = mergeShareText(params);
     if (incoming === '') return;
     setDraft((current) => mergeIntoDraft(current, incoming));
-    setHadShare(true);
-    setSaved(null);
+    setShare({ title: params.title ?? '', text: incoming });
+    setLanded((n) => n + 1);
+    setSaved((panel) => (savedHeld.current === panel?.id ? panel : null));
   }, [location.search]);
 
-  const resetDraft = (): void => {
-    setDraft('');
-    setHadShare(false);
-    setHadImport(false);
+  /** `note` was saved, cleared or attached: it goes, and what was typed after it stays. */
+  const resetDraft = (note: CaptureDraft): void => {
+    letGo(note);
+    setDraft((now) => typedAfter(now, note.text));
+    setShare((now) => (now === note.share ? null : now));
+    setHadImport((now) => now && !note.hadImport);
     setBarError(null);
   };
 
   // Video detection covers BOTH the share target and a manually pasted link.
-  const videoMatch = useMemo(() => extractVideoMatch(draft), [draft]);
-  const shareTitle = useMemo(
-    () => readShareParams(location.search)?.title ?? '',
-    [location.search],
-  );
+  const video = useMemo(() => noteVideo(draft, share), [draft, share]);
   const hasDraft = draft.trim() !== '';
 
   const onVideoAttached = (owner: MediaOwner): void => {
     setAttachOpen(false);
-    const remaining = videoMatch !== null ? draftAfterAttach(draft, videoMatch) : draft.trim();
+    const remaining = video !== null ? draftAfterAttach(draft, video.match) : draft.trim();
     if (remaining === '') {
       // Pure link share: nothing left to capture — jump to where it landed.
       // Closing the sheet pops its history entry first, so the strip lands
       // on the share entry itself and the owner is pushed over a clean
       // /capture: Back returns to an empty Capture, not to the share URL.
-      resetDraft();
+      resetDraft(hold());
       leaveRef.current?.();
       leaveRef.current = afterSheetEntryPopped(() => {
         leaveRef.current = null;
@@ -417,11 +408,15 @@ export default function CaptureScreen() {
     }
     setSaving(true);
     setBarError(null);
+    const note = hold();
     try {
-      const row = await createInboxItem(text, resolveSource(hadShare, hadImport));
+      const row = await createInboxItem(text, resolveSource(share !== null, hadImport));
       stripShareQuery();
-      resetDraft();
+      resetDraft(note);
       setSaved(row);
+      // Save has nothing left to save and drops the focus: the next note can
+      // be typed. Not under a finger, where it would open the keyboard.
+      if (finePointer) textareaRef.current?.focus();
     } catch {
       setBarError(CAPTURE_COPY.saveFailed);
     } finally {
@@ -432,13 +427,7 @@ export default function CaptureScreen() {
   // C-3: the chord runs the Save button's own handler. The Button ticks on
   // a tap; the chord confirms, and only when there is something to save.
   const onDraftKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
-    const chord = isSaveChord({
-      key: event.key,
-      metaKey: event.metaKey,
-      ctrlKey: event.ctrlKey,
-      isComposing: event.nativeEvent.isComposing,
-    });
-    if (!chord) return;
+    if (!pressesSave(event)) return;
     event.preventDefault();
     if (!hasDraft || saving) return;
     haptic('confirm');
@@ -447,10 +436,10 @@ export default function CaptureScreen() {
 
   // Clear stands beside Save, under the same thumb: what it took comes back,
   // over whatever was typed since — on Capture, from any screen the toast
-  // followed to (the draft lives only while Capture is mounted).
+  // followed to.
   const clear = (): void => {
-    const was: ClearedDraft = { draft, hadShare, hadImport };
-    resetDraft();
+    const was = hold();
+    resetDraft(was);
     stripShareQuery();
     textareaRef.current?.focus();
     toast(CAPTURE_COPY.cleared, {
@@ -458,7 +447,6 @@ export default function CaptureScreen() {
       // draft it took, not an older one (review 2026-12-17).
       key: CLEARED_TOAST,
       replace: true,
-      duration: UNDO_MS,
       actionLabel: CAPTURE_COPY.undo,
       onAction: () => {
         if (takeBack !== null) {
@@ -503,7 +491,8 @@ export default function CaptureScreen() {
       }
       setDraft((current) => mergeIntoDraft(current, text));
       setHadImport(true);
-      setSaved(null);
+      // The next note begun, as by typing: a panel that structures stays.
+      setSaved((panel) => (savedHeld.current === panel?.id ? panel : null));
     } catch {
       setBarError(CAPTURE_COPY.unreadable);
     } finally {
@@ -511,8 +500,6 @@ export default function CaptureScreen() {
       if (fileRef.current) fileRef.current.value = '';
     }
   };
-
-  const isVideo = videoMatch !== null && videoMatch.parsed.provider !== 'link';
 
   return (
     <Screen
@@ -538,6 +525,7 @@ export default function CaptureScreen() {
         onChange={(event) => {
           const next = event.target.value;
           setDraft(next);
+          setBarError(null);
           // The next note begun: the last one's panel goes, as it scrolled away
           // above the text before; it no longer covers what is typed (review
           // 2026-12-17). One with something still to say stays, on one line.
@@ -577,12 +565,12 @@ export default function CaptureScreen() {
             }}
           />
         )}
-        {isVideo && (
+        {video !== null && (
           <div className="k-box cp-note">
             <div className="cp-note__head">
               <Icon icon={Video} size={20} className="cp-note__icon" />
               <div className="cp-note__body">
-                <strong className="cp-note__title">{captureBannerTitle(videoMatch.parsed)}</strong>
+                <strong className="cp-note__title">{captureBannerTitle(video.match.parsed)}</strong>
                 <p className="cp-quiet">{CAPTURE_COPY.videoHint}</p>
               </div>
               <Button variant="secondary" onClick={() => setAttachOpen(true)}>
@@ -624,10 +612,10 @@ export default function CaptureScreen() {
         )}
       </Dock>
 
-      {attachOpen && videoMatch !== null && (
+      {attachOpen && video !== null && (
         <AttachVideoSheet
-          parsed={videoMatch.parsed}
-          title={shareTitle}
+          parsed={video.match.parsed}
+          title={video.title}
           onClose={() => setAttachOpen(false)}
           onAttached={onVideoAttached}
         />

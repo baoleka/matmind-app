@@ -17,6 +17,7 @@ import { Button } from '../../ui/kit/Button';
 import { Card } from '../../ui/kit/Card';
 import { Cue } from '../../ui/kit/Cue';
 import { Disclosure } from '../../ui/kit/Disclosure';
+import { closesKeyboard } from '../../ui/kit/enterKey';
 import { Field } from '../../ui/kit/Field';
 import { SegmentedControl } from '../../ui/kit/SegmentedControl';
 import { SelectField } from '../../ui/kit/SelectField';
@@ -96,6 +97,9 @@ function NameField({
         id={id}
         className="k-input"
         autoComplete="off"
+        autoCapitalize="words"
+        enterKeyHint="done"
+        onKeyDown={closesKeyboard}
         aria-describedby={said ? `${id}-repeat` : undefined}
         value={entry.name}
         onChange={(event) => onPatch({ name: event.target.value })}
@@ -194,13 +198,21 @@ function NotesField({
 }) {
   // Nothing to read: straight to the box.
   const [editing, setEditing] = useState(() => entry.notesMd.trim() === '');
+  /** Asked for: the box then opens with the cursor in it. */
+  const [asked, setAsked] = useState(false);
   return (
     <Field
       label={INBOX_COPY.notes}
       htmlFor={editing ? id : undefined}
       hint={notesHint(entry, editing)}
       action={
-        <Button variant="ghost" onClick={() => setEditing(!editing)}>
+        <Button
+          variant="ghost"
+          onClick={() => {
+            setEditing(!editing);
+            setAsked(true);
+          }}
+        >
           {editing ? INBOX_COPY.doneEditing : INBOX_COPY.editNotes}
         </Button>
       }
@@ -209,6 +221,7 @@ function NotesField({
         <textarea
           id={id}
           className="k-input k-textarea"
+          autoFocus={asked}
           value={editableNotes(entry)}
           onChange={(event) => onPatch({ notesMd: event.target.value })}
         />

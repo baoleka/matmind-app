@@ -22,7 +22,7 @@ import { drillRoute } from './tourPlan';
 export const TONIGHT_COPY = {
   training: 'Training day: drill plan',
   rest: 'Rest day: light review',
-  areasTitle: "This week's theme",
+  areasTitle: 'This week’s theme',
   areaEmpty: 'no techniques yet',
   /** No theme ever chosen: where to pick one. */
   noTheme: 'No theme yet: pick one on Today',

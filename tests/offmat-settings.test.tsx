@@ -54,6 +54,7 @@ describe('what the sheet shows', () => {
   it('four club sessions at the owner’s schedule, the sparring session, max HR and sound', () => {
     const html = renderToStaticMarkup(<SettingsBody profile={profile()} />);
     for (const n of [1, 2, 3, 4]) expect(html).toContain(`Club session ${n}</legend>`);
+    expect(html.match(/<fieldset class="k-box om-slot">/g)).toHaveLength(4);
     expect(html).toMatch(/aria-label="Day of club session 1"/);
     // Session 1 on Monday, 19:00–21:00; session 4 on Saturday, 12:00–13:30.
     expect(html).toMatch(/id="om-slot-s1-start"[^>]*value="19:00"/);

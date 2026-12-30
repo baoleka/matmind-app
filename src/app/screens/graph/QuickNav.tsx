@@ -78,7 +78,7 @@ export const GAP_TITLES: Readonly<Record<GapKind, string>> = {
 
 /** REQ-gaps-2: what an EMPTY group says instead of disappearing. */
 export const GAP_EMPTY: Readonly<Record<GapKind, string>> = {
-  noOutgoing: 'Every position has an option',
+  noOutgoing: 'Every position has a technique',
   noLeadsTo: 'Every technique leads somewhere',
   neverReviewedAGame: 'All A-game techniques reviewed',
 };

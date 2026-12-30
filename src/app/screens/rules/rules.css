@@ -28,7 +28,14 @@
   display: flex;
   flex-direction: column;
   gap: var(--sp-3);
-  scroll-margin-top: calc(var(--safe-t) + var(--touch) + var(--sp-4));
+  /* Under the jump row, which is 64 px tall. */
+  scroll-margin-top: calc(var(--safe-t) + var(--touch) + var(--sp-8));
+}
+
+/* The page's gaps are the label's own room, 24 px over it and 8 under it as on
+   every other page: with its margins on top of them it had 48 and 20. */
+.ru-section > .k-section-label {
+  margin: 0 0 calc(var(--sp-1) * -1);
 }
 
 .ru-card {
@@ -69,11 +76,22 @@
 }
 
 .ru-source__link {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-1);
   color: var(--text-1);
   text-decoration: underline;
+}
+
+/* The sign goes to the next line with the title's last word, never alone. */
+.ru-source__end {
+  white-space: nowrap;
+}
+
+.ru-source__end > svg {
+  margin-left: var(--sp-1);
+  vertical-align: -0.25em;
+}
+
+.ru-source__link:active {
+  text-decoration-thickness: 2px;
 }
 
 .ru-fact {
@@ -128,6 +146,10 @@
 }
 
 /* ─── Can I…? ── */
+
+.ru-answer {
+  scroll-margin-top: calc(var(--safe-t) + var(--sp-4));
+}
 
 .ru-answer:empty {
   display: none;
@@ -199,10 +221,22 @@
   margin: 0;
 }
 
+/* As tall as the name beside it: a line, and 2 px over and under. */
 .ru-verdict {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-1);
+  min-height: calc(var(--lh-small) + 4px);
+}
+
+/* And level with it, from the top: set in a line of text, a verdict with a
+   glyph stood higher than one without. */
+.ru-verdicts__item dd,
+.ru-compare__cell dd:has(> .ru-verdict) {
+  display: flex;
+  flex-direction: column;
+}
+
+.ru-verdicts__item dd > .ru-verdict,
+.ru-compare__cell dd > .ru-verdict {
+  align-self: flex-start;
 }
 
 /* ─── Federation page ── */
@@ -215,15 +249,19 @@
   margin-top: var(--sp-2);
 }
 
+/* Edge to edge over what scrolls under it: the chips fade there (tokens.css
+   .k-chips), its ground does not. */
 .ru-jump {
   position: sticky;
   top: var(--safe-t);
   z-index: var(--z-sticky);
-  display: flex;
-  gap: var(--sp-2);
-  overflow-x: auto;
-  padding: var(--sp-2) 0;
+  margin-inline: calc(var(--gutter) * -1);
   background: var(--bg);
+}
+
+.ru-jump > .k-chips {
+  margin-inline: 0;
+  padding-block: var(--sp-2);
 }
 
 .ru-jump__btn {
@@ -237,6 +275,11 @@
   font: inherit;
   font-size: var(--fs-small);
   cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.ru-jump__btn:active {
+  transform: scale(0.94);
 }
 
 .ru-verdict-list,
@@ -321,6 +364,17 @@
   font-weight: 500;
 }
 
+/* "2 points" is one figure. */
+.ru-table .k-num {
+  white-space: nowrap;
+}
+
+.ru-table caption {
+  padding: 0 var(--sp-2) var(--sp-1);
+  color: var(--text-2);
+  text-align: left;
+}
+
 .ru-matrix {
   min-width: 36rem;
 }
@@ -370,6 +424,10 @@
   font-size: var(--fs-small);
   line-height: var(--lh-small);
   color: var(--text-2);
+}
+
+.ru-compare__cell:has(> dd > .ru-verdict) dt {
+  padding-block: 2px;
 }
 
 .ru-compare__cell dd {
@@ -476,6 +534,12 @@
   line-height: var(--lh-ui);
   text-align: left;
   cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+/* Answered, there is nothing left to press. */
+.ru-q__option:active:not(:disabled, .is-right, .is-wrong) {
+  transform: scale(0.98);
 }
 
 .ru-q__option.is-right {

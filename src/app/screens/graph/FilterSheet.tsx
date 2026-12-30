@@ -135,26 +135,28 @@ export function FilterSheetBody({
 
   return (
     <div className="g-filter">
-      <SectionLabel>Type</SectionLabel>
-      <div className="g-filter-chips" role="group" aria-label="Filter by type">
-        {CATEGORY_TYPES.map((name) => {
-          const on = type === name;
-          return (
-            <button
-              key={name}
-              type="button"
-              className={`g-filter-chip${on ? ' is-active' : ''}`}
-              aria-pressed={on}
-              onClick={() => {
-                haptic('tick');
-                onType(on ? null : name);
-              }}
-            >
-              <CategoryAvatar type={name} size={20} />
-              {categoryLabel(name)}
-            </button>
-          );
-        })}
+      <div>
+        <SectionLabel>Type</SectionLabel>
+        <div className="g-filter-chips" role="group" aria-label="Filter by type">
+          {CATEGORY_TYPES.map((name) => {
+            const on = type === name;
+            return (
+              <button
+                key={name}
+                type="button"
+                className={`g-filter-chip${on ? ' is-active' : ''}`}
+                aria-pressed={on}
+                onClick={() => {
+                  haptic('tick');
+                  onType(on ? null : name);
+                }}
+              >
+                <CategoryAvatar type={name} size={20} />
+                {categoryLabel(name)}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {groups.map((group) => (

@@ -6,6 +6,7 @@
  * means (lines/nearest.ts). What a worker makes in the app is made here by the
  * same pure functions, from the same asks (tests/helpers/mapFixture.ts).
  */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Rect, XY } from '../src/app/screens/graph/geometry';
 import { drawnOf, foldLine, type DrawnMap } from '../src/app/screens/graph/layout/drawn';
@@ -13,10 +14,10 @@ import { GRID, MIN_ZOOM, STATION } from '../src/app/screens/graph/layout/grid';
 import { destinationOf, stripOf } from '../src/app/screens/graph/layout/strip';
 import { textWidth } from '../src/app/screens/graph/layout/text';
 import { linksOf, stripLinksOf } from '../src/app/screens/graph/lines/links';
-import { nameBox, nameSize, type Side } from '../src/app/screens/graph/lines/names';
+import { nameBox, nameSize, type Place } from '../src/app/screens/graph/lines/names';
 import { REACH_PX, stationNear } from '../src/app/screens/graph/lines/nearest';
 import { bundlesOf, lengthOf, roundedPath } from '../src/app/screens/graph/lines/path';
-import { placeNames } from '../src/app/screens/graph/lines/placeNames';
+import { badgeBox, placeCounts, placeNames } from '../src/app/screens/graph/lines/placeNames';
 import { fitOf, planClosed, type Plan, type Stage } from '../src/app/screens/graph/lines/plan';
 import { routeLines, type Line, type Link } from '../src/app/screens/graph/lines/router';
 import { plateOf } from '../src/app/screens/graph/lines/useMapPlan';
@@ -252,7 +253,7 @@ describe('where they run', () => {
 describe('every name of the overview is shown, whole', () => {
   const namesOn = ({ drawn, stage, closed }: Drawn): { id: string; box: Rect }[] => {
     const { zoom } = fitOf([...drawn.at.values()], stage);
-    const sides = new Map<string, Side>(closed.sides);
+    const sides = new Map<string, Place>(closed.sides);
     expect([...sides.keys()].sort()).toEqual([...view.positionIds].sort());
     return view.positionIds.map((id) => ({
       id,
@@ -336,6 +337,102 @@ describe('every name of the overview is shown, whole', () => {
     expect(place().get('a')).not.toBe('b');
     expect(place().get('b')).toBe('b');
     expect(place([{ x: -40, y: 172, w: 80, h: 300 }]).get('b')).not.toBe('b');
+  });
+});
+
+describe('every due count of the overview can be read (2026-12-29)', () => {
+  const PLACES: readonly Place[] = ['b', 'b-', 't', 't-', 'r', 'r-', 'l', 'l-'];
+  /** A count over another's, in shares of a count, at the zoom that shows the whole map. */
+  const met = (screen: Screen): Map<string, number> => {
+    const { drawn, stage, closed } = mapOn(screen);
+    const { zoom } = fitOf([...drawn.at.values()], stage);
+    const counts = closed.sides.map(([id, place]) => ({
+      id,
+      box: badgeBox(at(drawn.at, id), place, zoom),
+    }));
+    return new Map(
+      counts.flatMap(({ id, box: of }, i) =>
+        counts
+          .slice(i + 1)
+          .map((o): [string, number] => [`${id}+${o.id}`, sharedArea(of, o.box) / (of.w * of.h)])
+          .filter(([, share]) => share > 0),
+      ),
+    );
+  };
+
+  it('none is under another: a hairline of the 22 px at most (three pairs shared up to half of it)', () => {
+    for (const share of met(SCREENS.phone).values()) expect(share).toBeLessThan(0.02);
+    for (const share of met(SCREENS.small).values()) expect(share).toBeLessThan(0.1);
+    expect([...met(SCREENS.desktop).keys()]).toEqual([]);
+  });
+
+  it('two side by side: one of the two counts takes its other corner, and neither name moves', () => {
+    // Forty px apart on a phone: the left one's count was at its right, the right one's at its left.
+    const stations = [
+      { id: 'left', name: 'Headquarters', x: 0, y: 0 },
+      { id: 'right', name: 'Standing', x: 150, y: 0 },
+      { id: 'far', name: 'Mount', x: 0, y: 1400 },
+    ];
+    const zoom = 0.267;
+    const asked = {
+      stations,
+      lines: [],
+      zoom,
+      px: 12,
+      bounds: { x: -900, y: -900, w: 1800, h: 3200 },
+    };
+    const names = new Map([
+      ['left', 'b' as const],
+      ['right', 'r' as const],
+      ['far', 'b' as const],
+    ]);
+    const places = placeCounts(asked, names);
+    expect(Object.fromEntries(places)).toEqual({ left: 'b-', right: 'r', far: 'b' });
+    const [a, b] = stations.map((s) => badgeBox(s, places.get(s.id) ?? 'b', zoom));
+    if (a === undefined || b === undefined) throw new Error('two counts expected');
+    expect(sharedArea(a, b)).toBe(0);
+    // Asked again, or in another order, the same map.
+    expect(placeCounts({ ...asked, stations: [...stations].reverse() }, names)).toEqual(places);
+  });
+
+  it('every corner is away from the name', () => {
+    const s = { x: 0, y: 0 };
+    for (const zoom of [0.2, 0.5]) {
+      for (const place of PLACES) {
+        const name = nameBox(s, nameSize('Side Control Top', 12), place, zoom);
+        expect(sharedArea(name, badgeBox(s, place, zoom)), `${place} at ${zoom}`).toBe(0);
+        expect(name).toEqual(
+          nameBox(s, nameSize('Side Control Top', 12), place.replace('-', '') as Place, zoom),
+        );
+      }
+    }
+  });
+
+  it('graph.css draws each count where the plan put it', () => {
+    const css = readFileSync(
+      new URL('../src/app/screens/graph/graph.css', import.meta.url),
+      'utf8',
+    );
+    const MAP = ".react-flow[data-tier='map'] .n-pos-inner";
+    const rules = [...css.matchAll(/\n([^\n{}]*\.n-due) \{([^}]*)\}/g)].map((m) => ({
+      selector: m[1] ?? '',
+      body: m[2] ?? '',
+    }));
+    const usual = rules.find((r) => r.selector === ".react-flow[data-tier='map'] .n-due");
+    expect(usual?.body).toMatch(/right: auto;\s*bottom: 100%;\s*left: calc\(100% - 14px\);/);
+    for (const place of PLACES) {
+      const own = rules.filter(
+        (r) => r.selector.startsWith(MAP) && r.selector.includes(`[data-side='${place}']`),
+      );
+      expect(own.length, place).toBeLessThanOrEqual(1);
+      const body = own[0]?.body ?? '';
+      const { x, y } = badgeBox({ x: 0, y: 0 }, place, 1);
+      expect(
+        /right: calc\(100% - 14px\);[^}]*left: auto;/.test(body),
+        `${place} is at the left`,
+      ).toBe(x < 0);
+      expect(/top: 100%;[^}]*bottom: auto;/.test(body), `${place} is under it`).toBe(y > 0);
+    }
   });
 });
 

@@ -1758,7 +1758,7 @@ const TARGETS = [
           .getByRole('button', { name: 'Fix with AI', exact: true })
           .click();
         await itemOf(refused.name)
-          .getByText("Not fixed: the AI's version changed a word", { exact: false })
+          .getByText('Not fixed: the AI’s version changed a word', { exact: false })
           .waitFor();
         await itemOf(waiting.name)
           .getByText('A note in your Inbox goes into this card', { exact: false })

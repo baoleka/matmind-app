@@ -29,7 +29,7 @@ vi.mock('../src/app/db/media', () => ({
   },
 }));
 
-const { VideoCard } = await import('../src/app/ui/video/VideoCard');
+const { DRAW_MS, VideoCard } = await import('../src/app/ui/video/VideoCard');
 const { getLayoutQuery, resetLayoutHoldForTesting, useWideLayout, WIDE_QUERY } =
   await import('../src/app/ui/hooks/useMediaQuery');
 const { FINE_POINTER_QUERY } = await import('../src/app/ui/hooks/useFinePointer');
@@ -99,6 +99,8 @@ async function mount(element: ReactElement) {
   });
   const all = (): FakeElement[] => [...container.walk()];
   const byTag = (tag: string): FakeElement | undefined => all().find((el) => el.localName === tag);
+  const byClass = (name: string): FakeElement | undefined =>
+    all().find((el) => (el.getAttribute('class') ?? '').split(' ').includes(name));
   const button = (label: string): FakeElement =>
     must(
       all().find(
@@ -119,6 +121,7 @@ async function mount(element: ReactElement) {
   return {
     all,
     byTag,
+    byClass,
     button,
     call,
     press: (label: string) => call(button(label), 'onClick'),
@@ -177,6 +180,51 @@ describe('the facade', () => {
     expect(toasts.map((t) => t.message)).toEqual(['Video needs a connection']);
     expect(card.byTag('iframe')).toBeUndefined();
     await card.unmount();
+  });
+});
+
+describe('the picture stays until the player is there (2026-12-29)', () => {
+  beforeEach(() => vi.useFakeTimers());
+
+  it('YouTube: its picture and a spinner where the play sign was, behind the player, until it has loaded', async () => {
+    const card = await mount(<VideoCard media={media()} />);
+    const picture = must(card.byTag('img'), 'the picture').getAttribute('src');
+    await card.press('Play Kimura grip');
+    const wait = must(card.byClass('v-frame__wait'), 'the wait');
+    expect(wait.getAttribute('aria-hidden')).toBe('true');
+    expect([...wait.walk()].find((el) => el.localName === 'img')?.getAttribute('src')).toBe(
+      picture,
+    );
+    expect(wait.byClass('v-facade__disc')?.byClass('k-spinner__disc')).toBeTruthy();
+    // Behind: first in the frame, the player over it.
+    const frame = must(card.byTag('iframe'), 'iframe');
+    expect((frame.parentNode as FakeElement).childNodes[0]).toBe(wait);
+    await card.call(frame, 'onLoad');
+    expect(card.byClass('v-frame__wait')).toBe(wait); // loaded, not drawn yet
+    await act(async () => vi.advanceTimersByTime(DRAW_MS));
+    expect(card.byClass('v-frame__wait')).toBeUndefined();
+    expect(card.byTag('iframe')).toBe(frame); // the same player, never reloaded
+    await card.unmount();
+  });
+
+  it('a file has the browser’s own spinner: its ground alone, until the first picture or an error', async () => {
+    for (const [handler, after] of [
+      ['onLoadedData', 'video'],
+      ['onError', 'a'],
+    ] as const) {
+      const card = await mount(<VideoCard media={media({ provider: 'file', url: FILE })} />);
+      await card.press('Play Kimura grip');
+      const wait = must(card.byClass('v-frame__wait'), 'the wait');
+      expect(wait.byClass('v-facade__placeholder')).not.toBeNull();
+      expect(wait.byClass('k-spinner__disc')).toBeNull();
+      await card.call(must(card.byTag('video'), 'video'), handler, {
+        currentTarget: { error: null },
+      });
+      await act(async () => vi.advanceTimersByTime(DRAW_MS));
+      expect(card.byClass('v-frame__wait'), handler).toBeUndefined();
+      expect(card.byTag(after), handler).toBeDefined();
+      await card.unmount();
+    }
   });
 });
 
@@ -351,6 +399,7 @@ describe('YouTube', () => {
         label="Kimura grip"
         videoId={YT_ID}
         onSeconds={(seconds) => seen.push(seconds)}
+        onReady={() => undefined}
       />
     );
     const view = await mount(tree());
@@ -1071,6 +1120,25 @@ describe('the edit form', () => {
     await flush();
     expect(edits.calls).toEqual([[ID, { title: 'Grip break', startSeconds: 785 }]]);
     expect(toasts.at(-1)?.message).toBe('Video updated');
+    expect(card.all().some((el) => el.localName === 'form')).toBe(false);
+    await card.unmount();
+  });
+
+  it('Ctrl or ⌘ + Enter in it is its own Save, not that of the editor around it (review 2026-12-30)', async () => {
+    const card = await mount(<VideoCard media={media({ url: `${YT}&t=750` })} />);
+    await card.press('Edit video');
+    await type(card, must(inputs(card)[0], 'title'), 'Grip break');
+    const form = must(
+      card.all().find((el) => el.localName === 'form'),
+      'form',
+    );
+    const [preventDefault, stopPropagation] = [vi.fn(), vi.fn()];
+    const chord = { key: 'Enter', ctrlKey: false, metaKey: true, preventDefault, stopPropagation };
+    await card.call(form, 'onKeyDown', { ...chord, nativeEvent: { isComposing: false } });
+    await flush();
+    expect(preventDefault).toHaveBeenCalledTimes(1);
+    expect(stopPropagation).toHaveBeenCalledTimes(1);
+    expect(edits.calls).toEqual([[ID, { title: 'Grip break' }]]);
     expect(card.all().some((el) => el.localName === 'form')).toBe(false);
     await card.unmount();
   });

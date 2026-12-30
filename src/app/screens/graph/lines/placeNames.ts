@@ -7,10 +7,13 @@
  * worked out at the zoom that fits the whole map: closer in, there is only more
  * room. With a card at the bottom the whole map is framed a little farther out
  * (`FARTHER`): names keep clear of each other there too, where they can.
+ *
+ * The names once placed, each due count takes the corner where it can be read
+ * (`placeCounts`): two stations side by side had one's count over the other's.
  */
 import type { Rect, XY } from '../geometry';
 import { STATION } from '../layout/grid';
-import { nameBox, nameSize, type NamedStation, type Side } from './names';
+import { nameBox, nameSize, type NamedStation, type Place, type Side } from './names';
 
 const SIDES: readonly Side[] = ['b', 't', 'r', 'l'];
 
@@ -30,17 +33,30 @@ export interface NamesInput {
   blocks?: readonly Rect[];
 }
 
-/** The due count sits on the corner away from the name (graph.css `.n-due`). */
-function badgeBox(s: XY, side: Side, zoom: number): Rect {
+/** The corners at the left of the station, and those under it; the others are at its right, over it. */
+const LEFT: readonly Place[] = ['r', 'r-', 'b-', 't-'];
+const LOW: readonly Place[] = ['t', 't-', 'r-', 'l-'];
+
+/** Where the due count sits (graph.css `.n-due`). */
+export function badgeBox(s: XY, at: Place, zoom: number): Rect {
   const size = BADGE.size / zoom;
   const out = size - BADGE.inset / zoom;
   return {
-    x: side === 'r' ? s.x - STATION.overviewHalfW - out : s.x + STATION.overviewHalfW + out - size,
-    y: side === 't' ? s.y + STATION.halfH + out - size : s.y - STATION.halfH - out,
+    x: LEFT.includes(at)
+      ? s.x - STATION.overviewHalfW - out
+      : s.x + STATION.overviewHalfW + out - size,
+    y: LOW.includes(at) ? s.y + STATION.halfH + out - size : s.y - STATION.halfH - out,
     w: size,
     h: size,
   };
 }
+
+const capsuleOf = (s: XY): Rect => ({
+  x: s.x - STATION.overviewHalfW,
+  y: s.y - STATION.halfH,
+  w: 2 * STATION.overviewHalfW,
+  h: 2 * STATION.halfH,
+});
 
 /** The whole map above a card: its zoom against the one with nothing in hand. */
 const FARTHER = 0.85;
@@ -99,12 +115,7 @@ export function placeNames(input: NamesInput): Map<string, Side> {
   const boxes = boxesAt(zoom);
   const out = zoom * FARTHER;
   const wider = boxesAt(out);
-  const capsules = stations.map((s): Rect => ({
-    x: s.x - STATION.overviewHalfW,
-    y: s.y - STATION.halfH,
-    w: 2 * STATION.overviewHalfW,
-    h: 2 * STATION.halfH,
-  }));
+  const capsules = stations.map(capsuleOf);
   /** What never depends on the other names. */
   const alone = stations.map(
     (_, i) =>
@@ -192,4 +203,47 @@ export function placeNames(input: NamesInput): Map<string, Side> {
     }
   }
   return new Map(stations.map((s, i) => [s.id, best[i] ?? 'b']));
+}
+
+/**
+ * The names as they are, and each count where it can be read: on the first of
+ * its corners unless a count, a station, a name or an open strip's beads are
+ * more in the way there than at the other. Every station counts as due: which
+ * ones are changes with each grade, and the map must not.
+ */
+export function placeCounts(
+  { stations, zoom, px, blocks = [] }: NamesInput,
+  sides: ReadonlyMap<string, Side>,
+): Map<string, Place> {
+  const names = stations.map((s) => nameSize(s.name, px));
+  const first = stations.map((s): Side => sides.get(s.id) ?? 'b');
+  const chosen: Place[] = [...first];
+  /** Screen px² of others under a station's count, at both zooms. */
+  const inTheWay = (i: number, s: XY, at: Place): number => {
+    let sum = 0;
+    for (const z of [zoom, zoom * FARTHER]) {
+      const count = badgeBox(s, at, z);
+      const boxes = stations.flatMap((other, k) => {
+        const size = names[k];
+        const place = chosen[k];
+        if (k === i || size === undefined || place === undefined) return [];
+        return [badgeBox(other, place, z), capsuleOf(other), nameBox(other, size, place, z)];
+      });
+      for (const box of [...boxes, ...blocks]) sum += overlap(count, box) * z * z;
+    }
+    return sum;
+  };
+  for (let pass = 0; pass < 8; pass += 1) {
+    let moved = false;
+    stations.forEach((s, i) => {
+      const side = first[i] ?? 'b';
+      const other: Place = `${side}-`;
+      // By a hair is no reason to leave the usual corner.
+      const to = inTheWay(i, s, other) < inTheWay(i, s, side) - 1 ? other : side;
+      if (to !== chosen[i]) moved = true;
+      chosen[i] = to;
+    });
+    if (!moved) break;
+  }
+  return new Map(stations.map((s, i) => [s.id, chosen[i] ?? 'b']));
 }

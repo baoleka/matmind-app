@@ -30,8 +30,8 @@ import {
 
 interface Toasted {
   message: string;
-  actionLabel: string;
-  onAction: () => void;
+  actionLabel?: string;
+  onAction?: () => void;
   key: string;
   replace?: boolean;
   duration: number;
@@ -88,7 +88,7 @@ function page({
     reloads: () => reloads,
     skips: () => skips,
     outdated: () => outdated,
-    tap: (index = toasts.length - 1) => toasts[index]?.onAction(),
+    tap: (index = toasts.length - 1) => toasts[index]?.onAction?.(),
   };
 }
 
@@ -114,6 +114,27 @@ describe('two windows: only the tapped one reloads', () => {
     // B reloads when its owner taps.
     b.tap();
     expect(b.reloads()).toBe(1);
+  });
+
+  it('once tapped it says so, with nothing left to tap, until the page goes (2026-12-29)', () => {
+    const a = page({ controlled: true });
+    a.flow.onNeedRefresh();
+    a.tap();
+    expect(a.toasts.at(-1)).toEqual({
+      message: 'Updating…',
+      kind: 'info',
+      duration: 0,
+      key: a.toasts[0]?.key,
+      replace: true,
+    });
+    // On the real stack it takes the first notice's place, and a second word of the
+    // same update adds nothing beside it.
+    let stack: readonly ToastItem[] = [];
+    a.flow.onNeedRefresh();
+    a.toasts.forEach(({ message, ...options }, id) => {
+      stack = addToast(stack, { ...options, id, message, leaving: null, kind: 'info' });
+    });
+    expect(stack.filter((t) => t.leaving === null).map((t) => t.message)).toEqual(['Updating…']);
   });
 
   it('a tapped window never reloads twice (the event, then its fallback timer)', () => {

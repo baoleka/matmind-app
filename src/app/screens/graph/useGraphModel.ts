@@ -65,7 +65,7 @@ import { POSITION_FLAGS_IDLE, SIZES, TECHNIQUE_FLAGS_IDLE, Z, type AppNode } fro
 import { drawnOf } from './layout/drawn';
 import { destinationOf, stripOf } from './layout/strip';
 import { linksOf, stripLinksOf, wayIdOf } from './lines/links';
-import { nameBox, nameSize, type Side } from './lines/names';
+import { nameBox, nameSize, type Place } from './lines/names';
 import { DIM, dimLevel, type DimCtx, type DimKind } from './learn/dim';
 import { previewEdges, selectFocusSet } from './learn/focus';
 import type { QuizQuestion } from './learn/quiz';
@@ -509,7 +509,7 @@ export function buildModel(
   ui: ModelUi,
   nowIso: string,
   cache: ModelCache | null = null,
-  sides: ReadonlyMap<string, Side> = NO_SIDES,
+  sides: ReadonlyMap<string, Place> = NO_SIDES,
 ): GraphModel {
   const dimIds = selectDimIds(ui, view);
   const lit = (id: string): boolean => dimIds === null || dimIds.has(id);
@@ -760,14 +760,14 @@ export function buildModel(
   return { nodes, lines: cache.lines, strips: cache.strips, routes: cache.routes };
 }
 
-const NO_SIDES: ReadonlyMap<string, Side> = new Map();
+const NO_SIDES: ReadonlyMap<string, Place> = new Map();
 
 // ─── Camera geometry ─────────────────────────────────────────────────────────
 
 /** What the plan of the map (lines/useMapPlan.ts) puts around the stations. */
 export interface AroundStations {
   /** The side each name is on, on the overview; a station without one shows none yet. */
-  sides: ReadonlyMap<string, Side>;
+  sides: ReadonlyMap<string, Place>;
   /** The names' size, screen px. */
   px: number;
   /** The closed map's lines: some run around its outermost stations. */
@@ -878,7 +878,7 @@ export function useGraphModel(
   view: GraphView,
   ui: ModelUi,
   nowIso: string,
-  sides: ReadonlyMap<string, Side>,
+  sides: ReadonlyMap<string, Place>,
 ): GraphModel {
   const [cache] = useState(createModelCache);
   const found = useDeferredValue(ui.found);

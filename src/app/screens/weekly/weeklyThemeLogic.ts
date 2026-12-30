@@ -230,7 +230,7 @@ export function candidateDetail(c: ThemeCandidate): string {
  * (no loss framing; counts through `countNoun`).
  */
 export const WEEKLY_THEME_COPY = {
-  title: "This week's theme",
+  title: 'This week’s theme',
   intro:
     'Review asks only these positions this week: their cards and the cards that lead into them. Every one comes up once, then again when it is due.',
   groupPositions: 'Positions',

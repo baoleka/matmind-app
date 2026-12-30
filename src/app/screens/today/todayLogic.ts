@@ -562,12 +562,14 @@ export function yesterdaysCaptures(
  * string (no loss framing, no fire). The drill card has its own (DRILL_COPY).
  */
 export const TODAY_COPY = {
+  /** What the tab bar and the browser call the page. */
+  page: 'Today',
   /** The page's title: what kind of day it is, the date over it. */
   trainingDay: 'Training day',
   restDay: 'Rest day',
 
   /** The name of the week's sign, whatever it shows (the browser scripts wait on it). */
-  hero: "Today's reviews",
+  hero: 'Today’s reviews',
   week: 'This week',
   /** A week with no pick yet: last week's theme carries on until one is made. */
   newWeek: 'New week',

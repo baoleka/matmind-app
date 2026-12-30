@@ -1500,11 +1500,14 @@ describe('graph-learn.css', () => {
   });
 
   it('animates nothing: the moving rows are motion/react’s, with their reduced-motion branch', () => {
-    expect(LEARN_CSS).not.toMatch(/\btransition\s*:/);
+    // What a finger holds down gives (SPEC §8 "Press"); nothing else has a transition.
+    const moves = [...LEARN_CSS.matchAll(/\btransition\s*:\s*([^;]+);/g)].map((m) => m[1]);
+    expect(new Set(moves)).toEqual(new Set(['transform var(--dur-fast) var(--ease-out)']));
     expect(LEARN_CSS).not.toMatch(/\banimation\s*:/);
     expect(LEARN_CSS).not.toMatch(/@keyframes/);
-    // The one transform centres the HUD panel (static, like the lens legend's).
-    const transforms = [...LEARN_CSS.matchAll(/\btransform\s*:\s*([^;]+);/g)].map((m) => m[1]);
+    // The one transform at rest centres the HUD panel (static, like the lens legend's).
+    const atRest = LEARN_CSS.replace(/[^{}]*:active[^{}]*\{[^{}]*\}/g, '');
+    const transforms = [...atRest.matchAll(/\btransform\s*:\s*([^;]+);/g)].map((m) => m[1]);
     expect(transforms).toEqual(['translateX(-50%)']);
   });
 

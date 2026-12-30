@@ -126,14 +126,18 @@ export interface MergePreviewProps {
   onChooseEntry?: (key: string, choice: EntryChoice) => { plan: MergePlan; totals: PlanTotals };
 }
 
-/** Focus an element by id (a button inside a wrapper too) and bring it into view. */
+/**
+ * Focus an element by id (a button inside a wrapper too) and bring it into
+ * view. A question's title goes to the top: what it asks and its two answers
+ * are under it.
+ */
 function focusById(id: string): void {
   const element = document.getElementById(id);
   const target =
     element instanceof HTMLButtonElement ? element : (element?.querySelector('button') ?? element);
   if (!(target instanceof HTMLElement)) return;
   target.focus({ preventScroll: true });
-  target.scrollIntoView({ block: 'center' });
+  target.scrollIntoView({ block: target.closest('.dd-ask') === null ? 'center' : 'start' });
 }
 
 export function MergePreview({
@@ -262,10 +266,14 @@ export function MergePreview({
             describedBy={blocked ? gateId : undefined}
             onClick={onApply}
           >
-            <span>
-              {INBOX_COPY.apply} <span className="k-num">{accepted}</span>{' '}
-              {pluralNoun(accepted, 'change')}
-            </span>
+            {accepted === 0 ? (
+              INBOX_COPY.nothingToApply
+            ) : (
+              <span>
+                {INBOX_COPY.apply} <span className="k-num">{accepted}</span>{' '}
+                {pluralNoun(accepted, 'change')}
+              </span>
+            )}
           </Button>
         </div>
       </Dock>

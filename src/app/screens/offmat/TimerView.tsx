@@ -7,7 +7,14 @@
  * settings and this week's dose are under it, and step aside while it runs:
  * nothing there can change then.
  */
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
 import { localDayKey, weekKey } from '../../../shared/day';
 import {
   hrZone,
@@ -21,6 +28,7 @@ import {
   type PlannedSession,
 } from '../../../shared/offmatWeek';
 import { logTimerToWeek } from '../../db/offmat';
+import { haptic } from '../../pwa/haptics';
 import {
   Icon,
   Minus,
@@ -59,6 +67,7 @@ import {
   type TimerConfigs,
   type TimerDose,
 } from './timerEngine';
+import type { HeldRun } from './timerRun';
 import { onTimerViewPath, timer, timerSound, useTimer, type TimerSnapshot } from './timerStore';
 
 export const PRESET_NAME: Readonly<Record<PresetId, string>> = {
@@ -66,6 +75,12 @@ export const PRESET_NAME: Readonly<Record<PresetId, string>> = {
   hiit: COPY.presetHiit,
   force: COPY.presetForce,
   breath: COPY.presetBreath,
+};
+
+/** A tap, felt first: a cue of the timer's own that it sets off takes its place. */
+const felt = (act: () => void) => (): void => {
+  haptic('tick');
+  act();
 };
 
 function presetSummary(preset: PresetId, c: TimerConfigs): string {
@@ -133,6 +148,67 @@ export function segmentWords(
   }
 }
 
+/** The notice of a run taken off the board: its Undo gives it back, paused where it was. */
+function offerBack(run: HeldRun): void {
+  toast(COPY.cleared(PRESET_NAME[run.preset]), {
+    key: 'offmat-cleared',
+    replace: true,
+    actionLabel: COPY.undo,
+    onAction: () => {
+      // The notice waits while the phone is locked: a whole session may have
+      // been done since. That one is offered back in turn.
+      const instead = timer.takeUp(run, Date.now());
+      if (instead !== null) offerBack(instead);
+    },
+  });
+}
+
+/**
+ * What takes the run off the board — "Start again", another programme — is
+ * done at once, and can be undone. False when the change was refused.
+ */
+function clearing(change: () => boolean): boolean {
+  const run = timer.hold(Date.now());
+  if (!change()) return false;
+  // Nothing to miss, or the programme already picked, which changes nothing.
+  if (run !== null && timer.getSnapshot().startedAt === null) offerBack(run);
+  return true;
+}
+
+/** The ring beside the programmes, in px, and the most a session gives it. */
+const RING = 280;
+const SESSION_RING = 340;
+
+/**
+ * The ring of a session: the phone stands on the floor or across the room, so
+ * it takes what the page leaves once its words and its controls have their
+ * place (31.25 rem: they grow with the text size), never less than it had.
+ */
+export function sessionRing(page: { width: number; height: number; rem: number }): number {
+  const room = Math.min(SESSION_RING, page.width - 32, page.height - 31.25 * page.rem);
+  return Math.max(RING, Math.floor(room));
+}
+
+function subscribeToPage(run: () => void): () => void {
+  window.addEventListener('resize', run);
+  return () => window.removeEventListener('resize', run);
+}
+
+/** The root's own box: a phone's address bar coming or going leaves it as it is. */
+function ringNow(): number {
+  const root = document.documentElement;
+  const rem = Number.parseFloat(getComputedStyle(root).fontSize);
+  return sessionRing({ width: root.clientWidth, height: root.clientHeight, rem });
+}
+
+function useRingSize(inSession: boolean): number {
+  return useSyncExternalStore(
+    subscribeToPage,
+    () => (inSession ? ringNow() : RING),
+    () => RING,
+  );
+}
+
 function Board({
   snap,
   profile,
@@ -147,6 +223,7 @@ function Board({
   end: ReactNode;
 }) {
   const sound = timerSound.use();
+  const size = useRingSize(inSession);
   const { view, status } = snap;
   const seg = view.segment;
   const done = status === 'done';
@@ -179,10 +256,15 @@ function Board({
     progress = seg.kind === 'in' ? 1 - fraction : fraction;
   }
   const running = status === 'running';
+  // The run's and the HIIT's steps each have a ring of their own: it enters full
+  // and only empties, never back up between two steps. The breathing's follows
+  // the breath and the circuit's counts its sets: one ring, all along.
+  const ownRing = snap.preset === 'run' || snap.preset === 'hiit';
   const now = (): number => Date.now();
   return (
     <section
       className="om-board"
+      data-preset={snap.preset}
       data-seg={done ? 'done' : (seg?.kind ?? 'ready')}
       aria-label={PRESET_NAME[snap.preset]}
     >
@@ -191,10 +273,11 @@ function Board({
         <span className="k-num">{words?.step ?? ''}</span>
       </p>
       <StatRing
-        size={280}
+        key={ownRing ? snap.index : 'all'}
+        size={size}
         stroke={6}
         color="var(--om-seg-color)"
-        className="om-ring"
+        className={ownRing ? 'om-ring om-ring--step' : 'om-ring'}
         progress={done ? 1 : progress}
         complete={done}
         label={
@@ -203,6 +286,7 @@ function Board({
           </span>
         }
         labelClassName="om-ringlabel"
+        sublabel={status === 'paused' ? COPY.pausedInRing : undefined}
         ariaLabel={
           done
             ? COPY.done
@@ -214,8 +298,10 @@ function Board({
       <p className="om-board__label" aria-live="polite">
         {label}
       </p>
-      <p className="om-board__cue">{cue}</p>
-      <p className="om-board__next k-num">{next}</p>
+      <div className="om-board__words">
+        <p className="om-board__cue">{cue}</p>
+        <p className="om-board__next k-num">{next}</p>
+      </div>
       {snap.preset === 'force' && !done && (seg?.manual === true || status !== 'ready') && (
         // Kept in the page through each transition (aria-disabled there), so
         // a keyboard or screen-reader user keeps their place (review s4).
@@ -234,7 +320,7 @@ function Board({
           type="button"
           className="k-iconbtn"
           aria-label={COPY.back}
-          onClick={() => timer.back(now())}
+          onClick={felt(() => timer.back(now()))}
         >
           <Icon icon={SkipBack} size={24} />
         </button>
@@ -242,7 +328,12 @@ function Board({
           type="button"
           className="k-iconbtn"
           aria-label={COPY.reset}
-          onClick={() => timer.reset(now())}
+          onClick={felt(() => {
+            clearing(() => {
+              timer.reset(now());
+              return true;
+            });
+          })}
         >
           <Icon icon={RotateCcw} size={24} />
         </button>
@@ -252,7 +343,7 @@ function Board({
               type="button"
               className={seg?.manual === true ? 'om-play om-play--outline' : 'om-play'}
               aria-label={running ? COPY.pause : status === 'paused' ? COPY.resume : COPY.start}
-              onClick={() => timer.toggle(now())}
+              onClick={felt(() => timer.toggle(now()))}
             >
               <Icon icon={running ? Pause : Play} size={32} />
             </button>
@@ -260,7 +351,7 @@ function Board({
               type="button"
               className="k-iconbtn"
               aria-label={COPY.skip}
-              onClick={() => timer.skip(now())}
+              onClick={felt(() => timer.skip(now()))}
             >
               <Icon icon={SkipForward} size={24} />
             </button>
@@ -270,7 +361,7 @@ function Board({
           type="button"
           className="k-iconbtn"
           aria-label={sound ? COPY.mute : COPY.unmute}
-          onClick={() => timer.soundChanged(!sound, now())}
+          onClick={felt(() => timer.soundChanged(!sound, now()))}
         >
           <Icon icon={sound ? Volume2 : VolumeX} size={24} />
         </button>
@@ -379,6 +470,7 @@ function Settings({
           // At a bound, or locked: aria-disabled — it keeps its focus (review s4).
           const move = (steps: number): void => {
             if ((steps < 0 && atMin) || (steps > 0 && atMax)) return;
+            haptic('tick');
             if (!timer.tweak(tweak.key, steps, now())) toast(COPY.lockedTweak);
           };
           return (
@@ -611,7 +703,7 @@ export function TimerView({ data, inSession = false, todayKey, onLogged }: Timer
                 const id = next === null ? undefined : PRESET_IDS[next];
                 if (next === null || id === undefined) return;
                 e.preventDefault();
-                if (!timer.selectPreset(id, now())) {
+                if (!clearing(() => timer.selectPreset(id, now()))) {
                   toast(COPY.pauseToSwitch);
                   return;
                 }
@@ -629,9 +721,9 @@ export function TimerView({ data, inSession = false, todayKey, onLogged }: Timer
                   aria-checked={snap.preset === id}
                   tabIndex={snap.preset === id ? 0 : -1}
                   className={snap.preset === id ? 'om-preset is-on' : 'om-preset'}
-                  onClick={() => {
-                    if (!timer.selectPreset(id, now())) toast(COPY.pauseToSwitch);
-                  }}
+                  onClick={felt(() => {
+                    if (!clearing(() => timer.selectPreset(id, now()))) toast(COPY.pauseToSwitch);
+                  })}
                 >
                   <span className="om-preset__name">{PRESET_NAME[id]}</span>
                   <span className="om-preset__sub k-num">{presetSummary(id, snap.configs)}</span>

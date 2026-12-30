@@ -159,11 +159,7 @@ function SearchBody({
           ...shown.filter((key) => recentKeys.includes(key)),
         ];
   if (index === null || results === null) {
-    return (
-      <div role="status" aria-label={COPY.loading}>
-        <Spinner />
-      </div>
-    );
+    return <Spinner label={COPY.loading} />;
   }
   const actions: ResultActions = {
     onOpen: (entry: SearchEntry) => {

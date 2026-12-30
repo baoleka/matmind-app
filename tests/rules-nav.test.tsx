@@ -391,6 +391,34 @@ describe('RulesScreen navigations', () => {
   });
 });
 
+describe('"Can I…?" (3.3)', () => {
+  beforeAll(() => {
+    dom = installFakeDom();
+  });
+  afterAll(() => {
+    dom?.uninstall();
+    dom = null;
+  });
+
+  it('a technique tapped: its answer comes into view, no further than it takes; words typed move nothing', async () => {
+    const m = await mountAt('/rules');
+    const answer = () => m.container.byClass('ru-answer');
+    expect(answer()?.scrolled).toEqual([]);
+    await m.click(/^Toe hold$/);
+    expect(answer()?.textContent).toContain('Toe hold');
+    expect(answer()?.scrolled).toEqual([{ block: 'nearest' }]);
+    const field = m.container.byClass('k-search__input');
+    await act(async () => {
+      (reactProps(field as FakeElement).onChange as (e: unknown) => void)({
+        target: { value: 'heel' },
+      });
+    });
+    expect(answer()?.textContent).toContain('Heel hook');
+    expect(answer()?.scrolled).toHaveLength(1);
+    await m.unmount();
+  });
+});
+
 describe('"Set your division" starts on the belt picked for "Can I…?" (review 2026-12-17, D6)', () => {
   beforeAll(() => {
     dom = installFakeDom();

@@ -175,6 +175,7 @@ export function motionStandIn(): Record<string, unknown> {
     MotionConfig: passThrough,
     useReducedMotionConfig: () => true,
     useIsPresent: () => true,
+    usePresence: () => [true, null],
     useDragControls: () => ({ start: () => undefined }),
     useMotionValue: (value: unknown) => ({
       get: () => value,

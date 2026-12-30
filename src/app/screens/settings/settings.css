@@ -265,6 +265,16 @@
   color: var(--text-1);
 }
 
+/* ── Stats: until the first read ── */
+
+/* The same boxes with their figures out of sight, and the five rows with them:
+   the sections under them stand where they will stay. */
+.st-await .st-stat__value,
+.st-await .st-mastery__count,
+.st-await--all {
+  visibility: hidden;
+}
+
 /* ── Hardest 5: the ease is a figure; the stop before the name says the rest ── */
 
 .st-ease {

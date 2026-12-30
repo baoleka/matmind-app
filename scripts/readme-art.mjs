@@ -398,8 +398,9 @@ const POSTERS = [
         sign: 'On the clock',
         shot: 'offmat-timer.png',
         rows: [
-          [0, 60],
-          [172, 752],
+          [0, 52],
+          [138, 644],
+          [670, 752],
         ],
       },
       {

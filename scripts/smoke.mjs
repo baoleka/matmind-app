@@ -30,7 +30,8 @@
  *     row, mode 'chain'; the summary sheet) plus `?nav=tonight`, the
  *     fill-in-the-map quiz, the map's search and its tools by hand, the
  *     mastery lens and its legend — Dexie read directly (`idbRows`)
- *  4. capture offline (CDP offline), after a Clear and its Undo → inbox item
+ *  4. capture offline (CDP offline), after a Clear and its Undo, the note kept
+ *     over a look at Today and a reload → inbox item
  *     exists → back online syncs; that note, discarded from Today's way to the
  *     Inbox, comes back by Undo, then from the Inbox's "Discarded" list
  *  5. offline reload still renders Today (app-shell precache proof)
@@ -1326,7 +1327,7 @@ try {
         '?nav=tonight did not open quick-nav on Tonight',
       );
       await page
-        .getByText("This week's theme")
+        .getByText('This week’s theme')
         .first()
         .waitFor({ state: 'visible', timeout: 15_000 });
       await hook(() => window.__matmindGraph.dispatch({ type: 'quickNav/set', open: false }));
@@ -1520,6 +1521,14 @@ try {
     await page.getByRole('button', { name: 'Undo', exact: true }).click();
     await holds('T\nhello', 'Undo did not bring the draft back');
     await textarea.fill(uniqueNote);
+    // A look at another screen, then a reload: the note is still there. Saved,
+    // it is let go of (step 6 finds the shared text alone).
+    await page.getByRole('link', { name: 'Today' }).first().click();
+    await todayHero(page).waitFor({ timeout: 15_000 });
+    await page.goBack();
+    await holds(uniqueNote, 'leaving Capture lost the note');
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await holds(uniqueNote, 'a reload lost the note');
     await page.getByRole('button', { name: 'Save to inbox' }).click();
     await page.getByText('Saved to inbox').waitFor({ timeout: 15_000 });
     const pending = await idbCount(page, 'inbox_items');

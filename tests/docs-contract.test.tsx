@@ -641,9 +641,10 @@ describe('SPEC §7 Settings matches the Settings screen (Phase 3 follow-up C-doc
     </MemoryRouter>,
   );
   // Modifier classes allowed: the Danger zone is `k-section-label k-section-label--danger`.
-  const sections = [
-    ...html.matchAll(/<h2 class="k-section-label(?: [^"]*)?"[^>]*>([^<]+)<\/h2>/g),
-  ].map((m) => (m[1] ?? '').replace(/&amp;/g, '&'));
+  // "Hardest 5" is Stats' second card, its room held while the figures load.
+  const sections = [...html.matchAll(/<h2 class="k-section-label(?: [^"]*)?"[^>]*>([^<]+)<\/h2>/g)]
+    .map((m) => (m[1] ?? '').replace(/&amp;/g, '&'))
+    .filter((name) => name !== 'Hardest 5');
   // Read inside each case, so a missing bullet fails that case, not the file.
   const settingsBullet = (): string => flat(specBullet('Settings `/settings`'));
 
@@ -1268,7 +1269,7 @@ const testSites = (): number =>
  * `npm test`, write its count into the guide, and set both numbers here
  * together; the failure message prints today's static count.
  */
-const SUITE_PIN: SuitePin = { tests: 6272, sites: 6145 };
+const SUITE_PIN: SuitePin = { tests: 6550, sites: 6423 };
 
 /** The guide's "**Verification**: N unit tests" as a number (NaN when the line is gone). */
 const guideTestCount = (): number =>
@@ -1398,7 +1399,10 @@ describe('The guide: the Phase 4 screens and shell (Phase 4 follow-up B-docs-tes
     expect(screen).toMatch(
       /<Dock className="cp-dock">[\s\S]*CAPTURE_COPY\.clear\}[\s\S]*CAPTURE_COPY\.save\}[\s\S]*<\/Dock>/,
     );
-    expect(screen).toContain("e.key === 'Enter' && (e.metaKey || e.ctrlKey)");
+    expect(screen).toContain('if (!pressesSave(event)) return;');
+    expect(read('src/app/ui/kit/enterKey.ts')).toContain(
+      "e.key === 'Enter' && (e.metaKey || e.ctrlKey)",
+    );
     expect(read('src/app/ui/tokens.css')).toMatch(/\n\.k-dock \{\s*position: sticky;/);
   });
 
@@ -1455,6 +1459,15 @@ describe('The guide: the Phase 4 screens and shell (Phase 4 follow-up B-docs-tes
     expect(listed?.split(', ')).toEqual(chords);
     expect(desktop).toContain(`**\`${NAV_CHORD}\` then a letter**`);
     expect(desktop).toContain(`**\`${HELP_KEY}\`** lists every shortcut`);
+    // The chord is one: Capture, the typed recall and the editors (kit/enterKey.ts).
+    expect(desktop).toContain('**Ctrl/⌘ + Enter** is the main button of what you are typing');
+    for (const file of [
+      'capture/CaptureScreen.tsx',
+      'review/ReviewCard.tsx',
+      'library/EditorSheet.tsx',
+    ]) {
+      expect(read(`src/app/screens/${file}`), file).toContain('pressesSave(');
+    }
   });
 
   it('the verification line: the unit-test count tracks the suite, the real smoke step count', () => {

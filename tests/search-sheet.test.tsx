@@ -7,11 +7,13 @@
  * rows come from this file, the router is real. What the search finds is
  * tests/search-deck.test.ts.
  */
+import { readFileSync } from 'node:fs';
 import { act, useEffect, type ReactNode } from 'react';
 import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ConceptRow, TechniqueRow } from '../src/shared/types';
 import type { SearchRows } from '../src/app/search/searchModel';
+import { cascadedValue } from './helpers/cssCascade';
 import { card, position, T0 } from './helpers/dedupDeck';
 import { FakeElement, installFakeDom, reactProps } from './helpers/fakeDom';
 import { TYPEAHEAD_ATTR } from '../src/app/ui/kit/typeahead';
@@ -449,6 +451,14 @@ describe('a concept in the results', () => {
     });
     expect(at).toBe('/graph?concept=torque');
     m.unmount();
+  });
+
+  it('its definition stands clear of the name it hangs under', () => {
+    // Its first line touched the row's box, closer to the name than its own lines are apart.
+    const css = readFileSync(new URL('../src/app/search/search.css', import.meta.url), 'utf8');
+    expect(cascadedValue(css, 'padding', { tag: 'div', classes: ['se-def'] })).toMatch(
+      /^var\(--sp-2\) /,
+    );
   });
 
   it('read from "Recently opened", it opens where it stands: the list moves next time (review 2026-12-17, E5)', async () => {

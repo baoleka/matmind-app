@@ -9,6 +9,7 @@
  */
 import { useEffect, useRef, type ReactNode } from 'react';
 import { clearSessionDone, markSessionDone } from '../../db/offmat';
+import { haptic } from '../../pwa/haptics';
 import {
   ChevronDown,
   Dumbbell,
@@ -240,7 +241,7 @@ export function SessionCard({
           >
             <span className="om-sess__text">
               <span className="om-sess__title">{name}</span>
-              <span className="om-sess__meta k-num">{metaParts(s, ctx.monday).join(' · ')}</span>
+              <span className="om-sess__meta">{metaParts(s, ctx.monday).join(' · ')}</span>
             </span>
             <Icon icon={ChevronDown} size={20} className="om-sess__chev" />
           </button>
@@ -251,7 +252,10 @@ export function SessionCard({
             className="om-check__box"
             checked={done.value}
             aria-label={COPY.sessionDoneLabel(name)}
-            onChange={(e) => onDone(e.target.checked)}
+            onChange={(e) => {
+              haptic('tick');
+              onDone(e.target.checked);
+            }}
           />
         </label>
       </div>

@@ -15,6 +15,7 @@ import { formatTime, parseTimeText } from '../../../shared/videoTime';
 import { editMedia, type MediaEdit } from '../../db/media';
 import { haptic } from '../../pwa/haptics';
 import { Button } from '../kit/Button';
+import { pressesSave } from '../kit/enterKey';
 import { Field, fieldHintId } from '../kit/Field';
 import { toast } from '../kit/Toast';
 import { VIDEO_COPY } from './videoCopy';
@@ -73,11 +74,17 @@ export function VideoEditForm({
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLFormElement>) => {
-    if (event.key !== 'Escape') return;
-    // The form's own Escape: the sheet around it stays open.
-    event.preventDefault();
-    event.stopPropagation();
-    onDone();
+    if (event.key === 'Escape') {
+      // The form's own Escape: the sheet around it stays open.
+      event.preventDefault();
+      event.stopPropagation();
+      onDone();
+    } else if (pressesSave(event)) {
+      // And its own Save, not that of the editor around it.
+      event.preventDefault();
+      event.stopPropagation();
+      if (!saving) save();
+    }
   };
 
   return (

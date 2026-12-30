@@ -63,6 +63,7 @@ import type {
   PositionRow,
   StructureAction,
   StructureEntry,
+  StructureEntryMetadata,
   StructureNewPosition,
   StructureProposal,
   TechniqueRow,
@@ -263,6 +264,19 @@ function proposedOf(entry: StructureEntry): ProposedEntry {
     cue: metadata.cue ?? null,
     giOnly: metadata.giOnly ?? false,
   };
+}
+
+/** The AI's entry in other words. What nobody changed stays as it was, unsaid where it said nothing. */
+function inWords(entry: StructureEntry, words: ProposedEntry): StructureEntry {
+  const own = proposedOf(entry);
+  const metadata: StructureEntryMetadata = { ...entry.metadata };
+  if (words.type !== own.type) metadata.type = words.type ?? undefined;
+  if (words.leadsTo !== own.leadsTo) metadata.leadsTo = words.leadsTo ?? undefined;
+  if (words.trigger !== own.trigger) metadata.trigger = words.trigger ?? undefined;
+  if (words.priority !== own.priority) metadata.priority = words.priority ?? undefined;
+  if (words.cue !== own.cue) metadata.cue = words.cue ?? undefined;
+  if (words.giOnly !== own.giOnly) metadata.giOnly = words.giOnly;
+  return { ...entry, name: words.name, notesMd: words.notesMd, metadata };
 }
 
 /** A reason from the AI, trimmed and clipped to one readable sentence. */
@@ -476,6 +490,19 @@ function choicesFor(
     name: card.name,
     label: choiceLabel(card, positionId, context.positionNames),
   }));
+}
+
+/** An entry whose "Goes to" offers the card it is settled on: one renamed or moved since may not repeat it. */
+export function offersItsCard(
+  entry: MergeEntryDraft,
+  positions: readonly PositionRow[],
+): MergeEntryDraft {
+  const card = matchOf(entry);
+  if (card === null || entry.resolution.kind === 'update') return entry;
+  if (entry.choices.some((choice) => choice.id === card.id)) return entry;
+  const names = new Map(positions.map((row) => [row.id, row.name] as const));
+  const label = choiceLabel(card, entry.positionId, names);
+  return { ...entry, choices: [{ id: card.id, name: card.name, label }, ...entry.choices] };
 }
 
 /** The dedup check of an entry that would create a card in `position`. */
@@ -796,14 +823,22 @@ function foldRepeats(targets: MergeTargetDraft[]): void {
 }
 
 /**
+ * How an entry of a note read before reads again (keptAnswers.ts): in these
+ * words; null for a mention folded into another one then.
+ */
+export type ReadAs = (key: string) => Pick<MergeEntryDraft, 'proposed' | 'folded'> | null;
+
+/**
  * Resolve a StructureProposal against local data into an editable plan, each
  * entry settled by the dedup check (SPEC §3). Pass ALL rows (tombstones
- * included); only live ones are matched.
+ * included); only live ones are matched. With `readAs`, the note is one read
+ * before: the entries it had then, and no others.
  */
 export function buildMergePlan(
   proposal: StructureProposal,
   positions: readonly PositionRow[],
   techniques: readonly TechniqueRow[],
+  readAs?: ReadAs,
 ): MergePlan {
   const livePositions = new Map(positions.filter(isAlive).map((row) => [row.id, row]));
   const liveTechniques = new Map(techniques.filter(isAlive).map((row) => [row.id, row]));
@@ -847,16 +882,21 @@ export function buildMergePlan(
       }
     }
 
-    const entries = target.entries.map((entry, entryIndex) => {
+    const entries = target.entries.flatMap((entry, entryIndex): MergeEntryDraft[] => {
       if (entry.techniqueId !== undefined) referencedIds.add(entry.techniqueId);
       if (entry.maybeSameAs !== undefined) referencedIds.add(entry.maybeSameAs);
-      return buildEntry(entry, `${targetIndex}.${entryIndex}`, position, context);
+      const key = `${targetIndex}.${entryIndex}`;
+      if (readAs === undefined) return [buildEntry(entry, key, position, context)];
+      const as = readAs(key);
+      if (as === null) return [];
+      const built = buildEntry(inWords(entry, as.proposed), key, position, context);
+      return [{ ...built, folded: as.folded }];
     });
 
     return { key: `t${targetIndex}`, position, newPosition, danglingPosition, entries };
   });
 
-  foldRepeats(targets);
+  if (readAs === undefined) foldRepeats(targets);
   return { targets, summary: proposal.summary, referencedIds: [...referencedIds].sort() };
 }
 
@@ -897,40 +937,52 @@ export function editableNotes(entry: MergeEntryDraft): string {
   return entry.resolution.kind === 'merge' ? entry.proposed.notesMd : entry.notesMd;
 }
 
+/** A skipped entry turned on: its whole note goes in, so no line is left out, repeated or elsewhere. */
+export function addedAnyway(entry: MergeEntryDraft): MergeEntryDraft {
+  return {
+    ...entry,
+    accepted: true,
+    resolution: { kind: 'merge', by: 'you', reason: null, verbatim: true },
+    notesMd: entry.proposed.notesMd,
+    covered: [],
+    elsewhere: [],
+    repeated: [],
+  };
+}
+
 /**
- * Immutably patch one entry (by key) in the plan. Three patches carry a
- * meaning: the fields of an entry that shows its own (asked, new, kept)
- * become its proposal, so an answer or a "Goes to" pick keeps what the user
- * typed; notes are always the whole note (`editableNotes`) — a merge shows
- * and adds what its card lacks of them, at Apply too; and turning a skipped
- * entry on adds it anyway (its full note, as is).
+ * One entry with the user's patch. Three patches carry a meaning: the fields
+ * of an entry that shows its own (asked, new, kept) become its proposal, so
+ * an answer or a "Goes to" pick keeps what the user typed; notes are always
+ * the whole note (`editableNotes`) — a merge shows and adds what its card
+ * lacks of them, at Apply too; and turning a skipped entry on adds it anyway
+ * (its full note, as is).
  */
+export function patchedEntry(
+  entry: MergeEntryDraft,
+  patch: Partial<MergeEntryDraft>,
+): MergeEntryDraft {
+  const next: MergeEntryDraft = { ...entry, ...patch };
+  const resolution = entry.resolution;
+  const kind = resolution.kind;
+  if (kind === 'ask' || kind === 'create' || kind === 'kept') {
+    next.proposed = patchedProposal(entry.proposed, patch);
+  } else if (patch.notesMd !== undefined) {
+    next.proposed = { ...entry.proposed, notesMd: patch.notesMd };
+    if (kind === 'merge' && !resolution.verbatim && entry.existing !== null) {
+      Object.assign(next, mergeView(patch.notesMd, entry.existing));
+    }
+  }
+  return patch.accepted === true && kind === 'skip' ? addedAnyway(next) : next;
+}
+
+/** Immutably patch one entry (by key) in the plan (`patchedEntry`). */
 export function updateEntryInPlan(
   plan: MergePlan,
   key: string,
   patch: Partial<MergeEntryDraft>,
 ): MergePlan {
-  return mapEntry(plan, key, (entry) => {
-    const next: MergeEntryDraft = { ...entry, ...patch };
-    const resolution = entry.resolution;
-    const kind = resolution.kind;
-    if (kind === 'ask' || kind === 'create' || kind === 'kept') {
-      next.proposed = patchedProposal(entry.proposed, patch);
-    }
-    if (patch.notesMd !== undefined && kind !== 'ask' && kind !== 'create' && kind !== 'kept') {
-      next.proposed = { ...entry.proposed, notesMd: patch.notesMd };
-      if (kind === 'merge' && !resolution.verbatim && entry.existing !== null) {
-        Object.assign(next, mergeView(patch.notesMd, entry.existing));
-      }
-    }
-    if (patch.accepted === true && kind === 'skip') {
-      next.resolution = { kind: 'merge', by: 'you', reason: null, verbatim: true };
-      next.notesMd = next.proposed.notesMd;
-      // Its whole note goes in: no line is left out, repeated or elsewhere.
-      Object.assign(next, { covered: [], elsewhere: [], repeated: [] });
-    }
-    return next;
-  });
+  return mapEntry(plan, key, (entry) => patchedEntry(entry, patch));
 }
 
 /** Where the user sends an entry: into one of its cards, or a new card. */
@@ -945,39 +997,46 @@ export type EntryChoice = { goTo: string } | 'new';
  * still repeats a card of the position, `planTotals` asks for a rename
  * before Apply). A card deleted since makes it a plain new card.
  */
+export function decidedEntry(
+  entry: MergeEntryDraft,
+  choice: EntryChoice,
+  techniques: readonly TechniqueRow[],
+): MergeEntryDraft {
+  // The entry's own fields, with the whole note as the user edited it.
+  const own = entry.proposed;
+  if (choice === 'new') {
+    const from = matchOf(entry);
+    return {
+      ...entry,
+      ...newFields(own),
+      name: newCardName(own, from ?? entry.existing, entry.positionId),
+      proposed: own,
+      accepted: true,
+      resolution: from !== null ? { kind: 'kept', from } : { kind: 'create', reason: null },
+    };
+  }
+  const card = techniques.find((row) => row.id === choice.goTo && isAlive(row));
+  if (card === undefined) {
+    // The card is gone since the preview: nothing to repeat, a new card.
+    return {
+      ...entry,
+      ...newFields(own),
+      proposed: own,
+      accepted: true,
+      resolution: { kind: 'create', reason: null },
+    };
+  }
+  return mergeInto(entry, card, 'you', null);
+}
+
+/** `decidedEntry` on one entry (by key) of the plan. */
 export function decideEntry(
   plan: MergePlan,
   key: string,
   choice: EntryChoice,
   techniques: readonly TechniqueRow[],
 ): MergePlan {
-  return mapEntry(plan, key, (entry) => {
-    // The entry's own fields, with the whole note as the user edited it.
-    const own = entry.proposed;
-    if (choice === 'new') {
-      const from = matchOf(entry);
-      return {
-        ...entry,
-        ...newFields(own),
-        name: newCardName(own, from ?? entry.existing, entry.positionId),
-        proposed: own,
-        accepted: true,
-        resolution: from !== null ? { kind: 'kept', from } : { kind: 'create', reason: null },
-      };
-    }
-    const card = techniques.find((row) => row.id === choice.goTo && isAlive(row));
-    if (card === undefined) {
-      // The card is gone since the preview: nothing to repeat, a new card.
-      return {
-        ...entry,
-        ...newFields(own),
-        proposed: own,
-        accepted: true,
-        resolution: { kind: 'create', reason: null },
-      };
-    }
-    return mergeInto(entry, card, 'you', null);
-  });
+  return mapEntry(plan, key, (entry) => decidedEntry(entry, choice, techniques));
 }
 
 export function countAccepted(plan: MergePlan): number {
@@ -1372,25 +1431,24 @@ export function buildApplyPlan(
   };
 
   const positionIdOf = (target: MergeTargetDraft): string | null => {
-    if (target.position !== null) return target.position.id;
-    if (target.newPosition === null) return null; // unreachable by construction
+    const { position } = target;
+    if (position !== null && livePositions.has(position.id)) return position.id;
+    // One deleted since the preview was built is made again, as any place the
+    // note names and the deck has not: a card under it would be nowhere.
+    const wanted = target.newPosition ?? position;
+    if (wanted === null) return null; // unreachable by construction
     // Two targets naming one new position share it (keyed by name, not target).
-    const scope = `new:${nameKey(target.newPosition.name)}`;
+    const scope = `new:${nameKey(wanted.name)}`;
     const cached = positionForTarget.get(scope);
     if (cached !== undefined) return cached;
-    const byName = livePositionByName(target.newPosition.name, livePositions);
+    const byName = livePositionByName(wanted.name, livePositions);
     let id: string;
     if (byName !== null) {
       id = byName.id;
     } else {
-      id = deriveContentId(target.newPosition.name, takenIds) || 'unsorted_notes';
+      id = deriveContentId(wanted.name, takenIds) || 'unsorted_notes';
       takenIds.add(id);
-      positions.push({
-        id,
-        name: target.newPosition.name,
-        kind: target.newPosition.kind,
-        type: target.newPosition.type ?? null,
-      });
+      positions.push({ id, name: wanted.name, kind: wanted.kind, type: wanted.type ?? null });
     }
     positionForTarget.set(scope, id);
     return id;

@@ -115,10 +115,12 @@ export function WeekCard({ model, onNavigate, onPickTheme, onKeepTheme }: WeekCa
       {theme.carried && (
         <div className="td-week__keep">
           <p className="td-week__line">{COPY.keepAsk}</p>
-          <Button variant="secondary" onClick={onKeepTheme}>
-            {COPY.keepTheme}
-          </Button>
-          {change}
+          <div className="td-week__answers">
+            <Button variant="secondary" onClick={onKeepTheme}>
+              {COPY.keepTheme}
+            </Button>
+            {change}
+          </div>
         </div>
       )}
       <WeekProgress theme={theme} today={model.reviewedTodayCount} />

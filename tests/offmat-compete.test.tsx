@@ -10,10 +10,11 @@
 import { act, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { HAPTIC_PATTERNS } from '../src/app/pwa/haptics';
 import { addDays } from '../src/shared/day';
 import { compScope } from '../src/shared/offmatEntry';
 import { foldOffmat } from '../src/shared/offmatWeek';
-import { installFakeDom, reactProps, type FakeElement } from './helpers/fakeDom';
+import { FakeElement, installFakeDom, reactProps } from './helpers/fakeDom';
 
 const db = vi.hoisted(() => ({
   // offmatWrite.ts registers the drafts' toast as it loads.
@@ -56,6 +57,8 @@ const comp = (scope: string, date: string, type = 'ibjjf-gi', name = 'Autumn Ope
 beforeEach(() => {
   for (const fn of Object.values(db)) fn.mockClear();
   toasts.toast.mockClear();
+  cards = { top: -900, bottom: -500 };
+  moves = [];
 });
 
 const view = (rows: Row[], onBreathing = () => undefined): ReactElement => (
@@ -63,11 +66,56 @@ const view = (rows: Row[], onBreathing = () => undefined): ReactElement => (
 );
 const html = (rows: Row[]) => renderToStaticMarkup(view(rows));
 
+/** Where every card stands on the screen (`top`, `bottom`): above it, by default. */
+let cards = { top: -900, bottom: -500 };
+/** What the page did after a tap: where it scrolled, what took the focus. */
+let moves: string[] = [];
+
+/** A screen 700 px high, 60 px of it under the tab bar, the view switch 50 px high at its top. */
+function stubScreen(dom: ReturnType<typeof installFakeDom>, container: FakeElement) {
+  const proto = FakeElement.prototype as unknown as Record<string, unknown>;
+  const saved = proto.focus;
+  const frames: (() => void)[] = [];
+  Object.assign(globalThis.window, {
+    innerHeight: 700,
+    scrollY: 1000,
+    scrollTo: ({ top }: { top: number }) => void moves.push(`scroll ${top}`),
+  });
+  const tabs = dom.document.createElement('nav');
+  Object.assign(tabs, { offsetHeight: 50 });
+  Object.assign(dom.document, {
+    getElementById: (id: string) =>
+      [...container.walk()].find((el) => el.getAttribute('id') === id) ?? null,
+    querySelector: (selector: string) => (selector === '.om-tabs' ? tabs : null),
+  });
+  Object.assign(globalThis, {
+    requestAnimationFrame: (cb: () => void) => frames.push(cb),
+    getComputedStyle: (el: unknown) =>
+      el === tabs ? { top: '0px' } : { scrollPaddingBottom: '60px' },
+  });
+  proto.getBoundingClientRect = () => cards;
+  proto.focus = function (this: FakeElement) {
+    moves.push(`focus ${this.getAttribute('id') ?? this.localName}`);
+  };
+  return {
+    frame: () => {
+      for (const cb of frames.splice(0)) cb();
+    },
+    restore: () => {
+      proto.focus = saved;
+      Reflect.deleteProperty(proto, 'getBoundingClientRect');
+      Reflect.deleteProperty(globalThis, 'requestAnimationFrame');
+      Reflect.deleteProperty(globalThis, 'getComputedStyle');
+    },
+  };
+}
+
 async function mount(element: ReactElement) {
   const dom = installFakeDom();
   Object.assign(globalThis.window, { setTimeout, clearTimeout, setInterval, clearInterval });
   const { createRoot } = await import('react-dom/client');
   const container = dom.document.createElement('div');
+  const screen = stubScreen(dom, container);
   const root = createRoot(container as unknown as Element);
   await act(async () => {
     root.render(element);
@@ -87,6 +135,7 @@ async function mount(element: ReactElement) {
       await Promise.resolve();
       await Promise.resolve();
     });
+    screen.frame();
   };
   return {
     find,
@@ -97,9 +146,11 @@ async function mount(element: ReactElement) {
       await act(async () => {
         root.render(next);
       });
+      screen.frame();
     },
     close: () => {
       act(() => root.unmount());
+      screen.restore();
       dom.uninstall();
     },
   };
@@ -138,7 +189,11 @@ describe('no competition yet', () => {
       await live.fire(name, 'onChange', { target: { value: '  Paris No-Gi  ' } });
       const date = live.find((el) => el.getAttribute('id') === 'om-cf-date', 'date');
       await live.fire(date, 'onChange', { target: { value: '2026-11-14' } });
+      const vibrate = vi.fn(() => true);
+      vi.stubGlobal('navigator', { vibrate });
       await live.fire(live.button('IBJJF no-gi'), 'onClick');
+      expect(vibrate.mock.calls).toEqual([[HAPTIC_PATTERNS.tick]]);
+      vi.unstubAllGlobals();
       await live.fire(form, 'onSubmit', { preventDefault: vi.fn() });
       expect(db.createCompetition).toHaveBeenCalledWith({
         name: 'Paris No-Gi',
@@ -177,7 +232,7 @@ describe('a competition at D-10', () => {
       live.close();
     }
     expect(out).toMatch(
-      /<details class="om-acc" open=""><summary><span class="om-acc__title">D-14 to D-8/,
+      /<details class="om-acc" open=""><summary class="k-disc__head"><span class="k-disc__label om-acc__title">D-14 to D-8/,
     );
     // A gi event: its gi-only items (the gi weighed, the low-residue diet).
     expect(out).toContain('Competition gi weighed');
@@ -314,6 +369,77 @@ describe('two competitions close together', () => {
       expect(
         live.find((el) => el.getAttribute('id') === 'om-cd-name', 'the name').textContent,
       ).toBe('Paris Gi');
+    } finally {
+      live.close();
+    }
+  });
+});
+
+describe('the card a tap opens comes into view (3.7)', () => {
+  const rows = [
+    ...comp(A, addDays(TODAY, 10), 'ibjjf-gi', 'Paris Gi'),
+    ...comp(B, addDays(TODAY, 9), 'ibjjf-nogi', 'Paris No-Gi'),
+  ];
+  // Its top 12 px under the switch: 1000 − 900 − 50 − 12.
+  const shown = (id: string) => ['scroll 38', `focus ${id}`];
+  const after = async (press: () => Promise<void>): Promise<string[]> => {
+    moves = [];
+    await press();
+    return moves;
+  };
+
+  it('Show, Edit, Cancel and Add another, from far down the page', async () => {
+    const live = await mount(view(rows));
+    try {
+      expect(moves).toEqual([]); // the page itself opens where it is
+      const press = (name: string) => after(() => live.fire(live.button(name), 'onClick'));
+      expect(await press('Show')).toEqual(shown('om-cd-name'));
+      expect(await press('Edit')).toEqual(shown('om-cf-edit'));
+      expect(await press('Cancel')).toEqual(shown('om-cd-name'));
+      expect(await press('Add another competition')).toEqual(shown('om-cf-new'));
+      expect(await press('Cancel')).toEqual(shown('om-cd-name'));
+    } finally {
+      live.close();
+    }
+  });
+
+  it('Save: once it landed; a new one, once the page has read it', async () => {
+    const live = await mount(view(rows));
+    const submit = () =>
+      live.fire(
+        live.find((el) => el.localName === 'form', 'the form'),
+        'onSubmit',
+        { preventDefault: vi.fn() },
+      );
+    try {
+      await live.fire(live.button('Edit'), 'onClick');
+      expect(await after(submit)).toEqual(shown('om-cd-name'));
+
+      await live.fire(live.button('Add another competition'), 'onClick');
+      const date = live.find((el) => el.getAttribute('id') === 'om-cf-date', 'date');
+      await live.fire(date, 'onChange', { target: { value: '2026-11-14' } });
+      const added = 'comp:01JBQ8Z9K3M4N5P6Q7R8S9T0VZ';
+      expect(await after(submit)).toEqual([]);
+      const next = view([...rows, ...comp(added, '2026-11-14', 'ibjjf-gi', 'Lyon')]);
+      expect(await after(() => live.rerender(next))).toEqual(shown('om-cd-name'));
+      expect(await after(() => live.rerender(next))).toEqual([]);
+    } finally {
+      live.close();
+    }
+  });
+
+  it('a card that is there whole does not move; one cut by the tab bar does', async () => {
+    const live = await mount(view(rows));
+    try {
+      cards = { top: 120, bottom: 640 };
+      expect(await after(() => live.fire(live.button('Edit'), 'onClick'))).toEqual([
+        'focus om-cf-edit',
+      ]);
+      cards = { top: 120, bottom: 641 };
+      expect(await after(() => live.fire(live.button('Cancel'), 'onClick'))).toEqual([
+        'scroll 1058',
+        'focus om-cd-name',
+      ]);
     } finally {
       live.close();
     }

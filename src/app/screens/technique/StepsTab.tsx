@@ -31,7 +31,7 @@
  * `StepsTabView` is the hook-free presentational seam (phase3 spec D21):
  * the markup tests render it in every self-test state without Dexie.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { parseDecisionTree, type NotesBlock } from '../../../shared/markdown';
 import { allRevealed, layoutNotes, type NotesLayout } from '../../../shared/notesLayout';
 import { isQuality, previewGrade, type PreviewSrs, type Quality } from '../../../shared/srs';
@@ -146,6 +146,18 @@ export function StepsTab({
     setRevealed(new Set());
   };
 
+  // The grade row goes as the test ends, and took the focus with it: the
+  // button that starts the next one takes it, unless it is somewhere else.
+  const barRef = useRef<HTMLDivElement>(null);
+  const graded = useRef(false);
+  useEffect(() => {
+    if (testing || !graded.current) return;
+    graded.current = false;
+    const active = document.activeElement;
+    if (active !== null && active !== document.body) return;
+    barRef.current?.querySelector('button')?.focus({ preventScroll: true });
+  }, [testing]);
+
   const reveal = (index: number): void => {
     setPreviewAt(new Date().toISOString());
     setRevealed((prev) => {
@@ -167,6 +179,7 @@ export function StepsTab({
       toast(reviewFeedback(quality, result.advanced, result.nextReview, result.reviewedAt), {
         kind: result.advanced ? 'success' : 'info',
       });
+      graded.current = true;
       stopTest();
       // Reported even when this tab is gone by now (a tab switch): the host
       // decides whether its URL is still the test's (selfTestUrl.ts).
@@ -200,6 +213,7 @@ export function StepsTab({
       onToggleTest={testing ? stopTest : startTest}
       onReveal={reveal}
       onGrade={(q) => void grade(q)}
+      barRef={barRef}
       subheadLevel={subheadLevel}
       tone={tone}
     />
@@ -230,6 +244,8 @@ export interface StepsTabViewProps {
   onToggleTest: () => void;
   onReveal: (index: number) => void;
   onGrade: (q: Quality) => void;
+  /** Where "Test yourself" stands: focused again once the test is graded. */
+  barRef?: Ref<HTMLDivElement>;
   /** Notes subheads' heading level (DecisionTree SubheadLevel; default h3). */
   subheadLevel?: SubheadLevel;
   /** The card's category: the colour of its step discs (see StepsTabProps). */
@@ -260,7 +276,25 @@ function selfTestVeil(
   };
 }
 
-/** The Steps tab's markup in any state — no hooks beyond the kit's own. */
+/**
+ * The grades. `toView`: the last reveal has just put them at the end of the
+ * notes, most often under the fold, so they come into view — never in the
+ * map's sheet below its full height, which does not scroll.
+ */
+function Rate({ toView, children }: { toView: boolean; children: ReactNode }) {
+  const card = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!toView || card.current?.closest('.k-sheet__content--locked') !== null) return;
+    card.current.scrollIntoView({ block: 'nearest' });
+  }, [toView]);
+  return (
+    <div ref={card} className="t-rate" role="none">
+      {children}
+    </div>
+  );
+}
+
+/** The Steps tab's markup in any state — no state of its own. */
 export function StepsTabView({
   blocks,
   trigger,
@@ -275,12 +309,13 @@ export function StepsTabView({
   onToggleTest,
   onReveal,
   onGrade,
+  barRef,
   subheadLevel,
   tone,
 }: StepsTabViewProps) {
   const testing = testingProp && gradeable;
-  const rate = (
-    <div className="t-rate" role="none">
+  const rate = (toView: boolean) => (
+    <Rate toView={toView}>
       <div className="t-rate__label">How well did you know this?</div>
       <GradeRow
         ariaLabel={SELF_TEST_GRADE_LABEL}
@@ -289,10 +324,8 @@ export function StepsTabView({
         hint={(q) => previewGrade(srs, q, nowIso)}
         autoFocus={autoFocus}
       />
-    </div>
+    </Rate>
   );
-  // S-2: the cue stays visible as the recall hint while testing (§7).
-  const cueHint = testing && present(cue) && <Cue>{cue}</Cue>;
 
   if (blocks.length === 0) {
     if (!testing) return <p className="t-no-notes">No notes yet.</p>;
@@ -303,9 +336,9 @@ export function StepsTabView({
         <p className="t-no-notes">{NO_NOTES_SELF_TEST}</p>
         <div className="t-selftest-hints">
           {present(trigger) && <Situation>{trigger}</Situation>}
-          {cueHint}
+          {present(cue) && <Cue>{cue}</Cue>}
         </div>
-        {rate}
+        {rate(false)}
       </div>
     );
   }
@@ -319,7 +352,7 @@ export function StepsTabView({
   return (
     <div>
       {gradeable && (
-        <div className="t-selftest-bar">
+        <div className="t-selftest-bar" ref={barRef}>
           <Button variant={testing ? 'primary' : 'secondary'} onClick={onToggleTest}>
             <Icon icon={Eye} size={16} />
             {testing ? 'Stop test' : 'Test yourself'}
@@ -327,9 +360,8 @@ export function StepsTabView({
         </div>
       )}
 
-      {cueHint !== false && <div className="t-selftest-hints">{cueHint}</div>}
-
-      {/* A review card reads as numbered steps; a reference page as dots. */}
+      {/* A review card reads as numbered steps; a reference page as dots. The
+          recall hints (S-2, §7) are the header's: its When and its cue stay. */}
       <NotesView
         layout={layout}
         tone={tone}
@@ -338,7 +370,7 @@ export function StepsTabView({
         veil={testing ? selfTestVeil(layout, revealed, onReveal) : undefined}
       />
 
-      {testing && done && rate}
+      {testing && done && rate(true)}
     </div>
   );
 }

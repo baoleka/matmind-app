@@ -67,6 +67,8 @@ export interface ConfirmButtonProps {
   /** The disarmed look; armed is always danger. */
   variant?: 'secondary' | 'danger';
   disabled?: boolean;
+  /** What it confirmed is under way: the button's own spinner, and no tap. */
+  loading?: boolean;
 }
 
 export function ConfirmButton({
@@ -75,6 +77,7 @@ export function ConfirmButton({
   onConfirm,
   variant = 'danger',
   disabled = false,
+  loading = false,
 }: ConfirmButtonProps) {
   const [armed, setArmed] = useArmed<true>();
   return (
@@ -83,6 +86,7 @@ export function ConfirmButton({
         variant={armed !== null ? 'danger' : variant}
         full
         disabled={disabled}
+        loading={loading}
         onClick={() => {
           const next = confirmTap(armed !== null);
           setArmed(next.armed ? true : null);

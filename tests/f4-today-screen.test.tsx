@@ -424,6 +424,10 @@ describe('TodayView: the weekly theme (owner decision 2026-10-08)', () => {
       /<button[^>]*class="k-btn k-btn--secondary[^"]*"[^>]*>Keep<\/button>/,
     );
     expect(count(html, />Change<\/button>/g)).toBe(1);
+    // The question's two answers are one block: Change stood alone on a line at 390 px.
+    expect(sign(html)).toMatch(
+      /<div class="td-week__answers"><button[^>]*>Keep<\/button><button[^>]*>Change<\/button><\/div>/,
+    );
     // The carried theme keeps running: its queue is still the one filled button.
     expect(sign(html)).toContain('>Review 4 cards</button>');
     expect(count(html, ACCENT_FILLS)).toBe(1);
@@ -1020,24 +1024,22 @@ describe('Settings weekly-target stepper', () => {
     expect(row).not.toContain('k-row__chevron');
   });
 
-  it('disables the buttons at the WEEKLY_TARGET_MIN / MAX bounds', () => {
-    expect(SETTINGS_TSX).toContain('disabled={target <= WEEKLY_TARGET_MIN}');
-    expect(SETTINGS_TSX).toContain('disabled={target >= WEEKLY_TARGET_MAX}');
+  it('at the WEEKLY_TARGET_MIN / MAX bounds its button says so, and keeps its focus', () => {
+    // SSR renders the server snapshot (the default 5): the bounds are pressed live in
+    // f4-settings-screen. `disabled` would drop the focus of whoever is pressing (2026-12-29).
+    expect([WEEKLY_TARGET_MIN, WEEKLY_TARGET_MAX]).toEqual([1, 7]);
     expect(SETTINGS_TSX).toContain('const target = weeklyTarget.use();');
+    expect(SETTINGS_TSX).toMatch(
+      /className="k-iconbtn"\s+aria-label="Fewer days"\s+aria-disabled=\{atMin \|\| undefined\}/,
+    );
+    expect(SETTINGS_TSX).toMatch(
+      /className="k-iconbtn"\s+aria-label="More days"\s+aria-disabled=\{atMax \|\| undefined\}/,
+    );
   });
 
-  it('follow-up B2: the bound-disabled stepper buttons are .k-iconbtn, which the kit dims when disabled', () => {
-    // SSR renders the server snapshot (the default 5), so the bound itself is pinned in the source.
-    expect(SETTINGS_TSX).toMatch(
-      /className="k-iconbtn"\s+aria-label="Fewer days"\s+disabled=\{target <= WEEKLY_TARGET_MIN\}/,
-    );
-    expect(SETTINGS_TSX).toMatch(
-      /className="k-iconbtn"\s+aria-label="More days"\s+disabled=\{target >= WEEKLY_TARGET_MAX\}/,
-    );
-    expect([WEEKLY_TARGET_MIN, WEEKLY_TARGET_MAX]).toEqual([1, 7]);
-    // The kit rule those buttons get (tokens.css, not a screen stylesheet).
+  it('follow-up B2: the kit dims a .k-iconbtn at its bound (tokens.css, not a screen stylesheet)', () => {
     expect(read('src/app/ui/tokens.css')).toMatch(
-      /\n\.k-iconbtn:disabled \{\s*opacity: 0\.45;\s*cursor: not-allowed;\s*\}/,
+      /\n\.k-iconbtn:disabled,\n\.k-iconbtn\[aria-disabled='true'\] \{\s*opacity: 0\.45;\s*cursor: not-allowed;\s*\}/,
     );
   });
 

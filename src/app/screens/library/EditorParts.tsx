@@ -5,8 +5,50 @@
  * notes have their preview beside them.
  */
 import type { ReactNode } from 'react';
+import { Disclosure } from '../../ui/kit/Disclosure';
+import '../dedup/dedup.css';
 import { EDITOR_COPY } from './editorCopy';
+import type { AsideText } from './editorDraft';
 import './library.css';
+
+/**
+ * What an editor is writing. Once that is done its sheet leaves: only a
+ * failure clears it, so nothing in the form can be pressed a second time.
+ */
+export type EditorWork = 'save' | 'delete' | null;
+
+/** Over the fields: what the form opened with, when that is not the card as it stands. */
+export function EditorLine({ children }: { children: string | null }) {
+  if (children === null) return null;
+  return (
+    <p className="dd-status lb-ed__line" role="status">
+      {children}
+    </p>
+  );
+}
+
+/** Under that line: what was typed in the fields it says were left as they are, to read or copy. */
+export function EditorAside({
+  texts,
+  label,
+}: {
+  texts: readonly AsideText[];
+  label: (field: string) => string;
+}) {
+  if (texts.length === 0) return null;
+  return (
+    <Disclosure label={EDITOR_COPY.draftAside} className="lb-ed__aside">
+      <dl className="lb-ed__typed">
+        {texts.map(({ field, text }, i) => (
+          <div key={i}>
+            <dt>{label(field)}</dt>
+            <dd>{text}</dd>
+          </div>
+        ))}
+      </dl>
+    </Disclosure>
+  );
+}
 
 export function EditorGroup({
   title,

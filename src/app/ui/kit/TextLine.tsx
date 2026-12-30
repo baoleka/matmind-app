@@ -1,8 +1,10 @@
 /**
  * TextLine — one line of text that may be a whole sentence (a card's When, its
  * cue): the box grows with it, so a phone never shows half of it, and it takes
- * no line break. Enter closes the keyboard, like a one-line field's.
+ * no line break. Enter closes a phone's keyboard, like a one-line field's.
  */
+import { closesKeyboard } from './enterKey';
+
 export interface TextLineProps {
   id: string;
   value: string;
@@ -30,9 +32,8 @@ export function TextLine({ id, value, onChange, placeholder, describedBy }: Text
       value={value}
       onChange={(event) => onChange(oneLine(event.target.value))}
       onKeyDown={(event) => {
-        if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
-        event.preventDefault();
-        event.currentTarget.blur();
+        if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault();
+        closesKeyboard(event);
       }}
     />
   );

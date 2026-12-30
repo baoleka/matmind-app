@@ -6,9 +6,13 @@
  * `label` says what it searches, to a screen reader and as the placeholder
  * unless another is given. `disabled`: it cannot be asked now (the map in recall
  * mode, where an answer would name what is hidden), and the placeholder says why.
+ * `onKeyDown`: what its keys do to a list of results; without one, a phone's
+ * Search key puts the keyboard away (`closesKeyboard`).
  */
-import { useLayoutEffect, useRef, type KeyboardEvent, type RefObject } from 'react';
+import { useRef, type KeyboardEvent, type RefObject } from 'react';
+import { useOpeningFocus } from '../hooks/useOpeningFocus';
 import { Icon, Search, X } from '../icons';
+import { closesKeyboard } from './enterKey';
 
 export interface SearchFieldProps {
   value: string;
@@ -32,19 +36,14 @@ export function SearchField({
   placeholder = label,
   autoFocus = false,
   disabled = false,
-  onKeyDown,
+  onKeyDown = closesKeyboard,
   controls,
   className,
   ref,
 }: SearchFieldProps) {
   const own = useRef<HTMLInputElement | null>(null);
   const input = ref ?? own;
-  // A dialog gives the focus, when it opens, to what carries the attribute.
-  // React never writes it: its `autoFocus` calls focus() at mount, when a
-  // sheet's dialog is still closed and nothing in it can take the focus.
-  useLayoutEffect(() => {
-    if (autoFocus) input.current?.setAttribute('autofocus', '');
-  }, [autoFocus, input]);
+  useOpeningFocus(input, autoFocus);
   return (
     <div className={['k-search', className ?? ''].filter(Boolean).join(' ')}>
       <Icon icon={Search} size={20} className="k-search__icon" />

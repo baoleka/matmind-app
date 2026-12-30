@@ -63,11 +63,23 @@
 
 /* ── Two panes at ≥ 840px (D-3 / D-4; the markup exists only there) ── */
 
+/* The line between them is the split's own, as tall as the taller pane: as the
+   detail's border it stopped where a short position ends. */
 .lb-split {
+  position: relative;
   display: grid;
   grid-template-columns: var(--pane-list-w) minmax(0, 1fr);
   gap: var(--sp-5);
   align-items: start;
+}
+
+.lb-split::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: calc(var(--pane-list-w) + var(--sp-5));
+  width: 1px;
+  background: var(--border);
 }
 
 .lb-split__list {
@@ -84,8 +96,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
-  padding-left: var(--sp-5);
-  border-left: 1px solid var(--border);
+  padding-left: calc(var(--sp-5) + 1px);
 }
 
 /* ── Position pane (LibraryPositionView variant="pane") ── */
@@ -145,10 +156,12 @@
   overflow: hidden;
 }
 
-/* One stop, level with the disc and the pencil. */
+/* One stop, level with the disc and the pencil, in one column down the list:
+   the room of the "due" under some of them. */
 .lb-techlist .lb-row__end {
   align-items: center;
   align-self: center;
+  min-width: 1.5rem;
 }
 
 /* The pencil is beside every row: it waits, it does not call. */
@@ -174,8 +187,46 @@
 
 /* ── Editors (EditorSheet, PositionEditor, TechniqueEditor) ── */
 
-/* An editor's name sits between its two ways out, Cancel and Save; with large
-   text on a small phone it takes a second line rather than lose its end. */
+/* Nothing to see: the page under an editor takes no taps, from before it is drawn. */
+.lb-sheet__cover {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-sheet);
+}
+
+/* An editor's name sits between its two ways out, Cancel and Save, in the
+   middle of the page while they leave it the room; with large text on a small
+   phone it takes a second line rather than lose its end. Cancel's words start
+   where the fields do. */
+.k-sheet__header:has(> .lb-sheet__title) {
+  display: grid;
+  grid-template-columns: minmax(min-content, 1fr) auto minmax(min-content, 1fr);
+  padding-inline: var(--sp-2);
+}
+
+.k-sheet__header:has(> .lb-sheet__title) > .k-fuse {
+  justify-self: start;
+}
+
+.k-sheet__header:has(> .lb-sheet__title) > .k-fuse > .k-btn {
+  padding-inline: var(--sp-2);
+}
+
+/* Armed, it asks on two lines, the fuse under them: the name stays in its
+   place, and clear of Save on the smallest phone. */
+.k-sheet__header:has(> .lb-sheet__title) > .k-fuse--on > .k-btn {
+  min-width: calc(4.75rem + var(--sp-4));
+  text-wrap: balance;
+}
+
+.k-sheet__header:has(> .lb-sheet__title) > .k-fuse--on::after {
+  bottom: 2px;
+}
+
+.lb-sheet__title + .k-btn {
+  justify-self: end;
+}
+
 .lb-sheet__title {
   /* Between Cancel and Save: its longest word fits at 320 px with the largest text. */
   font-size: min(var(--fs-title), 6.4vw);
@@ -187,6 +238,46 @@
 
 .lb-sheet__discard {
   margin-bottom: var(--sp-4);
+}
+
+/* It hears the keys of the fields in it, and lays nothing out. */
+.lb-sheet__keys {
+  display: contents;
+}
+
+/* (Over the dedup folder's own `margin: 0`.) */
+p.lb-ed__line {
+  margin-bottom: var(--sp-5);
+}
+
+/* What was typed over a field that changed since: folded right under the line
+   that says so, as it was typed. */
+.lb-ed__line:has(+ .lb-ed__aside) {
+  margin-bottom: 0;
+}
+
+.lb-ed__aside {
+  margin-bottom: var(--sp-5);
+}
+
+.lb-ed__typed {
+  display: grid;
+  gap: var(--sp-3);
+  margin: 0;
+}
+
+.lb-ed__typed dt {
+  color: var(--text-2);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+}
+
+.lb-ed__typed dd {
+  margin: 0;
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 /* The groups of fields: space sets one apart from the next. */

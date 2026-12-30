@@ -60,6 +60,8 @@ function commands(doc: string, from: string): string[] {
 const words = (text: string): string =>
   text
     .toLowerCase()
+    // The app's apostrophe is curly, the README's the keyboard's.
+    .replaceAll('’', "'")
     .replace(/[^\p{L}\p{N}\s']/gu, '')
     .replace(/\s+/g, ' ')
     .trim();

@@ -14,6 +14,7 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ConceptPicker } from '../src/app/screens/library/ConceptPicker';
 import { EDITOR_COPY, POSITION_KIND_HINT } from '../src/app/screens/library/editorCopy';
+import { editorDrafts } from '../src/app/screens/library/editorDraft';
 import {
   initialLeadsToValue,
   leadsToOptions,
@@ -24,6 +25,7 @@ import { PositionEditor } from '../src/app/screens/library/PositionEditor';
 import { TechniqueEditor } from '../src/app/screens/library/TechniqueEditor';
 import { VideoManager } from '../src/app/screens/library/VideoManager';
 import { CATEGORY_TYPES } from '../src/app/ui/category';
+import { closesKeyboard } from '../src/app/ui/kit/enterKey';
 import { NEEDS_CONNECTION } from '../src/app/ui/kit/OfflineNote';
 import type {
   ConceptRow,
@@ -143,6 +145,8 @@ afterEach(() => {
   state.written = [];
   state.ask = null;
   state.asked = [];
+  // What a test left unsaved is kept in the module here: not the next one's.
+  editorDrafts.set([]);
   vi.restoreAllMocks();
 });
 
@@ -407,6 +411,23 @@ describe('the position editor', () => {
   });
 });
 
+describe('a name on a phone’s keyboard (2026-12-29)', () => {
+  it('starts each word with a capital, and Enter says Done and closes it', async () => {
+    const editors: [ReactElement, string][] = [
+      [<TechniqueEditor defaultPositionId="mount" onClose={noop} />, 'Technique name'],
+      [<PositionEditor onClose={noop} />, 'Position name'],
+    ];
+    for (const [editor, label] of editors) {
+      const view = await live(editor);
+      const props = reactProps(view.named(label));
+      expect(props.autoCapitalize, label).toBe('words');
+      expect(props.enterKeyHint, label).toBe('done');
+      expect(props.onKeyDown, label).toBe(closesKeyboard);
+      await view.done();
+    }
+  });
+});
+
 // ─── The concepts behind a card ──────────────────────────────────────────────
 
 const concept = (id: string, name: string, layer: number): ConceptRow => ({
@@ -484,6 +505,36 @@ describe('ConceptPicker: the ones it has, what the AI would add, all of them fol
     expect(view.container.textContent).not.toContain('Underhook');
     await view.type(field, 'zzz ');
     expect(view.container.textContent).toContain(EDITOR_COPY.noConceptFound('zzz'));
+    await view.done();
+  });
+
+  it('LIVE: what a search or the AI found is said, in lines that were there before', async () => {
+    // A live region says what changes in it: one that mounts with its text says nothing.
+    const view = await live(<Picker />);
+    const lines = view.all().filter((el) => el.getAttribute('role') === 'status');
+    const heard = (): string[] => lines.map((el) => el.textContent);
+    const [ai, search] = lines;
+    expect(heard()).toEqual(['', '']);
+    const field = view.named(EDITOR_COPY.searchConcepts);
+    await view.type(field, 'kuz');
+    expect(heard()).toEqual(['', '1 result']);
+    // Shown only when it is all there is: found, the chips are what you see.
+    expect(search?.getAttribute('class')).toBe('k-visually-hidden');
+    await view.type(field, 'zzz');
+    expect(heard()).toEqual(['', EDITOR_COPY.noConceptFound('zzz')]);
+    expect(search?.getAttribute('class')).toBe('lb-ed__hint');
+    await view.type(field, '');
+    expect(heard()).toEqual(['', '']);
+
+    state.ask = suggest('kuzushi', 'underhook');
+    await view.click(view.button(EDITOR_COPY.suggest));
+    expect(heard()).toEqual(['2 suggestions', '']);
+    expect(ai?.getAttribute('class')).toBe('k-visually-hidden');
+    state.ask = suggest();
+    await view.click(view.button(EDITOR_COPY.suggest));
+    expect(heard()).toEqual([EDITOR_COPY.nothingToAdd, '']);
+    expect(ai?.getAttribute('class')).toBe('lb-ed__hint');
+    expect(view.all()).toEqual(expect.arrayContaining(lines));
     await view.done();
   });
 

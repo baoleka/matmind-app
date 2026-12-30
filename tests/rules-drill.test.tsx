@@ -8,6 +8,7 @@
 import { act, useState, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { HAPTIC_PATTERNS } from '../src/app/pwa/haptics';
 import { answersByItem, type RuleAnswer } from '../src/shared/rules/progress';
 import type { OrgId, RulesProfile } from '../src/shared/rules/types';
 import type { DrillSession } from '../src/app/screens/rules/DrillPage';
@@ -202,6 +203,40 @@ describe('a session', () => {
     dom = null;
   });
   beforeEach(() => db.recordRuleAnswer.mockClear());
+
+  it('a right answer is felt, a wrong one is not (2026-12-29)', async () => {
+    const vibrate = vi.fn<(pattern: unknown) => boolean>(() => true);
+    vi.stubGlobal('navigator', { vibrate });
+    try {
+      const seen = { right: 0, wrong: 0 };
+      for (let run = 0; run < 6 && (seen.right === 0 || seen.wrong === 0); run += 1) {
+        const m = await mount(<DrillHost />);
+        await m.click(/^Start/);
+        for (let i = 0; i < 5; i += 1) {
+          const options = m
+            .buttons()
+            .filter((b) => (b.getAttribute('class') ?? '').startsWith('ru-q__option'));
+          const option = options[run % Math.max(1, options.length)];
+          if (option === undefined) {
+            await m.click(/Show the key points/);
+            await m.click(/^2/);
+          } else {
+            vibrate.mockClear();
+            await m.fire(option);
+            const right = (option.getAttribute('class') ?? '').includes('is-right');
+            seen[right ? 'right' : 'wrong'] += 1;
+            expect(vibrate.mock.calls).toEqual(right ? [[HAPTIC_PATTERNS.success]] : []);
+          }
+          await m.click(/^(Next|Finish)/);
+        }
+        await m.unmount();
+      }
+      expect(seen.right).toBeGreaterThan(0);
+      expect(seen.wrong).toBeGreaterThan(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 
   it('start → answer → recorded at the question’s rev → next → … → the summary', async () => {
     const m = await mount(<DrillHost />);

@@ -99,7 +99,9 @@ describe('with six weeks logged', () => {
   });
 
   it('every value in a table, one row per logged week', () => {
-    expect(html).toContain('<summary>See every value in a table</summary>');
+    expect(html).toMatch(
+      /<details class="om-more"><summary class="k-disc__head"><span class="k-disc__label">See every value in a table<\/span><svg[^>]*k-disc__chevron/,
+    );
     expect(html.match(/<tr><th scope="row">W\d+/g)).toHaveLength(6);
   });
 });
@@ -169,10 +171,16 @@ describe('WeeklyBars', () => {
       const hits = [...container.walk()].filter((el) =>
         (el.getAttribute('class') ?? '').includes('om-chart__hit'),
       );
+      const hit = reactProps(hits[0] as FakeElement);
       await act(async () => {
-        (reactProps(hits[0] as FakeElement).onPointerDown as () => void)();
+        (hit.onClick as () => void)();
       });
       expect(readout()).toBe('Week 42: 40');
+      // Not on the way down: a finger that scrolls the page from a chart
+      // touches a week without asking for it.
+      for (const early of ['onPointerDown', 'onMouseDown', 'onTouchStart', 'onPointerEnter']) {
+        expect(hit[early], early).toBeUndefined();
+      }
     } finally {
       act(() => root.unmount());
       dom.uninstall();

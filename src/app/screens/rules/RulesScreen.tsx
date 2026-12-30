@@ -109,6 +109,7 @@ export default function RulesScreen() {
   return (
     <Screen
       title={running ? undefined : title}
+      pageTitle={title}
       subtitle={view === 'hub' ? COPY.subtitle : undefined}
       back={running ? undefined : { onBack }}
       variant={running ? 'session' : 'default'}
@@ -125,8 +126,8 @@ export default function RulesScreen() {
         />
       )}
       {data === undefined ? (
-        <div className="ru-loading" role="status" aria-label={COPY.loading}>
-          <Spinner />
+        <div className="ru-loading">
+          <Spinner label={COPY.loading} />
         </div>
       ) : view === 'hub' ? (
         <RulesHub

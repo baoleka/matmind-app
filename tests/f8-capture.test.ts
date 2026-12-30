@@ -11,7 +11,12 @@ import {
   readShareParams,
   resolveSource,
 } from '../src/app/screens/capture/captureLogic';
-import { buildAttachCandidates, draftAfterAttach } from '../src/app/screens/capture/attachLogic';
+import {
+  ATTACH_CANDIDATE_LIMIT,
+  attachFinder,
+  draftAfterAttach,
+  noteVideo,
+} from '../src/app/screens/capture/attachLogic';
 import type { PositionRow, TechniqueRow } from '../src/shared/types';
 import { extractVideoMatch } from '../src/shared/video';
 
@@ -144,6 +149,46 @@ describe('resolveSource', () => {
   });
 });
 
+describe('noteVideo (the link "Attach" takes, with the title that came with it)', () => {
+  const OLD = 'https://youtu.be/AAAAAAAAAAA';
+  const NEW = 'https://youtu.be/BBBBBBBBBBB';
+  const taken = (draft: string, share: { title: string; text: string } | null) => {
+    const video = noteVideo(draft, share);
+    return video && [video.match.token, video.match.index, video.title];
+  };
+
+  it.each([
+    ['no link', 'Knee cut', null, null],
+    ['one typed or pasted: no title', `See ${OLD}`, null, [OLD, 4, '']],
+    ['the one shared, under an older one', `${OLD}\nKimura\n${NEW}`, 'Kimura', [NEW, 36, 'Kimura']],
+    [
+      'the one shared, over one typed since',
+      `Kimura\n${NEW}\n${OLD}`,
+      'Kimura',
+      [NEW, 7, 'Kimura'],
+    ],
+    ['the one shared is gone: the note’s first', `${OLD}\nKimura`, 'Kimura', [OLD, 0, '']],
+    ['a share with no link', `${OLD}\nKimura`, 'Kimura', [OLD, 0, '']],
+    [
+      'an older link that begins like it is not it',
+      `${NEW}?t=90\n${NEW}`,
+      'Kimura',
+      [NEW, 34, 'Kimura'],
+    ],
+  ] as const)('%s', (name, draft, title, expected) => {
+    const text = name === 'a share with no link' ? 'Kimura' : `Kimura\n${NEW}`;
+    expect(taken(draft, title === null ? null : { title, text })).toEqual(expected);
+  });
+
+  it('a share of two videos: one, then the other, before an older one', () => {
+    const second = 'https://youtu.be/CCCCCCCCCCC';
+    const share = { title: 'Seminar', text: `${NEW}\n${second}` };
+    expect(taken(`${OLD}\n${NEW}\n${second}`, share)).toEqual([NEW, 29, 'Seminar']);
+    expect(taken(`${OLD}\n${second}`, share)).toEqual([second, 29, 'Seminar']);
+    expect(taken(OLD, share)).toEqual([OLD, 0, '']);
+  });
+});
+
 describe('draftAfterAttach (what stays in the draft once the link is attached)', () => {
   const LINK = 'https://youtu.be/dQw4w9WgXcQ?t=90';
   /** Invisible format characters (Cf), built so no tool turns them into literals. */
@@ -201,7 +246,7 @@ describe('draftAfterAttach (what stays in the draft once the link is attached)',
   });
 });
 
-describe('buildAttachCandidates (attach-video picker)', () => {
+describe('attachFinder (attach-video picker)', () => {
   const NOW = '2026-08-24T10:00:00.000Z';
   const position = (id: string, name: string, sort: number, deleted = false): PositionRow => ({
     id,
@@ -250,20 +295,63 @@ describe('buildAttachCandidates (attach-video picker)', () => {
     technique('orphan', 'gone', 'Orphan', 0),
   ];
 
+  const find = attachFinder(positions, techniques);
+  const ids = (query: string, finder = find): string[] => finder(query).rows.map((c) => c.id);
+
   it('lists live positions each followed by their live techniques', () => {
-    const out = buildAttachCandidates(positions, techniques, '');
-    expect(out.map((c) => c.id)).toEqual(['half_guard_bottom', 'entry_to_slx', 'mount', 'armbar']);
-    expect(out[1]).toMatchObject({ kind: 'technique', positionName: 'Half Guard Bottom' });
+    expect(ids('')).toEqual(['half_guard_bottom', 'entry_to_slx', 'mount', 'armbar']);
+    expect(ids('  ')).toEqual(ids(''));
+    expect(find('').rows[1]).toMatchObject({
+      kind: 'technique',
+      positionName: 'Half Guard Bottom',
+    });
+    expect(find('')).toMatchObject({ more: 0, near: false });
   });
 
   it('matching a position surfaces its whole family; technique query narrows', () => {
-    expect(buildAttachCandidates(positions, techniques, 'half guard').map((c) => c.id)).toEqual([
-      'half_guard_bottom',
-      'entry_to_slx',
-    ]);
-    expect(buildAttachCandidates(positions, techniques, 'armbar').map((c) => c.id)).toEqual([
-      'armbar',
-    ]);
-    expect(buildAttachCandidates(positions, techniques, 'zzz')).toEqual([]);
+    expect(ids('half guard')).toEqual(['half_guard_bottom', 'entry_to_slx']);
+    expect(ids('armbar')).toEqual(['armbar']);
+    expect(find('zzz')).toEqual({ rows: [], more: 0, near: false });
+    expect(ids('orphan')).toEqual([]);
+  });
+
+  it('finds what the app’s search finds: words apart, a short name, the position a card is in (3.9)', () => {
+    // The old filter wanted the letters typed in one stretch of the name.
+    expect(ids('entry slx')).toEqual(['entry_to_slx']);
+    expect(ids('single leg x')).toEqual(['entry_to_slx']);
+    expect(ids('slx half guard')).toEqual(['entry_to_slx']);
+    expect(ids('ARMBAR mount')).toEqual(['armbar']);
+  });
+
+  it('one letter wrong still finds it, and says so', () => {
+    expect(find('armbaz')).toMatchObject({ near: true, rows: [{ id: 'armbar' }] });
+    expect(find('armbar').near).toBe(false);
+  });
+
+  it('the best answer is first, and a position stays on top of its own cards', () => {
+    const finder = attachFinder(
+      [
+        position('hg', 'Half Guard', 0),
+        position('ks', 'Knee Shield', 1),
+        position('m', 'Mount', 2),
+      ],
+      [
+        technique('hg_knee', 'hg', 'Counter the Knee Shield', 0),
+        technique('ks_sweep', 'ks', 'Old School', 0),
+        technique('ks_named', 'ks', 'Knee Shield Sweep', 1),
+        technique('m_arm', 'm', 'Armbar', 0),
+      ],
+    );
+    expect(ids('knee shield', finder)).toEqual(['ks', 'ks_named', 'ks_sweep', 'hg_knee']);
+  });
+
+  it('stops at 40 rows and says how many are left; a word finds any of them', () => {
+    const many = Array.from({ length: 60 }, (_, n) => technique(`t${n}`, 'mount', `Move ${n}`, n));
+    const finder = attachFinder([position('mount', 'Mount', 0)], many);
+    expect(finder('').rows).toHaveLength(ATTACH_CANDIDATE_LIMIT);
+    expect(finder('').more).toBe(21);
+    expect(finder('move').more).toBe(20);
+    expect(ids('move 59', finder)).toEqual(['t59']);
+    expect(finder('move 59').more).toBe(0);
   });
 });

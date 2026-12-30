@@ -550,10 +550,15 @@ describe('createEffectRunner', () => {
 
   it('toasts, never throws, when both layouts or Dexie fail', async () => {
     const f = fakes({ ...INITIAL, layoutIntent: 1 });
+    const kinds: (string | undefined)[] = [];
     const runner = runnerFor(f, {
       layoutInWorker: () => Promise.reject(new Error('worker gone')),
       layoutOnMainThread: () => Promise.reject(new Error('chunk offline')),
       saveLayout: () => Promise.reject(new Error('quota')),
+      toast: (message, options) => {
+        f.toasts.push(message);
+        kinds.push(options?.kind);
+      },
     });
     runner.run([
       { kind: 'runSkeleton', intent: 1, input: skeletonInput(view) },
@@ -562,6 +567,8 @@ describe('createEffectRunner', () => {
     await vi.waitFor(() => expect(f.toasts).toHaveLength(2));
     expect(f.toasts).toContain('Could not lay the map out');
     expect(f.toasts).toContain('Could not save the map layout');
+    // With the warning sign and its vibration, as every other failure.
+    expect(kinds).toEqual(['error', 'error']);
   });
 
   describe('persistLayout: the local mirror first, then the push (Phase 5 E11.3)', () => {

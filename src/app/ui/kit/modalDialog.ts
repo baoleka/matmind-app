@@ -1,7 +1,7 @@
 /**
  * Which native modal <dialog> still owns the keyboard. The kit Sheet marks
  * its dialog `data-closing` as soon as its exit starts (AnimatePresence,
- * `isPresent` false): the dialog stays `:modal` for the 300–600 ms of its
+ * `isPresent` false): the dialog stays `:modal` for the ~0.2 s of its
  * exit animation, and a key typed then — a `g l` chord right after Escape
  * closed the `?` sheet — belongs to the page again, not to a sheet that is
  * leaving. Its own module so the shell's shortcut layer and the kit agree

@@ -133,6 +133,7 @@ import {
   type SituationGaps,
   withMixParam,
 } from './reviewLogic';
+import { forgetOpenCard } from './reviewDraft';
 import './review.css';
 
 // ─── The map's rule, read live for one technique ─────────────────────────────
@@ -511,6 +512,7 @@ export default function ReviewScreen() {
         recalledText: payload.recalledText,
         aiSuggestedQuality: payload.aiSuggestedQuality,
       });
+      forgetOpenCard();
       if (!outcome.advanced) {
         toast(LOGGED_ONLY);
       }
@@ -823,7 +825,7 @@ export default function ReviewScreen() {
 
   // ── Card flow ──────────────────────────────────────────────────────────────
   return page(
-    <Screen variant="session">
+    <Screen variant="session" pageTitle="Review">
       <SessionBar
         title="Review"
         done={results.length}
@@ -1186,15 +1188,17 @@ function InsightList({
         {rows.map((row) => (
           <li key={row.techniqueId} className="rv-insights__row">
             {/* Name + tags wrap as one block: at phone width the tags drop under the
-                name instead of squeezing it (both tags together are ~250 px). */}
+                name, together, instead of squeezing it (the two are ~250 px). */}
             <span className="rv-insights__main">
               <span className="rv-insights__name">{row.name}</span>
-              {tone === 'strengthened' && row.firstReview && (
-                <Badge size="sm">{SUMMARY_COPY.firstReview}</Badge>
-              )}
-              {/* P12 (Phase 5 spec §7): hidden once met, and on faded rows — a lapse just reset it. */}
-              {tone === 'strengthened' && row.mastery !== null && !row.mastery.met && (
-                <Badge size="sm">{SUMMARY_COPY.towardMastered(row.mastery)}</Badge>
+              {tone === 'strengthened' && (
+                <span className="rv-insights__tags">
+                  {row.firstReview && <Badge size="sm">{SUMMARY_COPY.firstReview}</Badge>}
+                  {/* P12 (Phase 5 spec §7): hidden once met, and on faded rows — a lapse just reset it. */}
+                  {row.mastery !== null && !row.mastery.met && (
+                    <Badge size="sm">{SUMMARY_COPY.towardMastered(row.mastery)}</Badge>
+                  )}
+                </span>
               )}
             </span>
           </li>

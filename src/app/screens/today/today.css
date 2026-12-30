@@ -108,6 +108,16 @@
   margin-right: var(--sp-2);
 }
 
+/* Its two answers, side by side at every width. */
+.td-week__answers {
+  display: flex;
+  gap: var(--sp-1);
+}
+
+.td-week__answers .k-btn--ghost {
+  padding-inline: var(--sp-3);
+}
+
 /* ── The theme: one line per position, each a link ── */
 
 /* The names together are the screen's one moment, so their size is the list's. */
@@ -255,9 +265,16 @@
   color: var(--text-2);
 }
 
-/* ── Hover (pointer devices only) ── */
+/* ── Under a finger, then under a pointer ── */
 
-/* The names are links: each underlines in its own ink, laid out at rest. */
+/* The names are links: each underlines in its own ink. */
+.td-theme__stop:active .td-theme__name,
+.td-fade__name:active {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* Laid out at rest, so the ink can fade in. */
 @media (hover: hover) {
   .td-theme__name {
     text-decoration: underline;

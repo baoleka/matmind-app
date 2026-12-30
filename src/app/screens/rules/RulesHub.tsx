@@ -175,11 +175,14 @@ function CanI({
   const asking = query.trim() !== '';
   const techs = asking ? searchTechniques(query) : [];
   const athlete: RulesProfile = profile ?? { belt, born: null, masters: false };
-  /** A suggestion tapped is gone from the page: focus goes to its answer. */
+  /** A suggestion tapped is gone from the page: its answer has the focus, in view. */
   const answerRef = useRef<HTMLDivElement>(null);
   const [picks, setPicks] = useState(0);
   useEffect(() => {
-    if (picks > 0) answerRef.current?.focus({ preventScroll: true });
+    if (picks === 0) return;
+    answerRef.current?.focus({ preventScroll: true });
+    // As little as it takes: under the keyboard the answer was cut, or gone.
+    answerRef.current?.scrollIntoView({ block: 'nearest' });
   }, [picks]);
   const ask = (tech: TechClass): void => {
     setQuery(TECH_NAME[tech]);

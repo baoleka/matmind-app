@@ -92,7 +92,7 @@ export function WeeklyThemePickerBody({
           <SectionLabel as="h2" id={`wt-group-${group.key}`}>
             {group.title}
           </SectionLabel>
-          <div className="k-card wt-list">
+          <div className="k-card k-card--flush k-list--wrap wt-list">
             {group.items.map((candidate) => {
               const checked = on.has(candidate.positionId);
               return (
@@ -113,7 +113,7 @@ export function WeeklyThemePickerBody({
                   </span>
                   <span className="k-row__body">
                     <span className="k-row__primary">{candidate.name}</span>
-                    <span className="k-row__secondary k-num">{candidateDetail(candidate)}</span>
+                    <span className="k-row__secondary">{candidateDetail(candidate)}</span>
                   </span>
                 </button>
               );

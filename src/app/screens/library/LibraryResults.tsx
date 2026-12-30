@@ -33,11 +33,7 @@ export function LibraryResults({ query, currentId, onOpenPosition }: LibraryResu
   const index = useMemo(() => (rows === undefined ? null : buildDeckIndex(rows)), [rows]);
   const results = useMemo(() => (index === null ? null : searchDeck(index, query)), [index, query]);
   if (results === null) {
-    return (
-      <div role="status" aria-label={SEARCH_COPY.loading}>
-        <Spinner />
-      </div>
-    );
+    return <Spinner label={SEARCH_COPY.loading} />;
   }
   return (
     <>

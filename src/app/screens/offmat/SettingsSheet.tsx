@@ -69,7 +69,7 @@ function SlotEditor({ slot, n }: { slot: ClubSlot; n: number }) {
   const end = useOptimisticValue(slot.end);
   const key = (field: 'day' | 'start' | 'end') => `club.${slot.id}.${field}`;
   return (
-    <fieldset className="om-slot">
+    <fieldset className="k-box om-slot">
       <legend className="om-slot__legend">{COPY.slot(n)}</legend>
       <SegmentedControl
         ariaLabel={COPY.slotDay(n)}

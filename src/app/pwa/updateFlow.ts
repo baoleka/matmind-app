@@ -5,7 +5,8 @@
  * (tests/pwa-update-flow.test.ts) without a service worker.
  *
  * - "New version ready" (sticky, Reload): the window whose Reload is tapped
- *   asks the waiting worker to take over, then reloads when it has.
+ *   asks the waiting worker to take over, then reloads when it has. Until
+ *   then "Updating…" stands in its place: the worker can take seconds.
  * - Every OTHER window: the new worker takes control of it too (a worker
  *   controls every page of its scope). It used to reload them all at once
  *   (vite-plugin-pwa's default when `onNeedReload` is not given): their
@@ -32,8 +33,8 @@ export interface UpdateFlowDeps {
     options: {
       kind: 'info';
       duration: 0;
-      actionLabel: string;
-      onAction: () => void;
+      actionLabel?: string;
+      onAction?: () => void;
       key: string;
       replace?: boolean;
     },
@@ -65,6 +66,7 @@ export const UPDATE_COPY = {
   ready: 'New version ready',
   updated: 'Updated — reload to use the new version',
   reload: 'Reload',
+  updating: 'Updating…',
 } as const;
 
 /** The one update toast's key: "Updated" replaces "New version ready" under it. */
@@ -107,6 +109,12 @@ export function createUpdateFlow(deps: UpdateFlowDeps): UpdateFlow {
             return;
           }
           asked = true;
+          deps.toast(UPDATE_COPY.updating, {
+            kind: 'info',
+            duration: 0, // until the page goes
+            key: UPDATE_TOAST_KEY,
+            replace: true,
+          });
           const waiting = deps.waiting();
           deps.skipWaiting();
           if (deps.controlled()) {

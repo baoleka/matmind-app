@@ -62,7 +62,7 @@ function WeighIn({ ctx, onMargins }: { ctx: WeekContext; onMargins: () => void }
           inputKey="weight.afternoon"
         />
       </div>
-      <p className="om-derived k-num">
+      <p className="om-derived">
         {COPY.weighInSwing(
           fasted !== null && afternoon !== null ? signedKg(afternoon - fasted) : '—',
         )}
@@ -133,7 +133,7 @@ function ClubSessions({ ctx, todayKey }: { ctx: WeekContext; todayKey: string })
           );
         })}
       </ul>
-      <p className="om-derived k-num">
+      <p className="om-derived">
         {COPY.weekLoad(formatNumber(load.total), formatNumber(load.club), formatNumber(load.off))}
       </p>
     </section>

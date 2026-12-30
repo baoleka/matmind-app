@@ -43,6 +43,19 @@ export const springs = {
 export type SpringPreset = keyof typeof springs;
 
 /**
+ * `gesture`, for a sheet on its way out: aimed twice its `restDelta` past the
+ * edge of the screen (Sheet.tsx), it is over as soon as the sheet is out of
+ * sight, shadow included. A modal sheet holds the page behind until it is gone,
+ * and aimed at the edge itself it settled there, unseen, for 0.3 s more: a tap
+ * in that time was lost.
+ */
+export const sheetExitSpring = {
+  ...springs.gesture,
+  restDelta: 32,
+  restSpeed: 10_000,
+} as const satisfies Transition;
+
+/**
  * The graph camera spring (Phase 1 spec §6; plan §4.7 "camera to node /
  * chain step: pan + zoom as ONE spring, 450 ms, bounce 0.1"). Kept apart from
  * `springs`: it is duration-based (`visualDuration` / `bounce`, ζ = 0.9) so

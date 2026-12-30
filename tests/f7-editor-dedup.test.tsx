@@ -12,6 +12,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { forgetUndoneForTesting } from '../src/app/screens/dedup/deckMemory';
+import { editorDrafts } from '../src/app/screens/library/editorDraft';
 import { addToOverlay, TechniqueEditor } from '../src/app/screens/library/TechniqueEditor';
 import { novelNotes } from '../src/shared/dedup';
 import type { TechniqueRow } from '../src/shared/types';
@@ -175,6 +176,8 @@ afterEach(() => {
   merges.failOwn = false;
   // This session's undos are module state: one test's Undo is not the next one's.
   forgetUndoneForTesting();
+  // Nor are the changes it left unsaved (in plain node, kept in the module).
+  editorDrafts.set([]);
 });
 
 const noop = (): void => undefined;
@@ -319,7 +322,7 @@ describe('"Add to it instead", live (fake DOM)', () => {
       await act(async () => {
         (reactProps(button('Add to it instead'))['onClick'] as () => void)();
       });
-      const status = els().find((e) => (e.getAttribute('class') ?? '') === 'dd-status');
+      const status = els().find((e) => (e.getAttribute('class') ?? '').startsWith('dd-status'));
       expect(status?.textContent).toBe('Added 1 new line. Save to keep the changes.');
       const name = els().find((e) => e.getAttribute('aria-label') === 'Technique name');
       expect(name !== undefined ? reactProps(name)['value'] : undefined).toBe('Knee Slide');

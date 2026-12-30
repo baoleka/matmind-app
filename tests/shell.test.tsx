@@ -76,6 +76,16 @@ describe('routes.tsx: every route element in its page crossfade (VT-1, VT-2)', (
     );
   });
 
+  it('the tabs’ code is loaded ahead by the very loaders their routes use', () => {
+    const ahead = /const TABS_AHEAD = \[([^\]]*)\];/.exec(src)?.[1]?.split(/,\s*/) ?? [];
+    expect(ahead).toEqual(['review', 'library', 'capture']);
+    for (const load of ahead) {
+      expect(src).toMatch(new RegExp(`const ${load} = \\(\\) => import\\('\\./screens/${load}/`));
+      expect(src).toContain(`lazy(${load});`);
+    }
+    expect(src).toContain('useEffect(() => loadAhead(TABS_AHEAD), []);');
+  });
+
   it('page() emits exactly one host around the screen, and the host has no layout of its own', () => {
     expect(renderToStaticMarkup(page(<p>x</p>))).toBe('<div class="k-page"><p>x</p></div>');
     // A catch-all redirect renders nothing inside the host.
@@ -416,7 +426,8 @@ describe('TechniqueScreen back → useSmartBack (§4.5 B-1)', () => {
 describe('ShortcutsSheet', () => {
   it('groups every shortcut once, in scope order', () => {
     const groups = shortcutGroups();
-    // Capture's Ctrl / ⌘ + Enter (P4-T6, C-3) is the one screen-scoped binding.
+    // Screen-scoped: Capture's and the editors' Ctrl / ⌘ + Enter, the search's
+    // arrows, the rules drill's digits.
     expect(groups.map((g) => g.scope)).toEqual(['global', 'graph', 'review', 'screen']);
     expect(groups.flatMap((g) => g.items)).toHaveLength(SHORTCUTS.length);
   });

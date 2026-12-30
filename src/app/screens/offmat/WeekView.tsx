@@ -13,6 +13,7 @@ import type { ProfileBelt } from '../../../shared/offmatEntry';
 import {
   beltTapes,
   essentials,
+  lastForce,
   LOAD_ALERT_RATIO,
   loadAlert,
   nextSession,
@@ -32,6 +33,7 @@ import {
   type WeekContext,
 } from '../../../shared/offmatWeek';
 import { setOffmatEntries } from '../../db/offmat';
+import { haptic } from '../../pwa/haptics';
 import { Check, ChevronLeft, ChevronRight, Icon } from '../../ui/icons';
 import { Button } from '../../ui/kit/Button';
 import { Callout } from '../../ui/kit/Callout';
@@ -106,7 +108,10 @@ function WeekNav({
         type="button"
         className="k-iconbtn"
         aria-label={COPY.previousWeek}
-        onClick={() => onWeek(addDays(monday, -7))}
+        onClick={() => {
+          haptic('tick');
+          onWeek(addDays(monday, -7));
+        }}
       >
         <Icon icon={ChevronLeft} size={24} />
       </button>
@@ -136,7 +141,10 @@ function WeekNav({
         type="button"
         className="k-iconbtn"
         aria-label={COPY.nextWeek}
-        onClick={() => onWeek(addDays(monday, 7))}
+        onClick={() => {
+          haptic('tick');
+          onWeek(addDays(monday, 7));
+        }}
       >
         <Icon icon={ChevronRight} size={24} />
       </button>
@@ -252,7 +260,10 @@ function Essentials({
               <button
                 type="button"
                 className={e.done ? 'om-ess__item is-done' : 'om-ess__item'}
-                onClick={() => onGo(e)}
+                onClick={() => {
+                  haptic('tick');
+                  onGo(e);
+                }}
               >
                 <span className="om-ess__tick" aria-hidden="true">
                   {e.done && <Icon icon={Check} size={16} />}
@@ -559,6 +570,7 @@ function WeekBody({
       : undefined;
   const lead = pinned === undefined ? nextSession(ctx, todayKey) : pinned;
   const others = ctx.ordered.filter((s) => s !== lead);
+  const lastReps = lastForce(data, monday);
 
   const card = (s: PlannedSession): ReactNode => {
     const key = cardKey(monday, s.session.id);
@@ -574,7 +586,7 @@ function WeekBody({
         lead={isLead}
         onWhy={onWhy}
         onStartTimer={onStartTimer}
-        log={<SessionLog monday={monday} session={s} log={ctx.log} />}
+        log={<SessionLog monday={monday} session={s} log={ctx.log} lastReps={lastReps} />}
       />
     );
   };

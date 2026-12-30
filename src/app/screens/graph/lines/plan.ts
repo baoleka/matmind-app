@@ -11,8 +11,8 @@
  */
 import type { Rect, XY } from '../geometry';
 import { FAR_ZOOM, FIT_MARGIN, MIN_ZOOM, STATION } from '../layout/grid';
-import { nameBox, nameSize, type NamedStation, type Side } from './names';
-import { placeNames } from './placeNames';
+import { nameBox, nameSize, type NamedStation, type Place } from './names';
+import { placeCounts, placeNames, type NamesInput } from './placeNames';
 import { routeLines, type Line, type Link } from './router';
 
 /** The free part of the screen, in px, and the names' size there. */
@@ -39,8 +39,8 @@ export interface OpenPlanInput extends ClosedPlanInput {
 
 export interface Plan {
   lines: readonly Line[];
-  /** Station id → the side of its name on the overview. */
-  sides: readonly (readonly [string, Side])[];
+  /** Station id → the side of its name on the overview, and its count's corner. */
+  sides: readonly (readonly [string, Place])[];
 }
 
 /**
@@ -83,28 +83,34 @@ export function fitOf(
 export function planClosed({ stations, links, stage }: ClosedPlanInput): Plan {
   if (stations.length === 0) return { lines: [], sides: [] };
   const { zoom, bounds } = fitOf(stations, stage);
-  const place = (lines: readonly Line[]): Map<string, Side> =>
-    placeNames({ stations, lines: lines.map((line) => line.points), zoom, px: stage.px, bounds });
+  const over = (lines: readonly Line[]): NamesInput => ({
+    stations,
+    lines: lines.map((line) => line.points),
+    zoom,
+    px: stage.px,
+    bounds,
+  });
   const now = routeLines({ stations, links, passes: 2 });
-  const first = place(now);
+  const first = placeNames(over(now));
   const names = stations.map((s) =>
     nameBox(s, nameSize(s.name, stage.px), first.get(s.id) ?? 'b', zoom),
   );
   const lines = routeLines({ stations, links, names, now, passes: 1 });
-  return { lines, sides: [...place(lines)] };
+  const asked = over(lines);
+  return { lines, sides: [...placeCounts(asked, placeNames(asked))] };
 }
 
 export function planOpen(input: OpenPlanInput): Plan {
   const { stations, links, stage, strips, beads, fixed } = input;
   const lines = routeLines({ stations, links, strips, fixed, passes: 2 });
   const { zoom, bounds } = fitOf(stations, stage, beads);
-  const sides = placeNames({
+  const asked: NamesInput = {
     stations,
     lines: [...fixed, ...lines].map((line) => line.points),
     zoom,
     px: stage.px,
     bounds,
     blocks: beads,
-  });
-  return { lines, sides: [...sides] };
+  };
+  return { lines, sides: [...placeCounts(asked, placeNames(asked))] };
 }

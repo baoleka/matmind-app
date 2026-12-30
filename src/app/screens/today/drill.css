@@ -40,6 +40,11 @@
   gap: var(--sp-1) var(--sp-5);
 }
 
+.td-drill:active .td-drill__name {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
 @media (hover: hover) {
   .td-drill__name {
     text-decoration: underline;

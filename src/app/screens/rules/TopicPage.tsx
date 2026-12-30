@@ -8,7 +8,7 @@
  * your division, one at a time, recorded like the drill's (retrieval right
  * after reading, then spaced by the drill).
  */
-import { useId, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { DEFAULT_BELT } from '../../../shared/offmatEntry';
 import { appliesTo, bucketFor, itemBuckets } from '../../../shared/rules/division';
 import { ENTANGLEMENT_ROWS } from '../../../shared/rules/entanglements';
@@ -16,7 +16,7 @@ import { EXPLAINER_TOPICS, type ExplainerTopic } from '../../../shared/rules/cur
 import { itemRev } from '../../../shared/rules/itemRevs';
 import { gradedConsequence } from '../../../shared/rules/legality';
 import { buildRuleItems, type RuleItem } from '../../../shared/rules/questions';
-import type { Attire, RulesProfile } from '../../../shared/rules/types';
+import type { Attire, OrgId, RulesProfile } from '../../../shared/rules/types';
 import { recordRuleAnswer } from '../../db/rules';
 import { Badge } from '../../ui/kit/Badge';
 import { Button } from '../../ui/kit/Button';
@@ -70,6 +70,11 @@ export function checkItems(
     .sort((a, b) => rank(a.item) - rank(b.item) || a.i - b.i)
     .slice(0, CHECK_MAX)
     .map(({ item }) => item);
+}
+
+/** Whose rule it is, then its title — once: most titles open with the federation's name. */
+export function ruleTitle(org: OrgId | null, title: string): string {
+  return org === null || title.startsWith(ORG_NAME[org]) ? title : `${ORG_NAME[org]} — ${title}`;
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -160,7 +165,7 @@ function WhoItAppliesTo({
   return (
     <>
       <AttireSwitch value={attire} onChange={onAttire} />
-      <ul className="ru-cani">
+      <ul className="k-card ru-cani">
         {techs.map((tech) => (
           <li key={tech} className="ru-cani__row">
             <p className="ru-cani__name">{TECH_NAME[tech]}</p>
@@ -184,6 +189,19 @@ function WhoItAppliesTo({
   );
 }
 
+/** The score, in the last question's place and with the focus it had (as the drill's summary). */
+function CheckDone({ right, of }: { right: number; of: number }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  useEffect(() => ref.current?.focus(), []);
+  return (
+    <Card className="ru-card">
+      <p className="ru-fact" ref={ref} tabIndex={-1}>
+        {COPY.checkDone(right, of)}
+      </p>
+    </Card>
+  );
+}
+
 /**
  * The topic's own questions, one at a time. No "Learn more": every one of
  * them is taught on this very page (review s36). Keyed by its topic (the
@@ -194,13 +212,7 @@ function CheckYourself({ items }: { items: readonly RuleItem[] }) {
   const [right, setRight] = useState(0);
   const item = items[index];
   if (items.length === 0) return null;
-  if (item === undefined) {
-    return (
-      <Card className="ru-card">
-        <p className="ru-fact">{COPY.checkDone(right, items.length)}</p>
-      </Card>
-    );
-  }
+  if (item === undefined) return <CheckDone right={right} of={items.length} />;
   return (
     <>
       <p className="ru-hint" aria-live="polite">
@@ -252,9 +264,7 @@ export function TopicPage({ topic, data, year, attire, onAttire, onNavigate }: T
       <Section title={COPY.theRule}>
         {ex.rules.map((rule) => (
           <Card key={`${rule.org ?? 'all'}.${rule.title}`} className="ru-card">
-            <h3 className="ru-card__title">
-              {rule.org === null ? rule.title : `${ORG_NAME[rule.org]} — ${rule.title}`}
-            </h3>
+            <h3 className="ru-card__title">{ruleTitle(rule.org, rule.title)}</h3>
             <ol className="ru-steps">
               {rule.steps.map((step) => (
                 <li key={step}>{step}</li>

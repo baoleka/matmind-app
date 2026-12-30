@@ -14,9 +14,11 @@ export const INBOX_COPY = {
 
   // ── The list ──
   ready: 'Ready to file',
+  /** Its read goes on without the note being open. */
+  reading: 'The AI is reading it…',
   emptyTitle: 'Nothing to file',
   empty:
-    'Write what you learned after training, share text from another app, or import a file (.md, .txt or .docx). It waits here until you file it.',
+    'Write what you learned after training, share text from another app, or import a file (.md,\u00a0.txt or\u00a0.docx). It waits here until you file it.',
   capture: 'Go to Capture',
 
   // ── A note you discarded ──
@@ -83,6 +85,7 @@ export const INBOX_COPY = {
   changes: (what: string): string => `Changes ${what}`,
   whenHint: 'What you see just before it.',
   apply: 'Apply',
+  nothingToApply: 'Nothing new to apply',
   applyFailed: 'That did not apply, and nothing was changed. Try again.',
 
   // ── After it is applied ──

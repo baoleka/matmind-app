@@ -47,6 +47,8 @@ import {
 } from '../../db/offmat';
 import { COMP_TYPE_RULES } from '../../../shared/rules/compTypes';
 import type { OrgId } from '../../../shared/rules/types';
+import { haptic } from '../../pwa/haptics';
+import { ChevronDown, Icon } from '../../ui/icons';
 import { Badge, type BadgeVariant } from '../../ui/kit/Badge';
 import { Button } from '../../ui/kit/Button';
 import { ConfirmButton } from '../../ui/kit/ConfirmButton';
@@ -64,7 +66,7 @@ import {
 } from './OffmatFields';
 import { OFFMAT_COMPETE_COPY as COPY } from './offmatCopy';
 import { dateLong, formatNumber } from './offmatFormat';
-import { revealById } from './offmatReveal';
+import { revealById, revealCard } from './offmatReveal';
 import { runOffmatWrite } from './offmatWrite';
 import {
   COMP_CHECK_ITEM,
@@ -101,6 +103,11 @@ const GROUP_TITLE: Readonly<Record<ChecklistPhase, string>> = {
 
 const compName = (comp: Competition): string => comp.name ?? COMP_TYPE_LABEL[comp.type];
 
+/** The titles a tap here brings into view: the competition shown, its form, a new one's. */
+const SHOWN_ID = 'om-cd-name';
+const EDIT_ID = 'om-cf-edit';
+const NEW_ID = 'om-cf-new';
+
 // ─── The form ────────────────────────────────────────────────────────────────
 
 function CompForm({
@@ -135,7 +142,7 @@ function CompForm({
   /** A save in flight: a second submit adds no second competition (review s5). */
   const [saving, setSaving] = useState(false);
   const typeButtons = useRef<(HTMLButtonElement | null)[]>([]);
-  const titleId = comp === null ? 'om-cf-new' : 'om-cf-edit';
+  const titleId = comp === null ? NEW_ID : EDIT_ID;
   const min = addDays(todayKey, -7);
 
   const submit = (e: FormEvent): void => {
@@ -180,7 +187,7 @@ function CompForm({
 
   return (
     <section className="k-card om-card" aria-labelledby={titleId}>
-      <h3 className="om-card__title" id={titleId}>
+      <h3 className="om-card__title" id={titleId} tabIndex={-1}>
         {comp === null ? COPY.formNew : COPY.formEdit}
       </h3>
       {comp === null && <p className="om-card__hint">{COPY.formHint}</p>}
@@ -235,7 +242,10 @@ function CompForm({
                 aria-checked={type === id}
                 tabIndex={type === id ? 0 : -1}
                 className={type === id ? 'om-choice is-on' : 'om-choice'}
-                onClick={() => setType(id)}
+                onClick={() => {
+                  haptic('tick');
+                  setType(id);
+                }}
               >
                 {COMP_TYPE_LABEL[id]}
               </button>
@@ -305,11 +315,11 @@ function CountdownCard({
     );
   };
   return (
-    <section className="k-card om-card om-cd" aria-labelledby="om-cd-name">
+    <section className="k-card om-card om-cd" aria-labelledby={SHOWN_ID}>
       <div className="om-cd__head">
         <p className="om-cd__days">{past ? COPY.over : COPY.countdown(days)}</p>
         <div className="om-cd__info">
-          <h3 className="om-card__title" id="om-cd-name">
+          <h3 className="om-card__title" id={SHOWN_ID} tabIndex={-1}>
             {compName(comp)}
           </h3>
           <p className="om-card__hint">{COPY.meta(COMP_TYPE_LABEL[comp.type], dateLong(date))}</p>
@@ -400,6 +410,7 @@ function CheckItem({ scope, id, done }: { scope: string; id: CompCheckId; done: 
         className="om-check__box"
         checked={on.value}
         onChange={(e) => {
+          haptic('tick');
           const next = e.target.checked;
           on.run(next, () =>
             setOffmatEntries([{ scope, key: `check.${id}`, value: next ? true : null }]),
@@ -420,12 +431,13 @@ function ChecklistCard({ comp, todayKey }: { comp: Competition; todayKey: string
       </h3>
       {groups.map((g) => (
         <details key={g.phase} className="om-acc" open={g.current}>
-          <summary>
-            <span className="om-acc__title">
+          <summary className="k-disc__head">
+            <span className="k-disc__label om-acc__title">
               {GROUP_TITLE[g.phase]}
               {g.current && <Badge variant="info">{COPY.now}</Badge>}
             </span>
-            <span className="om-acc__count k-num">{COPY.checked(g.done, g.items.length)}</span>
+            <span className="k-disc__meta">{COPY.checked(g.done, g.items.length)}</span>
+            <Icon icon={ChevronDown} size={20} className="k-disc__chevron" />
           </summary>
           <ul className="om-checks">
             {g.items.map((item) => (
@@ -740,10 +752,24 @@ export function CompeteView({
   const others = current.filter((c) => c !== shown);
   const landing = adding !== null && shown === null && mode === 'view';
 
+  // What the last tap put at the top, often from far down the page: brought
+  // into view, with the focus, once it is there (a competition just added is
+  // not until the query has read it).
+  const coming = useRef<string | null>(null);
+  useEffect(() => {
+    if (coming.current === null || adding !== null) return;
+    revealCard(coming.current);
+    coming.current = null;
+  });
+  const go = (to: 'view' | 'edit' | 'new'): void => {
+    coming.current = to === 'view' ? SHOWN_ID : to === 'edit' ? EDIT_ID : NEW_ID;
+    setMode(to);
+  };
+
   const saved = (scope: string, added: boolean): void => {
     setPicked(scope);
     if (added) setAdding(scope);
-    setMode('view');
+    go('view');
   };
 
   let main = null;
@@ -754,7 +780,7 @@ export function CompeteView({
         comp={null}
         todayKey={todayKey}
         onSaved={saved}
-        onCancel={shown === null ? undefined : () => setMode('view')}
+        onCancel={shown === null ? undefined : () => go('view')}
       />
     );
   } else if (mode === 'edit' && shown !== null) {
@@ -764,7 +790,7 @@ export function CompeteView({
         comp={shown}
         todayKey={todayKey}
         onSaved={saved}
-        onCancel={() => setMode('view')}
+        onCancel={() => go('view')}
         onGone={() => {
           setPicked(null);
           setMode('view');
@@ -779,7 +805,7 @@ export function CompeteView({
         key={shown.scope}
         comp={shown}
         todayKey={todayKey}
-        onEdit={() => setMode('edit')}
+        onEdit={() => go('edit')}
         onGone={() => setPicked(null)}
         onRules={onRules}
       />
@@ -803,12 +829,12 @@ export function CompeteView({
               todayKey={todayKey}
               onShow={(scope) => {
                 setPicked(scope);
-                setMode('view');
+                go('view');
               }}
             />
           )}
           <div>
-            <Button variant="ghost" onClick={() => setMode('new')}>
+            <Button variant="ghost" onClick={() => go('new')}>
               {COPY.addAnother}
             </Button>
           </div>

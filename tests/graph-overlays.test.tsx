@@ -746,7 +746,7 @@ describe('the chips under the toolbar', () => {
     expect(render(<ChipRow view={view} onHeight={() => {}} />, ui())).toBe('');
   });
 
-  it('a cross takes its filter off, a chip of the trail opens its thing; nothing animates', () => {
+  it('a cross takes its filter off, a chip of the trail opens its thing; only a press moves', () => {
     const cleared: string[] = [];
     const picked: string[] = [];
     const tree = ChipRowBody({
@@ -758,7 +758,8 @@ describe('the chips under the toolbar', () => {
     for (const b of elements(tree).filter((el) => el.type === 'button')) call(b, 'onClick');
     expect(cleared).toEqual(['type:sweep']);
     expect(picked).toEqual(history.slice(0, 4));
-    expect(block('.g-chip')).not.toMatch(/transition|animation/);
+    expect(block('.g-chip')).toContain('transition: transform var(--dur-fast) var(--ease-out);');
+    expect(block('.g-chip')).not.toMatch(/animation|transition:(?! transform )/);
     // Names are whole: the row scrolls, no chip is cut.
     expect(block('.g-chips')).toMatch(/overflow-x:\s*auto/);
     expect(block('.g-chip')).toMatch(/white-space:\s*nowrap/);
@@ -962,7 +963,9 @@ describe('graph-nav.css', () => {
   });
 
   it('animates one thing, the card that comes; at once under reduced motion', () => {
-    expect(NAV_CSS).not.toMatch(/\btransition\s*:/);
+    // What a finger holds down gives (SPEC §8 "Press"); nothing else has a transition.
+    const moves = [...NAV_CSS.matchAll(/\btransition\s*:\s*([^;]+);/g)].map((m) => m[1]);
+    expect(new Set(moves)).toEqual(new Set(['transform var(--dur-fast) var(--ease-out)']));
     expect([...NAV_CSS.matchAll(/\banimation\s*:\s*([^;]+);/g)].map((m) => m[1])).toEqual([
       'g-rise var(--dur-fast) var(--ease-out)',
     ]);

@@ -44,5 +44,10 @@ export const CAPTURE_COPY = {
   attachTitle: 'Attach video',
   attachSearch: 'Search positions and techniques',
   attachNone: 'No position or technique by that name.',
+  attachNear: 'No position or technique by that name. Close to it:',
+  /** Under the list, when it stops before the end of the deck. */
+  attachMore: (n: number) => `${n} more. Search to see the rest.`,
+  /** The same with words in the field. */
+  attachMoreFound: (n: number) => `${n} more. Add a word to see the rest.`,
   attachEmpty: 'There is nothing to attach it to yet. Save the link to your inbox for now.',
 } as const;

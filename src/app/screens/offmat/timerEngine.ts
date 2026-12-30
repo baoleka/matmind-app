@@ -322,6 +322,24 @@ export function initialState(segments: Segment[]): TimerState {
   };
 }
 
+/**
+ * A run taken up again: paused at `at.index`, or at its end when that is past
+ * the last step. Null when the programme has no such step.
+ */
+export function pausedAt(
+  segments: Segment[],
+  at: { index: number; segAcc: number; totalAcc: number },
+): TimerState | null {
+  if (at.index > segments.length) return null;
+  return {
+    ...initialState(segments),
+    index: at.index,
+    status: at.index === segments.length ? 'done' : 'paused',
+    segAcc: at.segAcc,
+    totalAcc: at.totalAcc,
+  };
+}
+
 const since = (start: number | null, now: number): number =>
   start === null ? 0 : Math.max(0, now - start);
 

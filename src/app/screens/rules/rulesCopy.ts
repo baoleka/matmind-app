@@ -69,6 +69,7 @@ export const RULES_COPY = {
   match: 'Match',
   sections: 'Sections',
   matchLength: 'Match length',
+  matchLengths: 'Match length, in minutes',
   minutes: (n: number) => countNoun(n, 'minute'),
   noPointsFirst: (n: number) => `the first ${n} min score no points`,
   overtime: (n: number) => `overtime ${n} min if needed`,

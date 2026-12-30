@@ -94,16 +94,30 @@ describe('the g chord', () => {
 
   it('SHORTCUTS has no duplicate keys within a scope, and every scope has a label', () => {
     for (const scope of Object.keys(SCOPE_LABELS)) {
-      const keys = SHORTCUTS.filter((s) => s.scope === scope).map((s) => s.keys);
-      expect(new Set(keys).size, scope).toBe(keys.length);
+      const rows = SHORTCUTS.filter((s) => s.scope === scope);
+      // One surface at a time, except `screen`: each of its rows is another
+      // screen's, and Capture and the editors share the chord (2026-12-29).
+      const keys = rows.map((s) => (scope === 'screen' ? `${s.label}: ${s.keys}` : s.keys));
+      expect(new Set(keys).size, scope).toBe(rows.length);
+      // The sheet keys its rows by their label.
+      expect(new Set(rows.map((s) => s.label)).size, scope).toBe(rows.length);
     }
-    // Across scopes two rows repeat: `/` searches everything, and the map when
-    // it is the graph's; the graph's recall card and Review both take 0–5
-    // (each scope is its own list in the sheet, keyed by row).
+    // Across scopes: `/` searches everything, and the map when it is the
+    // graph's; Ctrl / ⌘ + Enter is the main button of whatever you are typing;
+    // the graph's recall card and Review both take 0–5 (each scope is its own
+    // list in the sheet).
     const all = SHORTCUTS.map((s) => s.keys);
+    const chord = 'Control+Enter / Meta+Enter';
     expect(all.filter((keys, i) => all.indexOf(keys) !== i)).toEqual([
       '/',
       '0 / 1 / 2 / 3 / 4 / 5',
+      chord,
+      chord,
+    ]);
+    expect(SHORTCUTS.filter((s) => s.keys === chord).map((s) => `${s.scope}: ${s.label}`)).toEqual([
+      'review: Typed recall: check it, or reveal',
+      'screen: Capture: save the draft',
+      'screen: Card or position editor: save',
     ]);
     for (const s of SHORTCUTS) expect(SCOPE_LABELS[s.scope]).toBeTruthy();
   });

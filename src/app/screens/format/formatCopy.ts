@@ -89,13 +89,13 @@ export const FORMAT_COPY = {
     'A note in your Inbox may go into this card, so Fix all leaves it out. Apply the note first, or fix this card anyway.',
   errorFixStale: 'Not fixed: the card changed since the check. Check again.',
   errorFixWords:
-    "Not fixed: the AI's version changed a word, so nothing was written. Try again, or edit the card.",
+    'Not fixed: the AI’s version changed a word, so nothing was written. Try again, or edit the card.',
   errorFixShape:
     'Not fixed: the AI’s version kept your words but not their shape (a title, a bold or a step), so nothing was written. Try again, or edit the card.',
-  errorFixNoGain: "Not fixed: the AI's version did not apply the advice. Edit the card by hand.",
+  errorFixNoGain: 'Not fixed: the AI’s version did not apply the advice. Edit the card by hand.',
   errorFixUndo: 'Not undone: the card changed since it was fixed, and that change stands.',
   errorFixRefusal: 'Not fixed: the AI declined this card. Edit it by hand.',
-  errorFixCutOff: "Not fixed: the AI's answer was cut off. Try again.",
+  errorFixCutOff: 'Not fixed: the AI’s answer was cut off. Try again.',
   errorFixUnreachable: 'Not fixed: no answer from the AI. Try again later.',
   announceFixing: (name: string): string => `Fixing ${name} with AI…`,
   announceFixed: (n: number): string => `${countNoun(n, 'card')} fixed with AI`,

@@ -6,7 +6,8 @@
  * buttons pressed for real against the reducer, and what the camera and the
  * notices keep clear of.
  */
-import { act } from 'react';
+import { readFileSync } from 'node:fs';
+import { act, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   DOCK_PX,
@@ -34,18 +35,25 @@ import { UNDER_ROW_PX } from '../src/app/screens/graph/overlays/rowHeight';
 import { getHover, resetHover, setHint } from '../src/app/screens/graph/overlays/hoverStore';
 import {
   LeadsTo,
+  PositionCardBody,
   PositionPanel,
   cardActions,
   destinationLabel,
   positionCard,
 } from '../src/app/screens/graph/overlays/PositionCard';
 import { useGraphUi } from '../src/app/screens/graph/useGraphStore';
-import { FakeElement } from './helpers/fakeDom';
+import { cascadedValue, type ElementModel } from './helpers/cssCascade';
+import { reactProps, FakeElement } from './helpers/fakeDom';
 import { reviewed, seedTechnique, seedView, T0, withSrs } from './helpers/graphHarness';
 import { SCREENS, firstLayout, landedOn } from './helpers/mapFixture';
 import { after, count, liveMap, renderMap } from './helpers/mapRender';
 
 vi.mock('../src/app/pwa/haptics', () => ({ haptic: vi.fn() }));
+
+const NAV_CSS = readFileSync(
+  new URL('../src/app/screens/graph/graph-nav.css', import.meta.url),
+  'utf8',
+);
 
 const view = seedView();
 const layout = firstLayout(view);
@@ -540,6 +548,56 @@ describe('positionCard: the position in hand', () => {
     expect(html).toContain('role="group" aria-label="Leads to"');
     expect(count(html, 'class="g-to"')).toBe(to.length);
     expect(renderMap(<LeadsTo destinations={[]} onGo={() => undefined} />, phone(), view)).toBe('');
+  });
+
+  it('the next station’s "Leads to" starts at its beginning, wherever this one had been moved to', async () => {
+    // The two rows were one element: a chip far down the first one opened the
+    // second one at the same place, past its own first chips.
+    function Card() {
+      const [id, setId] = useState(HGB);
+      return (
+        <>
+          <button type="button" data-next onClick={() => setId('single_leg_x')} />
+          <PositionCardBody
+            card={positionCard({ focus: null }, view, id)}
+            arranging={false}
+            dispatch={() => undefined}
+          />
+        </>
+      );
+    }
+    const map = await liveMap(<Card />, phone(), view);
+    try {
+      const row = (): FakeElement | null => map.container.byClass('g-card__to');
+      const first = row();
+      expect(first).not.toBeNull();
+      const next = map.container.querySelectorAll('[data-next]')[0];
+      if (next === undefined) throw new Error('no way to the next station');
+      act(() => (reactProps(next).onClick as () => void)());
+      expect(row()).not.toBeNull();
+      expect(row()).not.toBe(first);
+    } finally {
+      map.unmount();
+    }
+  });
+
+  it('a phone’s "Leads to" fades where it runs under the card’s edges, a desktop’s wraps instead', () => {
+    const card: ElementModel = { tag: 'div', classes: ['g-dock'] };
+    const row = (parent: ElementModel): ElementModel => ({
+      tag: 'div',
+      classes: ['g-card__to'],
+      parent,
+    });
+    const side: ElementModel = { tag: 'div', classes: ['g-panel-body', 'g-side'] };
+    for (const mask of ['mask-image', '-webkit-mask-image']) {
+      // From nothing at the edge to full where the first chip starts.
+      expect(cascadedValue(NAV_CSS, mask, row(card))?.replace(/\s+/g, ' '), mask).toBe(
+        'linear-gradient( to right, transparent, #000 var(--sp-4), #000 calc(100% - var(--sp-3)), transparent )',
+      );
+      expect(cascadedValue(NAV_CSS, mask, row(side)), mask).toBe('none');
+    }
+    expect(cascadedValue(NAV_CSS, 'padding', row(card))).toBe('6px var(--sp-3) 6px var(--sp-4)');
+    expect(cascadedValue(NAV_CSS, 'flex-wrap', row(side))).toBe('wrap');
   });
 });
 

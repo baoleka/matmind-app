@@ -24,7 +24,7 @@ import { Stack } from '../../ui/kit/Stack';
 import { toast } from '../../ui/kit/Toast';
 import { VIDEO_COPY } from '../../ui/video/videoCopy';
 import { addedMessage } from '../../ui/video/videoUiLogic';
-import { buildAttachCandidates, type AttachCandidate } from './attachLogic';
+import { attachFinder, type AttachCandidate } from './attachLogic';
 import { CAPTURE_COPY } from './captureCopy';
 import './capture.css';
 
@@ -71,10 +71,11 @@ export function AttachVideoSheet({ parsed, title, onClose, onAttached }: AttachV
     return { positions, techniques };
   }, []);
 
-  const candidates = useMemo(
-    () => (rows !== undefined ? buildAttachCandidates(rows.positions, rows.techniques, query) : []),
-    [rows, query],
+  const find = useMemo(
+    () => (rows === undefined ? null : attachFinder(rows.positions, rows.techniques)),
+    [rows],
   );
+  const found = useMemo(() => find?.(query) ?? null, [find, query]);
 
   const attach = (candidate: AttachCandidate): void => {
     haptic('success');
@@ -99,26 +100,42 @@ export function AttachVideoSheet({ parsed, title, onClose, onAttached }: AttachV
     >
       <Stack gap={3}>
         <SearchField label={CAPTURE_COPY.attachSearch} value={query} onChange={setQuery} />
-        {rows === undefined ? (
+        {found === null ? (
           <Spinner />
-        ) : candidates.length === 0 ? (
-          <p className="cp-attach__empty" role="status">
-            {query.trim() === '' ? CAPTURE_COPY.attachEmpty : CAPTURE_COPY.attachNone}
-          </p>
         ) : (
-          <Card padding="none" className="k-list--wrap">
-            {attachRows(candidates).map(({ candidate, secondary }) => (
-              <ListRow
-                key={`${candidate.kind} ${candidate.id}`}
-                onClick={() => attach(candidate)}
-                indent={candidate.kind === 'technique' ? 1 : 0}
-                strong={candidate.kind === 'position'}
-                primary={candidate.name}
-                secondary={secondary}
-                chevron={false}
-              />
-            ))}
-          </Card>
+          <>
+            {(found.rows.length === 0 || found.near) && (
+              <p className="cp-attach__line" role="status">
+                {found.near
+                  ? CAPTURE_COPY.attachNear
+                  : query.trim() === ''
+                    ? CAPTURE_COPY.attachEmpty
+                    : CAPTURE_COPY.attachNone}
+              </p>
+            )}
+            {found.rows.length > 0 && (
+              <Card padding="none" className="k-list--wrap">
+                {attachRows(found.rows).map(({ candidate, secondary }) => (
+                  <ListRow
+                    key={`${candidate.kind} ${candidate.id}`}
+                    onClick={() => attach(candidate)}
+                    indent={candidate.kind === 'technique' ? 1 : 0}
+                    strong={candidate.kind === 'position'}
+                    primary={candidate.name}
+                    secondary={secondary}
+                    chevron={false}
+                  />
+                ))}
+              </Card>
+            )}
+            {found.more > 0 && (
+              <p className="cp-attach__line">
+                {query.trim() === ''
+                  ? CAPTURE_COPY.attachMore(found.more)
+                  : CAPTURE_COPY.attachMoreFound(found.more)}
+              </p>
+            )}
+          </>
         )}
       </Stack>
     </Sheet>

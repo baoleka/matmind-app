@@ -43,6 +43,8 @@
 
 .dd-ask__title {
   margin: 0;
+  /* "Go to the question" brings it to the top: clear of the status bar. */
+  scroll-margin-top: calc(var(--safe-t) + var(--sp-4));
   font-size: var(--fs-title);
   line-height: var(--lh-ui);
   font-weight: 600;
@@ -57,7 +59,7 @@
   color: var(--text-1);
 }
 
-/* Two answers side by side while each keeps 10rem; stacked at larger text. */
+/* Two answers side by side while each keeps 9rem; stacked at larger text. */
 .dd-ask__answers {
   display: flex;
   flex-wrap: wrap;
@@ -66,7 +68,7 @@
 }
 
 .dd-ask__answers > .k-btn {
-  flex: 1 1 10rem;
+  flex: 1 1 9rem;
 }
 
 /* Side by side while each side keeps 14rem (a rem floor: a larger text size
@@ -116,6 +118,11 @@
   margin-block: var(--sp-1);
   font-size: var(--fs-ui);
   line-height: var(--lh-ui);
+}
+
+/* "+ 3 more lines": a full target, the room of a line. */
+.dd-compare__side > .k-link {
+  margin-block: calc(var(--sp-2) * -1);
 }
 
 .dd-compare__lines {

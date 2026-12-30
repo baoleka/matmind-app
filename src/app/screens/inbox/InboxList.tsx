@@ -1,6 +1,7 @@
 /**
  * The Inbox's list (SPEC §7 Inbox): the notes to file, newest first, each by
- * its own first words; what the AI has already read says "Ready to file".
+ * its own first words; what the AI has already read says "Ready to file",
+ * what it is reading now says that.
  * Under them, folded, the notes you discarded, each with its way back.
  */
 import { useRef, useState } from 'react';
@@ -20,6 +21,7 @@ import { discardedOpenHere, keepDiscardedOpenHere } from './discardedFold';
 import { restoreNote } from './inboxActions';
 import { INBOX_COPY } from './inboxCopy';
 import { noteMeta, previewText } from './inboxLogic';
+import { useNoteRead } from './noteReads';
 
 function NoteRow({
   item,
@@ -32,17 +34,20 @@ function NoteRow({
   onOpen: (id: string) => void;
   onRestore?: (id: string) => void;
 }) {
+  const reading = useNoteRead(item.id)?.status === 'reading';
   return (
     <ListRow
       primary={<span className="ib-row__text">{previewText(item.raw_text)}</span>}
       secondary={
         <>
           {noteMeta(item, now)}
-          {item.status === 'proposed' && (
+          {item.status === 'proposed' ? (
             <span className="ib-ready">
               <Icon icon={CircleCheck} size={16} />
               {INBOX_COPY.ready}
             </span>
+          ) : (
+            reading && ` · ${INBOX_COPY.reading}`
           )}
         </>
       }

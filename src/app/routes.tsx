@@ -41,15 +41,22 @@
  * It must not be `display: contents`, because an element without a box
  * cannot be captured.
  */
-import { lazy, ViewTransition, type ReactElement } from 'react';
+import { lazy, useEffect, ViewTransition, type ReactElement } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
 import { PAGE_ENTER, PAGE_EXIT } from './ui/layout/transitions';
+import { loadAhead } from './ui/whenIdle';
+
+const review = () => import('./screens/review/ReviewScreen');
+const library = () => import('./screens/library/LibraryScreen');
+const capture = () => import('./screens/capture/CaptureScreen');
+/** Loaded once the app is idle, so a tab's first opening does not wait for its code. */
+const TABS_AHEAD = [review, library, capture];
 
 const TodayScreen = lazy(() => import('./screens/today/TodayScreen'));
-const ReviewScreen = lazy(() => import('./screens/review/ReviewScreen'));
+const ReviewScreen = lazy(review);
 const TechniqueScreen = lazy(() => import('./screens/technique/TechniqueScreen'));
-const LibraryScreen = lazy(() => import('./screens/library/LibraryScreen'));
-const CaptureScreen = lazy(() => import('./screens/capture/CaptureScreen'));
+const LibraryScreen = lazy(library);
+const CaptureScreen = lazy(capture);
 const InboxScreen = lazy(() => import('./screens/inbox/InboxScreen'));
 const RehearseScreen = lazy(() => import('./screens/rehearse/RehearseScreen'));
 const SettingsScreen = lazy(() => import('./screens/settings/SettingsScreen'));
@@ -78,6 +85,7 @@ export const page = (el: ReactElement) => (
 );
 
 export function AppRoutes() {
+  useEffect(() => loadAhead(TABS_AHEAD), []);
   return (
     <Routes>
       <Route path="/" element={page(<TodayScreen />)} />

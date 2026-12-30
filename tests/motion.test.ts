@@ -138,6 +138,34 @@ describe('no inline spring literal under src (motion.ts is the only source)', ()
   });
 });
 
+describe('the spinner waits before it shows (2026-12-29)', () => {
+  it('a read shorter than 200 ms shows nothing; the wrapper fades in, the disc only turns', () => {
+    const wrapper = /\n\.k-spinner \{([\s\S]*?)\}/.exec(TOKENS_CSS)?.[1] ?? '';
+    expect(wrapper).toContain(
+      'animation: k-spinner-in var(--dur-base) var(--ease-out) 200ms both;',
+    );
+    expect(TOKENS_CSS).toMatch(/@keyframes k-spinner-in \{\s*from \{\s*opacity: 0;/);
+    // A button's own (Spinner inline) has no wrapper: it answers the tap at once.
+    const disc = /\n\.k-spinner__disc \{([\s\S]*?)\}/.exec(TOKENS_CSS)?.[1] ?? '';
+    expect(disc).toContain('animation: k-spin 0.8s linear infinite;');
+  });
+
+  it('one status a wait: the spinner says what loads, and stands in no other', () => {
+    for (const file of walk(SRC_DIR).filter((path) => path.endsWith('.tsx'))) {
+      expect(readFileSync(file, 'utf8'), file).not.toMatch(/role="status"[^>]*>\s*<Spinner/);
+    }
+    for (const file of [
+      'screens/offmat/OffmatScreen.tsx',
+      'screens/rules/RulesScreen.tsx',
+      'screens/library/LibraryResults.tsx',
+      'search/SearchSheet.tsx',
+    ]) {
+      const source = readFileSync(join(SRC_DIR, 'app', file), 'utf8');
+      expect(source, file).toMatch(/<Spinner label=\{(?:SEARCH_)?COPY\.loading\} \/>/);
+    }
+  });
+});
+
 describe('reduced motion wiring', () => {
   it('tokens.css keys :root[data-reduced-motion] on the same overrides as the media query', () => {
     const block = /:root\[data-reduced-motion\]\s*\{([\s\S]*?)\}/.exec(TOKENS_CSS)?.[1] ?? '';

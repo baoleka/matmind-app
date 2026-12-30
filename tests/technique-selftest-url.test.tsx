@@ -39,7 +39,7 @@ import { techniqueSelfTestPath, withoutSelfTest } from '../src/app/nav';
 import { sheetHistoryState } from '../src/app/ui/kit/Sheet';
 import { ScrollRestore } from '../src/app/ui/layout/ScrollRestore';
 import type { PositionRow, TechniqueRow } from '../src/shared/types';
-import { installFakeDom, reactProps, type FakeElement } from './helpers/fakeDom';
+import { FakeElement, installFakeDom, reactProps } from './helpers/fakeDom';
 
 const NOW = '2026-10-09T10:00:00.000Z';
 
@@ -167,8 +167,10 @@ beforeEach(() => {
     get state(): unknown {
       return browser.state;
     },
-    replaceState(state: unknown, _unused: string, url: string): void {
+    replaceState(state: unknown, _unused: string, url?: string): void {
       browser.state = state;
+      // The entry's own fields alone (its tab, technique/tabEntry.ts): the URL stays.
+      if (url === undefined) return;
       browser.writes.push({ state, url });
       const next = new URL(url, 'https://matmind.test');
       browser.location = { pathname: next.pathname, search: next.search, hash: next.hash };
@@ -420,9 +422,18 @@ describe('the self-test param after a grade (owner decision 2026-10-09)', () => 
     const view = await mount(['/rehearse', '/technique/ankle_pick']);
     await view.press(view.button('Test yourself'));
     await view.revealAll();
+    const focus = vi.spyOn(FakeElement.prototype, 'focus');
     await view.press(view.gradeButton(3));
     expect(fake.calls).toEqual([{ techniqueId: 'ankle_pick', quality: 3 }]);
     expect(browser.writes).toEqual([]);
+    // The grade row went, and the focus with it: the next test's button takes it.
+    expect(focus.mock.contexts).toEqual([view.button('Test yourself')]);
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    // Stopped by hand, the button pressed is the same one: nothing to move.
+    await view.press(view.button('Test yourself'));
+    await view.press(view.button('Stop test'));
+    expect(focus).toHaveBeenCalledTimes(1);
+    focus.mockRestore();
     await view.unmount();
   });
 

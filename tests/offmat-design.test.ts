@@ -15,7 +15,9 @@
  * - fills: a club block and a session tab stand apart from the cell or card
  *   they sit on (at least 1.5:1, both themes: the tab vanished into a dark
  *   card at 1.00:1) — what they say is their text, held to 4.5:1 above;
- * - belt.css and offmat.css hold no raw colour: tokens, or tokens mixed.
+ * - belt.css and offmat.css hold no raw colour: tokens, or tokens mixed;
+ * - weight and layout: a session's name is its card's heaviest line, the
+ *   timer's settings keep their columns, a fold wears the kit's head.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -23,6 +25,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { contrastRatio, cssColorToLegacy, parseCssColor } from '../src/app/ui/color';
 import { PROFILE_BELTS, type ProfileBelt } from '../src/shared/offmatEntry';
+import { cascadedValue, type ElementModel } from './helpers/cssCascade';
 import { code } from './helpers/staticImports';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -218,5 +221,64 @@ describe('the belt and the off-mat styles take their colours from tokens', () =>
         .filter((line) => literal.test(line));
     expect(lines(BELT_CSS, 'belt.css')).toEqual([]);
     expect(lines(OFFMAT_CSS, 'offmat.css')).toEqual([]);
+  });
+});
+
+describe('weight and layout (2026-12-29)', () => {
+  const css = (prop: string, el: ElementModel): string | null =>
+    cascadedValue(OFFMAT_CSS, prop, el);
+  const span = (cls: string, parent?: ElementModel): ElementModel => ({
+    tag: 'span',
+    classes: [cls],
+    ...(parent === undefined ? {} : { parent }),
+  });
+
+  it('a session’s name is the heaviest line of its card: its date had the head’s own bold', () => {
+    const head: ElementModel = { tag: 'h3', classes: ['om-sess__heading'] };
+    const toggle: ElementModel = { tag: 'button', classes: ['om-sess__toggle'], parent: head };
+    expect(css('font-weight', span('om-sess__title', toggle))).toBe('600');
+    expect(css('font-weight', span('om-sess__meta', toggle))).toBe('400');
+  });
+
+  it('the timer’s settings keep two columns, whatever a value needs', () => {
+    const grid: ElementModel = { tag: 'div', classes: ['om-tweaks'] };
+    expect(css('display', grid)).toBe('grid');
+    // Two abreast in the 326 px of a 390 px phone's card, one at 360 (as before).
+    const rem = Number(
+      /minmax\(min\(([\d.]+)rem, 100%\), 1fr\)/.exec(css('grid-template-columns', grid) ?? '')?.[1],
+    );
+    expect(2 * rem * 16 + 8).toBeLessThanOrEqual(326);
+    expect(css('gap', grid)).toBe('var(--sp-3) var(--sp-2)');
+    // "10:00" fits in the room of "4": its + stays under the others.
+    const value = span('om-stepper__value', grid);
+    expect(css('min-width', value)).toBe('3.375rem');
+    // Two 48 px buttons, the value and the two gaps fit in the column.
+    expect(2 * 48 + 3.375 * 16 + 2 * 4).toBeLessThanOrEqual(rem * 16);
+  });
+
+  it('a club session’s box shows, with its name inside it', () => {
+    const box: ElementModel = { tag: 'fieldset', classes: ['k-box', 'om-slot'] };
+    // The kit's box, one step off the sheet: its own fill was the sheet's.
+    expect(css('background', box)).toBeNull();
+    const legend: ElementModel = { tag: 'legend', classes: ['om-slot__legend'], parent: box };
+    expect(css('float', legend)).toBe('left');
+    expect(css('padding', legend)).toBe('0');
+  });
+
+  it('the view’s title has no margins of the browser’s, and a fold turns the kit’s chevron', () => {
+    expect(css('margin', { tag: 'h2', classes: ['om-view-title'] })).toBe('0');
+    const chevron = (details: ElementModel): string | null => {
+      const head: ElementModel = { tag: 'summary', classes: ['k-disc__head'], parent: details };
+      return cascadedValue(TOKENS, 'transform', {
+        tag: 'svg',
+        classes: ['lucide', 'k-disc__chevron'],
+        parent: head,
+      });
+    };
+    expect(chevron({ tag: 'details', classes: ['om-acc'] })).toBeNull();
+    expect(chevron({ tag: 'details', classes: ['om-acc'], attrs: { open: '' } })).toBe(
+      'rotate(180deg)',
+    );
+    expect(TOKENS).toMatch(/\.k-disc__head::-webkit-details-marker \{\s*display: none;/);
   });
 });

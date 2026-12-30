@@ -410,14 +410,34 @@ describe('keyboard guards', () => {
     expect(quizHidesAnswer(asking, { type: 'quiz/next' }, view)).toBe(false);
   });
 
-  it('announce: position and technique lines for the live region', () => {
+  it('announce: position and technique lines for the live region, with what is due', () => {
     const idle = { ...INITIAL, expanded: new Set<string>() };
     expect(announce(view, { ...idle, selected: null })).toBe('');
     const pos = view.nodes.get('half_guard_bottom');
+    const children = pos?.children ?? [];
+    // As many as its badge says: a card never reviewed is due.
+    const isDue = (id: string): boolean => view.nodes.get(id)?.srs?.dueToday === true;
+    const due = children.filter(isDue).length;
+    expect(due).toBeGreaterThan(0);
     expect(announce(view, { ...idle, selected: 'half_guard_bottom' })).toBe(
-      `${pos?.name}, position, collapsed, ${pos?.children.length} techniques`,
+      `${pos?.name}, position, collapsed, ${children.length} techniques, ${due} due`,
     );
+    expect(isDue('dogfight')).toBe(true);
     expect(announce(view, { ...idle, selected: 'dogfight' })).toBe(
+      `${view.nodes.get('dogfight')?.name}, technique in ${pos?.name}, due`,
+    );
+    // None due: not a word of it.
+    const rested = new Map(view.nodes);
+    for (const id of children) {
+      const node = view.nodes.get(id);
+      if (node === undefined || node.srs === null) continue;
+      rested.set(id, { ...node, srs: { ...node.srs, dueToday: false } });
+    }
+    const calm = { ...view, nodes: rested };
+    expect(announce(calm, { ...idle, selected: 'half_guard_bottom' })).toBe(
+      `${pos?.name}, position, collapsed, ${children.length} techniques`,
+    );
+    expect(announce(calm, { ...idle, selected: 'dogfight' })).toBe(
       `${view.nodes.get('dogfight')?.name}, technique in ${pos?.name}`,
     );
   });
@@ -442,7 +462,7 @@ describe('keyboard guards', () => {
       { type: 'node/tap', id: 'entry_to_slx' },
       { type: 'recall/reveal' },
     );
-    expect(announce(view, shown)).toBe(`${name}, technique in ${pos}`);
+    expect(announce(view, shown)).toBe(`${name}, technique in ${pos}, due`);
     // A tour asks its step: selected there (its sheet closed), the region says
     // "hidden" until Reveal.
     const touring = stateAfter(
@@ -575,7 +595,7 @@ describe('Lists: eight tabs, Gaps and Tonight', () => {
       />,
     );
     expect(GAP_EMPTY).toEqual({
-      noOutgoing: 'Every position has an option',
+      noOutgoing: 'Every position has a technique',
       noLeadsTo: 'Every technique leads somewhere',
       neverReviewedAGame: 'All A-game techniques reviewed',
     });

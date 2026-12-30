@@ -149,14 +149,15 @@ export const OFFMAT_WEEK_COPY = {
   marginsLink: 'See your margins by federation',
   clubSessions: 'Club sessions',
   clubRated: (n: number) => `${n}/4 rated`,
-  clubHint: 'Optional. Your RPE after each session (1 to 10) spots the weeks that run too heavy.',
+  clubHint:
+    'Optional. Rate the effort of each session from 1 to 10 (RPE): it spots the weeks that run too heavy.',
   clubRow: (slot: string, length: string, sparring: boolean) =>
     `${slot} · ${length}${sparring ? ' · sparring' : ''}`,
   clubRate: 'Rate it',
   clubRated1: (rpe: number, load: string) => `RPE ${rpe} · ${load} AU`,
   clubRpeLabel: (day: string) => `RPE of your ${day} club session`,
   weekLoad: (total: string, club: string, off: string) =>
-    `Week load: ${total} AU (club ${club} + off the mat ${off})`,
+    `Week load: ${total} AU, RPE × minutes (club ${club} + off the mat ${off})`,
   notes: 'Week notes',
   notesPlaceholder: 'How it felt, aches, what you will change next week',
 } as const;
@@ -197,6 +198,8 @@ export const OFFMAT_LOG_COPY = {
   exercise: 'Exercise',
   perRound: 'Per round',
   unitPerRound: (unit: string) => `${unit} per round`,
+  /** In an empty box: what to beat. Nothing is filled in. */
+  lastReps: (n: number) => `last ${n}`,
   weighInCount: (n: number) => `${n}/2`,
   kg: 'kg',
 } as const;
@@ -241,6 +244,8 @@ export const OFFMAT_TIMER_COPY = {
   // The board
   ready: (label: string) => `Ready · ${label}`,
   done: 'Done',
+  /** In the ring, under the stopped digits. */
+  pausedInRing: 'Paused',
   total: (time: string) => `Total time: ${time}`,
   next: (label: string, time: string | null) =>
     `Next: ${label}${time === null ? '' : ` · ${time}`}`,
@@ -255,6 +260,9 @@ export const OFFMAT_TIMER_COPY = {
   // Controls
   back: 'Previous step',
   reset: 'Start again',
+  /** The run it took off the board, or another programme did, with its way back. */
+  cleared: (name: string) => `${name} cleared.`,
+  undo: 'Undo',
   startAgain: 'Breathe again',
   /** The cross of a session: it leaves the board, not the session. */
   close: 'Back to my week: the timer keeps going',
@@ -422,7 +430,7 @@ export const OFFMAT_COMPETE_COPY = {
   formNew: 'Next competition',
   formEdit: 'Edit the competition',
   formHint:
-    'Add a date: your off-mat work adapts (last 4×4 at D‑8, the short version in the taper, recovery after) and a checklist appears.',
+    'Add a date: your off-mat work adapts (last 4×4 at D-8, the short version in the taper, recovery after) and a checklist appears.',
   name: 'Name (optional)',
   namePlaceholder: 'Autumn Open',
   date: 'Date',

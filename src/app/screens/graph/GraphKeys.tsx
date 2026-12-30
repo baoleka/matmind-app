@@ -183,10 +183,11 @@ export function quizHidesAnswer(
 export { nameMasked } from './masking';
 
 /**
- * What the polite live region says after a selection. A technique whose name
- * the canvas masks (a recall prompt selects the card's technique; the tour's
- * ask step) reads exactly as its disc's aria-label does — "Hidden technique
- * in <position>" — or the region would speak the answer before Reveal.
+ * What the polite live region says after a selection, with what its badge says
+ * of the cards due. A technique whose name the canvas masks (a recall prompt
+ * selects the card's technique; the tour's ask step) reads exactly as its
+ * disc's aria-label does — "Hidden technique in <position>" — or the region
+ * would speak the answer before Reveal.
  */
 export function announce(
   view: GraphView,
@@ -196,14 +197,17 @@ export function announce(
   if (id === null) return '';
   const info = view.nodes.get(id);
   if (info === undefined) return '';
+  const isDue = (card: string): boolean => view.nodes.get(card)?.srs?.dueToday === true;
   if (info.kind === 'position') {
     const n = info.children.length;
     const open = ui.expanded.has(id) ? 'expanded' : 'collapsed';
-    return `${info.name}, position, ${open}, ${n} technique${n === 1 ? '' : 's'}`;
+    const due = info.children.filter(isDue).length;
+    return `${info.name}, position, ${open}, ${n} technique${n === 1 ? '' : 's'}${due > 0 ? `, ${due} due` : ''}`;
   }
   const parent = info.parent === null ? undefined : view.nodes.get(info.parent)?.name;
-  const name = nameMasked(ui, id, view) ? HIDDEN_NAME : `${info.name}, technique`;
-  return parent === undefined ? name : `${name} in ${parent}`;
+  const place = parent === undefined ? '' : ` in ${parent}`;
+  if (nameMasked(ui, id, view)) return HIDDEN_NAME + place;
+  return `${info.name}, technique${place}${isDue(id) ? ', due' : ''}`;
 }
 
 export interface GraphKeysProps {

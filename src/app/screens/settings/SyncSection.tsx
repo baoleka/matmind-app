@@ -126,7 +126,8 @@ export function DangerSection() {
           label={SETTINGS_COPY.reload}
           armedLabel={SETTINGS_COPY.reloadArmed}
           variant="danger"
-          disabled={reasons.length > 0 || reloading}
+          disabled={reasons.length > 0}
+          loading={reloading}
           onConfirm={() => void reload()}
         />
         <BlockedReasons reasons={reasons} />

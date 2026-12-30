@@ -92,6 +92,12 @@ export function techniqueEditPath(positionId: string, techniqueId: string): stri
 }
 
 /**
+ * The router state of that link from the card's own page: closing the editor
+ * goes back to the card (library/useLibraryNav.ts).
+ */
+export const CARD_EDITOR_ENTRY = { cardEditor: true } as const;
+
+/**
  * The graph with a concept's filter on: what shows a concept outside the graph
  * (the standalone technique route's Why tab, a concept the search found).
  */

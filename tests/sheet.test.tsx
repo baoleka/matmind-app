@@ -9,6 +9,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { spring } from 'motion/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import {
@@ -34,6 +35,7 @@ import {
   sheetVisibleHeight,
   type SheetBackdropRoot,
 } from '../src/app/ui/kit/Sheet';
+import { durations, sheetExitSpring } from '../src/app/ui/motion';
 import { code } from './helpers/staticImports';
 
 const vh = 800;
@@ -590,11 +592,40 @@ describe('modal backdrop: the page behind recedes (plan §3.2 "background scale 
     );
   });
 
+  it('lets go of the page as soon as it is out of sight, not once it has settled there (2026-12-29)', () => {
+    // A modal sheet holds the page behind until it is gone. Aimed at the edge itself, its
+    // spring settled there, unseen, for 0.3 s: a tap in that time was lost.
+    expect(SHEET_TSX).toContain(
+      '{ y: vh + 2 * sheetExitSpring.restDelta, transition: sheetExitSpring }',
+    );
+    for (const height of [568, 800, 1080]) {
+      for (const from of Object.values(sheetDetentOffsets(height))) {
+        const path = spring({
+          keyframes: [from, height + 2 * sheetExitSpring.restDelta],
+          ...sheetExitSpring,
+        });
+        let at = 0;
+        let top = from;
+        for (let frame = path.next(0); !frame.done; frame = path.next(at)) {
+          top = frame.value;
+          at += 1;
+        }
+        const which = `${height} px, from ${from}`;
+        // No longer than the scrim takes to fade, and its shadow is out with it.
+        expect(at, which).toBeLessThan(durations.base * 1000);
+        expect(top - height, which).toBeGreaterThan(28);
+      }
+    }
+  });
+
   it('marks its dialog data-closing as soon as the exit starts, and a closing dialog covers nothing (B14)', () => {
     // Still :modal while it animates out, but a key typed then is the page's
     // (a `g l` chord right after Escape closed the `?` sheet): the shortcut
     // layer and coveredByModalDialog both read OPEN_MODAL_DIALOG.
-    expect(SHEET_TSX).toMatch(/\{\.\.\.\(isPresent \? \{\} : \{ \[CLOSING_ATTR\]: '' \}\)\}/);
+    // Nothing in it is pressed any more either (tests/editor-exit.test.tsx).
+    expect(SHEET_TSX).toContain(
+      "{...(isPresent ? {} : { [CLOSING_ATTR]: '', onClickCapture: swallowClick })}",
+    );
     // One helper for the Sheet's Escape and GradeRow's digits (review 2026-12-17).
     expect(SHEET_TSX).toContain(
       "import { CLOSING_ATTR, coveredByModalDialog } from './modalDialog';",

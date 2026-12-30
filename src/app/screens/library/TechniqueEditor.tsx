@@ -15,7 +15,7 @@
  * creates the default srs_state row on creation). Delete = tombstone behind
  * a two-step confirm.
  */
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import {
   appendNotes,
   fillBlankFields,
@@ -35,19 +35,29 @@ import {
 } from '../../db/repo';
 import { categoryLabel } from '../../ui/category';
 import { Card } from '../../ui/kit/Card';
+import { useHeld } from '../../ui/hooks/useHeld';
+import { useOpeningFocus } from '../../ui/hooks/useOpeningFocus';
 import { ConfirmButton } from '../../ui/kit/ConfirmButton';
+import { closesKeyboard } from '../../ui/kit/enterKey';
 import { Field } from '../../ui/kit/Field';
 import { SegmentedControl } from '../../ui/kit/SegmentedControl';
 import { SelectField } from '../../ui/kit/SelectField';
-import { Spinner } from '../../ui/kit/Spinner';
 import { SwitchRow } from '../../ui/kit/SwitchRow';
 import { TextLine } from '../../ui/kit/TextLine';
 import { toast } from '../../ui/kit/Toast';
 import { haptic } from '../../pwa/haptics';
 import { ConceptPicker } from './ConceptPicker';
 import { EDITOR_COPY, REVIEW_CARD_HINT } from './editorCopy';
-import { EditorGroup, EditorNotes } from './EditorParts';
-import { EditorSheet } from './EditorSheet';
+import {
+  forgetEditor,
+  keptEditor,
+  NOTHING_ASIDE,
+  reopenedLine,
+  reopenEditor,
+  useEditorDraft,
+} from './editorDraft';
+import { EditorAside, EditorGroup, EditorLine, EditorNotes, type EditorWork } from './EditorParts';
+import { EditorLoading, EditorSheet } from './EditorSheet';
 import { VideoManager } from './VideoManager';
 import { useAllContentIds, useLiveTechniqueRows, usePositionOptions } from './libraryData';
 import { RepeatLine } from '../dedup/DedupParts';
@@ -88,6 +98,14 @@ export interface AddToDraft {
   tags: readonly string[];
 }
 
+const NO_FIELDS: CardFields = {
+  type: null,
+  leads_to: null,
+  trigger: null,
+  priority: null,
+  cue: null,
+};
+
 /**
  * The editor values an "Add to" opens with, and the line that says what
  * changed. The draft's reference sentinel (its Review-card switch off) is
@@ -124,16 +142,56 @@ export function addToOverlay(
   };
 }
 
+/** The form's fields; a concept's is its tag, on or off. */
+type TechniqueFields = {
+  name: string;
+  reviewCard: boolean;
+  type: string;
+  positionId: string;
+  leadsTo: string;
+  trigger: string;
+  priority: PriorityChoice;
+  cue: string;
+  giOnly: boolean;
+  notes: string;
+} & Record<`tag:${string}`, boolean>;
+
+const tagFields = (
+  concepts: readonly ConceptRow[],
+  tags: ReadonlySet<string>,
+): Record<`tag:${string}`, boolean> =>
+  Object.fromEntries(concepts.map(({ id }) => [`tag:${id}`, tags.has(id)]));
+
+/** What a field is called on the form: the ones a kept change was left out of are named. */
+const FORM_LABELS: Readonly<Record<string, string>> = {
+  name: EDITOR_COPY.name,
+  reviewCard: EDITOR_COPY.reviewCard,
+  type: FIELD_LABELS.type,
+  positionId: EDITOR_COPY.position,
+  leadsTo: FIELD_LABELS.leads_to,
+  trigger: FIELD_LABELS.trigger,
+  priority: FIELD_LABELS.priority,
+  cue: FIELD_LABELS.cue,
+  giOnly: EDITOR_COPY.giOnly,
+  notes: EDITOR_COPY.notes,
+};
+/** The other fields are its concepts, one each. */
+const formLabel = (field: string): string => FORM_LABELS[field] ?? EDITOR_COPY.concepts;
+
 export interface TechniqueEditorProps {
   /** undefined → create mode. */
   techniqueId?: string;
   /** Position preselected in create mode. */
   defaultPositionId: string;
+  /** What its unsaved changes are kept under: the card's own, or the position's new one. */
+  draftKey?: string;
   /** Create-mode prefill (Inbox "Convert manually" router-state contract). */
   prefill?: { name: string; notesMd: string };
   /** Called after a successful save (Inbox marks its item merged here). */
   onSaved?: (techniqueId: string) => void;
   onClose: () => void;
+  /** In place of `onClose` once the card is gone: deleted, or merged into another. */
+  onGone?: () => void;
 }
 
 /**
@@ -145,18 +203,30 @@ export interface TechniqueEditorProps {
 export function TechniqueEditor({
   techniqueId,
   defaultPositionId,
+  draftKey = techniqueId !== undefined ? `technique:${techniqueId}` : `new:${defaultPositionId}`,
   prefill,
   onSaved,
   onClose,
+  onGone = onClose,
 }: TechniqueEditorProps) {
-  // "Add to it instead": the editor moves onto the card the new one repeats.
-  const [addTo, setAddTo] = useState<AddToDraft | null>(null);
+  // "Add to it instead": the editor moves onto the card the new one repeats —
+  // or is there again, left unsaved: what it added is among its kept changes.
+  const [addTo, setAddTo] = useState<AddToDraft | null>(() => {
+    const targetId = techniqueId === undefined ? (keptEditor(draftKey)?.addTo ?? null) : null;
+    return targetId === null ? null : { targetId, notes: '', fields: NO_FIELDS, tags: [] };
+  });
   const editId = addTo?.targetId ?? techniqueId;
-  const detail = useTechnique(editId);
-  const positions = usePositionOptions();
-  const concepts = useConcepts();
-  const takenIds = useAllContentIds();
-  const techniques = useLiveTechniqueRows();
+  const [work, setWork] = useState<EditorWork>(null);
+  const { detail, positions, concepts, takenIds, techniques } = useHeld(
+    {
+      detail: useTechnique(editId),
+      positions: usePositionOptions(),
+      concepts: useConcepts(),
+      takenIds: useAllContentIds(),
+      techniques: useLiveTechniqueRows(),
+    },
+    work !== null,
+  );
 
   const isEdit = editId !== undefined;
   const title = isEdit ? EDITOR_COPY.editTechnique : EDITOR_COPY.newTechnique;
@@ -168,15 +238,17 @@ export function TechniqueEditor({
     techniques === undefined ||
     (isEdit && detail === undefined)
   ) {
-    return (
-      <EditorSheet title={title} onClose={onClose}>
-        <Spinner />
-      </EditorSheet>
-    );
+    return <EditorLoading title={title} onClose={onClose} />;
   }
   if (isEdit && (detail === null || detail === undefined)) {
     return (
-      <EditorSheet title={title} onClose={onClose}>
+      <EditorSheet
+        title={title}
+        onClose={() => {
+          forgetEditor(draftKey);
+          onGone();
+        }}
+      >
         <p className="lb-ed__missing">{EDITOR_COPY.missingTechnique}</p>
       </EditorSheet>
     );
@@ -185,6 +257,7 @@ export function TechniqueEditor({
   return (
     <TechniqueForm
       key={editId ?? 'new'}
+      draftKey={draftKey}
       existing={isEdit && detail ? detail.technique : null}
       initialTags={isEdit && detail ? detail.concepts.map((c) => c.id) : []}
       defaultPositionId={defaultPositionId}
@@ -194,14 +267,18 @@ export function TechniqueEditor({
       takenIds={takenIds}
       techniques={techniques}
       overlay={addTo ?? undefined}
+      work={work}
+      onWork={setWork}
       onAddTo={isEdit ? undefined : setAddTo}
       onSaved={onSaved}
       onClose={onClose}
+      onGone={onGone}
     />
   );
 }
 
 function TechniqueForm({
+  draftKey,
   existing,
   initialTags,
   defaultPositionId,
@@ -211,10 +288,15 @@ function TechniqueForm({
   takenIds,
   techniques,
   overlay,
+  work,
+  onWork,
   onAddTo,
   onSaved,
   onClose,
+  onGone,
 }: {
+  /** What its unsaved changes are kept under (editorDraft.ts). */
+  draftKey: string;
   existing: TechniqueRow | null;
   initialTags: readonly string[];
   defaultPositionId: string;
@@ -226,10 +308,13 @@ function TechniqueForm({
   techniques: readonly TechniqueRow[];
   /** A new card's draft taken into `existing` ("Add to it instead"). */
   overlay?: AddToDraft;
+  work: EditorWork;
+  onWork: (work: EditorWork) => void;
   /** Create mode: move the draft into the card it repeats. */
   onAddTo?: (draft: AddToDraft) => void;
   onSaved?: (techniqueId: string) => void;
   onClose: () => void;
+  onGone: () => void;
 }) {
   // Mount-time snapshot of the persisted values. The form owns its draft, and
   // BOTH the dirty check and the save-time concept diff compare against this
@@ -254,30 +339,86 @@ function TechniqueForm({
     overlay !== undefined && existing !== null ? addToOverlay(existing, overlay) : null,
   );
   const mergedType = merged !== null ? editorTypeState(merged.fields.type) : null;
+  const asStored: TechniqueFields = {
+    ...tagFields(concepts, baseline),
+    name: initial.name,
+    reviewCard: initial.reviewCard,
+    type: initial.type,
+    positionId: initial.positionId,
+    leadsTo: initial.leadsTo.value,
+    trigger: initial.trigger,
+    priority: initial.priority,
+    cue: initial.cue,
+    giOnly: initial.giOnly,
+    notes: initial.notes,
+  };
+  // Changes left unsaved here come back over the card, before "Add to"'s own:
+  // they were made after it.
+  const [reopened] = useState(() =>
+    reopenEditor(draftKey, overlay?.targetId ?? null, asStored, (field, value) => {
+      if (field === 'priority') return PRIORITY_OPTIONS.some((option) => option.value === value);
+      if (field !== 'positionId' && field !== 'leadsTo') return true;
+      return value === '' || positions.some((p) => p.id === value);
+    }),
+  );
+  const back = reopened?.values;
 
-  const [name, setName] = useState(initial.name);
-  const [reviewCard, setReviewCard] = useState(mergedType?.reviewCard ?? initial.reviewCard);
-  const [type, setType] = useState(mergedType?.type ?? initial.type);
-  const [positionId, setPositionId] = useState(initial.positionId);
+  const [name, setName] = useState(back?.name ?? initial.name);
+  const [reviewCard, setReviewCard] = useState(
+    back?.reviewCard ?? mergedType?.reviewCard ?? initial.reviewCard,
+  );
+  const [type, setType] = useState(back?.type ?? mergedType?.type ?? initial.type);
+  const [positionId, setPositionId] = useState(back?.positionId ?? initial.positionId);
   const [leadsTo, setLeadsTo] = useState(
-    merged !== null
-      ? initialLeadsToValue(merged.fields.leads_to, new Set(positions.map((p) => p.id))).value
-      : initial.leadsTo.value,
+    back?.leadsTo ??
+      (merged !== null
+        ? initialLeadsToValue(merged.fields.leads_to, new Set(positions.map((p) => p.id))).value
+        : initial.leadsTo.value),
   );
-  const [trigger, setTrigger] = useState(merged?.fields.trigger ?? initial.trigger);
+  const [trigger, setTrigger] = useState(
+    back?.trigger ?? merged?.fields.trigger ?? initial.trigger,
+  );
   const [priority, setPriority] = useState<PriorityChoice>(
-    merged !== null ? priorityToChoice(merged.fields.priority) : initial.priority,
+    back?.priority ??
+      (merged !== null ? priorityToChoice(merged.fields.priority) : initial.priority),
   );
-  const [cue, setCue] = useState(merged?.fields.cue ?? initial.cue);
-  const [giOnly, setGiOnly] = useState<boolean>(initial.giOnly);
-  const [notes, setNotes] = useState(merged?.notes ?? initial.notes);
-  const [tags, setTags] = useState<ReadonlySet<string>>(() =>
-    overlay !== undefined ? new Set([...baseline, ...overlay.tags]) : baseline,
-  );
-  const [saving, setSaving] = useState(false);
+  const [cue, setCue] = useState(back?.cue ?? merged?.fields.cue ?? initial.cue);
+  const [giOnly, setGiOnly] = useState<boolean>(back?.giOnly ?? initial.giOnly);
+  const [notes, setNotes] = useState(back?.notes ?? merged?.notes ?? initial.notes);
+  const [tags, setTags] = useState<ReadonlySet<string>>(() => {
+    if (back === undefined) {
+      return overlay !== undefined ? new Set([...baseline, ...overlay.tags]) : baseline;
+    }
+    const next = new Set(baseline);
+    for (const { id } of concepts) {
+      if (back[`tag:${id}`] === true) next.add(id);
+      else next.delete(id);
+    }
+    return next;
+  });
   // Save pressed with no position: the field says so, and has the focus.
   const [asked, setAsked] = useState(false);
   const uid = useId();
+  // A new card starts with its name; one that has it opens as it is.
+  const nameField = useRef<HTMLInputElement>(null);
+  useOpeningFocus(nameField, existing === null && name.trim() === '');
+
+  const onForm: TechniqueFields = {
+    ...tagFields(concepts, tags),
+    name,
+    reviewCard,
+    type,
+    positionId,
+    leadsTo,
+    trigger,
+    priority,
+    cue,
+    giOnly,
+    notes,
+  };
+  const aside = reopened?.aside ?? NOTHING_ASIDE;
+  const settleDraft = useEditorDraft(draftKey, overlay?.targetId ?? null, asStored, onForm, aside);
+  const line = reopenedLine(reopened, asStored, formLabel, 'card') ?? merged?.status ?? null;
 
   // One card per move per position (SPEC §3): a name that repeats a card of
   // the position it goes to blocks the save — on a new card, and on a rename
@@ -357,8 +498,8 @@ function TechniqueForm({
       return;
     }
     // Save is disabled: the name is blank, or the line under it says why.
-    if (trimmedName === '' || repeat !== null) return;
-    setSaving(true);
+    if (trimmedName === '' || repeat !== null || work !== null) return;
+    onWork('save');
     try {
       // Renames never change ids — only creation derives one (§7). takenIds
       // is the position+technique UNION: the graph keys nodes by bare id.
@@ -407,26 +548,26 @@ function TechniqueForm({
       for (const conceptId of diff.add) await setTechniqueConcept(id, conceptId, true);
       for (const conceptId of diff.remove) await setTechniqueConcept(id, conceptId, false);
       toast(
-        overlay !== undefined && existing !== null
+        overlay !== undefined && existing !== null && isDirty
           ? DEDUP_COPY.addedToToast(existing.name)
           : existing
             ? EDITOR_COPY.savedTechnique
             : EDITOR_COPY.added(trimmedName),
         { kind: 'success' },
       );
+      const isHere = settleDraft();
       onSaved?.(id);
-      onClose();
+      if (isHere) onClose();
     } catch {
+      onWork(null);
       toast(EDITOR_COPY.saveFailed, { kind: 'error' });
-    } finally {
-      setSaving(false);
     }
   };
 
   /** Merge this card, as stored, into `target` (SPEC §7 Library); Undo stays in the toast. */
   const mergeIntoRepeat = async (target: TechniqueRow): Promise<void> => {
-    if (existing === null || saving) return;
-    setSaving(true);
+    if (existing === null || work !== null) return;
+    onWork('save');
     try {
       const { mergeTechniques, undoMergeChain } = await import('../../db/merge');
       const snapshot = await mergeTechniques(target.id, existing.id);
@@ -492,21 +633,24 @@ function TechniqueForm({
             );
         },
       });
-      onClose();
+      settleDraft();
+      onGone();
     } catch {
+      onWork(null);
       toast(DECK_COPY.errorMerge, { kind: 'error' });
-    } finally {
-      setSaving(false);
     }
   };
 
   const remove = async () => {
-    if (!existing) return;
+    if (!existing || work !== null) return;
+    onWork('delete');
     try {
       await deleteTechnique(existing.id);
       toast(EDITOR_COPY.deleted(existing.name), { kind: 'success' });
-      onClose();
+      settleDraft();
+      onGone();
     } catch {
+      onWork(null);
       toast(EDITOR_COPY.deleteFailed, { kind: 'error' });
     }
   };
@@ -514,17 +658,17 @@ function TechniqueForm({
   return (
     <EditorSheet
       title={existing ? EDITOR_COPY.editTechnique : EDITOR_COPY.newTechnique}
-      onClose={onClose}
-      isDirty={isDirty}
+      onClose={() => {
+        settleDraft();
+        onClose();
+      }}
+      isDirty={isDirty || aside.length > 0}
       onSave={() => void save()}
-      saving={saving}
+      saving={work === 'save'}
       canSave={name.trim() !== '' && repeat === null}
     >
-      {merged !== null && (
-        <p className="dd-status" role="status">
-          {merged.status}
-        </p>
-      )}
+      <EditorLine>{line}</EditorLine>
+      <EditorAside texts={aside} label={formLabel} />
       <div className="lb-ed">
         <EditorGroup title={EDITOR_COPY.basics} titleHidden>
           <div className="lb-ed__fields">
@@ -537,15 +681,18 @@ function TechniqueForm({
               }
             >
               <input
+                ref={nameField}
                 id={`${uid}-name`}
                 className="k-input"
                 aria-label="Technique name"
                 aria-describedby={repeat !== null || close !== null ? repeatLineId : undefined}
                 autoComplete="off"
+                autoCapitalize="words"
+                enterKeyHint="done"
+                onKeyDown={closesKeyboard}
                 placeholder={EDITOR_COPY.namePlaceholder}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                autoFocus={existing === null}
               />
               <div role="status">
                 {repeat !== null && (
@@ -720,6 +867,7 @@ function TechniqueForm({
                 <ConfirmButton
                   label={EDITOR_COPY.deleteTechnique}
                   armedLabel={EDITOR_COPY.deleteArmed}
+                  loading={work === 'delete'}
                   onConfirm={() => void remove()}
                 />
                 <p className="lb-ed__hint">{EDITOR_COPY.deleteTechniqueNote}</p>

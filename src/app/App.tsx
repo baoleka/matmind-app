@@ -52,6 +52,7 @@ import { isGraphRoute } from './ui/layout/shortcuts';
 import { navigateWithTransition, PAGE_ENTER, PAGE_EXIT } from './ui/layout/transitions';
 import { useShortcuts } from './ui/layout/useShortcuts';
 import { useFinePointer } from './ui/hooks/useFinePointer';
+import { APP_NAME, usePageTitle } from './ui/hooks/usePageTitle';
 import { SearchHost } from './search/SearchHost';
 import { openSearch } from './search/searchStore';
 import { ErrorBoundary } from './ui/kit/ErrorBoundary';
@@ -241,6 +242,9 @@ const GraphScreen = lazy(() => import('./screens/graph/GraphScreen'));
 export function RoutedScreens() {
   const location = useLocation();
   const onGraph = isGraphRoute(location.pathname);
+  // The map stays mounted behind the other pages: its name comes from the
+  // address (and its own load path does not carry the hook).
+  usePageTitle(onGraph ? 'Graph' : undefined);
   return (
     <>
       {/* VT-3: the graph's own page crossfade, auto-named like the routes'.
@@ -312,26 +316,9 @@ function formatWait(seconds: number): string {
   return `${Math.max(1, Math.round(seconds))}s`;
 }
 
+/** The app's own icon: two lines of the map that meet at a station and make the M. */
 function LogoMark() {
-  return (
-    <svg
-      className="k-onboarding__logo"
-      width="64"
-      height="64"
-      viewBox="0 0 24 24"
-      fill="none"
-      aria-hidden="true"
-    >
-      <rect x="2.5" y="2.5" width="19" height="19" rx="6" stroke="currentColor" strokeWidth="1.8" />
-      <path
-        d="M7 16V8.5l5 5 5-5V16"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
+  return <img className="k-onboarding__logo" src="/icon.svg" width={64} height={64} alt="" />;
 }
 
 /**
@@ -341,6 +328,7 @@ function LogoMark() {
  * outside any landmark (axe `landmark-one-main` / `region`, Phase 5 a11y).
  */
 export function Onboarding({ onDone }: { onDone: () => void }) {
+  usePageTitle(APP_NAME);
   const [phase, setPhase] = useState<OnboardingPhase>('form');
   const [mode, setMode] = useState<OnboardingMode>('login');
   const [isReset, setIsReset] = useState(false); // arrived via "Forgot password?"
@@ -398,7 +386,11 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
     await enter();
   };
 
+  // Both forms leave their fields open while they wait: a disabled one drops
+  // the cursor, and on a phone the keyboard with it, at the very moment the
+  // password has to be typed again.
   const submitLogin = async () => {
+    if (phase === 'working') return;
     if (password === '') {
       setError('Enter your password.');
       return;
@@ -430,6 +422,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   };
 
   const submitCreate = async () => {
+    if (phase === 'working') return;
     if (recoveryToken.trim() === '') {
       setError('Enter your access token.');
       return;
@@ -508,6 +501,9 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
             : 'One-time setup: verify with your access token, then choose the password you will unlock the app with.'}
         </p>
         <form
+          // A form of its own, so its first field takes the cursor: React kept
+          // the other form's inputs, and with them no field was new.
+          key="create"
           className="k-onboarding__form"
           onSubmit={(e) => {
             e.preventDefault();
@@ -531,21 +527,18 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
             value={recoveryToken}
             onChange={(e) => setRecoveryToken(e.target.value)}
             autoFocus
-            disabled={working}
           />
           <PasswordField
             value={password}
             onChange={setPassword}
             label="New password"
             autoComplete="new-password"
-            disabled={working}
           />
           <PasswordField
             value={confirm}
             onChange={setConfirm}
             label="Confirm password"
             autoComplete="new-password"
-            disabled={working}
           />
           {error !== null && (
             <p className="k-onboarding__error" role="alert">
@@ -578,6 +571,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
       <h1 className="k-onboarding__title">MatMind</h1>
       <p className="k-onboarding__hint">Enter your password to unlock your gameplan.</p>
       <form
+        key="login"
         className="k-onboarding__form"
         onSubmit={(e) => {
           e.preventDefault();
@@ -601,7 +595,6 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
           label="Password"
           autoComplete="current-password"
           autoFocus
-          disabled={working}
         />
         {error !== null && (
           <p className="k-onboarding__error" role="alert">
@@ -646,7 +639,7 @@ export default function App() {
     setAuthed(false);
     // A logout on this device refused nothing: no error toast.
     if (outcome === 'rejected') {
-      toast('Sign-in required: your token was rejected', { kind: 'error' });
+      toast('Sign-in required: your session was rejected', { kind: 'error' });
     }
   }, []);
 

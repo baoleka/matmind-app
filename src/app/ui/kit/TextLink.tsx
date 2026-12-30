@@ -5,7 +5,8 @@
  *
  * A router Link with `to`, else a button with `onClick` (a tap that must do
  * something before it goes). `quiet` drops the chevron, for a link inside a
- * line of text.
+ * line of text, and for one that opens the rest of a text where it stands
+ * (`expanded` says whether it is open).
  */
 import type { ReactNode } from 'react';
 import { Link, type To } from 'react-router';
@@ -18,6 +19,8 @@ export interface TextLinkProps {
   onClick?: () => void;
   ariaLabel?: string;
   quiet?: boolean;
+  /** Set on a button that opens something in place: `aria-expanded`. */
+  expanded?: boolean;
   className?: string;
 }
 
@@ -27,6 +30,7 @@ export function TextLink({
   onClick,
   ariaLabel,
   quiet = false,
+  expanded,
   className,
 }: TextLinkProps) {
   const classes = ['k-link', className ?? ''].filter(Boolean).join(' ');
@@ -48,7 +52,13 @@ export function TextLink({
     );
   }
   return (
-    <button type="button" className={classes} aria-label={ariaLabel} onClick={tap}>
+    <button
+      type="button"
+      className={classes}
+      aria-label={ariaLabel}
+      aria-expanded={expanded}
+      onClick={tap}
+    >
       {body}
     </button>
   );
